@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { selectTile } from "./controls";
+import { screenAt, selectTile } from "./controls";
 
 async function bounds(page: Page, selector: string) {
   const box = await page.locator(selector).boundingBox();
@@ -35,18 +35,18 @@ test("the homestead fills a 1280 × 720 window under a slim top bar", async ({ p
     await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
 });
 
-test("the panels collapse and the east tiles can be brought out from under them", async ({
-  page,
-}) => {
+test("the panels collapse and the picture recentres on the uncovered map", async ({ page }) => {
   await page.goto("/");
   const toggle = page.getByRole("button", { name: "Hide panels" });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // Keyboard focus and clicks reach a tile at the far east edge clear of the panels.
+  // With the panels open, the camera's target sits in the middle of the map left of them.
+  const board = await bounds(page, ".board");
+  const aside = await bounds(page, "aside");
+  const centre = await screenAt(page, 8, 0, 4);
+  expect(Math.abs(centre.x - (board.x + aside.x) / 2)).toBeLessThan(board.width * 0.1);
+  // Keyboard focus reaches a tile at the far east edge, even under the panels.
   await selectTile(page, "P7");
   await expect(page.locator("#tile-title")).toContainText("P7");
-  expect(overlaps(await bounds(page, ".cell[aria-label='P7']"), await bounds(page, "aside"))).toBe(
-    false,
-  );
   await toggle.click();
   await expect(page.locator("#field-notes")).toBeHidden();
   const show = page.getByRole("button", { name: "Show panels" });
@@ -55,6 +55,19 @@ test("the panels collapse and the east tiles can be brought out from under them"
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Hide panels" })).toBeFocused();
   await expect(page.locator("#field-notes")).toBeVisible();
+});
+
+test("hiding the panels moves the picture's centre to the middle of the map", async ({ page }) => {
+  await page.goto("/");
+  const board = await bounds(page, ".board");
+  const open = (await screenAt(page, 8, 0, 4)).x;
+  await page.getByRole("button", { name: "Hide panels" }).click();
+  await expect
+    .poll(async () => (await screenAt(page, 8, 0, 4)).x)
+    .toBeCloseTo(board.x + board.width / 2, -1);
+  expect((await screenAt(page, 8, 0, 4)).x).toBeGreaterThan(open + 50);
+  await page.getByRole("button", { name: "Show panels" }).click();
+  await expect.poll(async () => (await screenAt(page, 8, 0, 4)).x).toBeCloseTo(open, -1);
 });
 
 test("status messages show briefly as a toast over the map", async ({ page }) => {
@@ -78,15 +91,4 @@ test("narrow windows stack the panels below the map", async ({ page }) => {
   expect(panels.y).toBeGreaterThanOrEqual(board.y + board.height);
   await page.locator("#field-notes").scrollIntoViewIfNeeded();
   await expect(page.locator("#field-notes")).toBeInViewport();
-});
-
-test("collapsing the panels removes the extra panning room", async ({ page }) => {
-  await page.goto("/");
-  const viewport = page.locator("#viewport");
-  const room = () => viewport.evaluate((node) => node.scrollWidth - node.clientWidth);
-  const open = await room();
-  await page.getByRole("button", { name: "Hide panels" }).click();
-  await expect.poll(room).toBeLessThan(open - 100);
-  await page.getByRole("button", { name: "Show panels" }).click();
-  await expect.poll(room).toBe(open);
 });

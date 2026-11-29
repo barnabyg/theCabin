@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, selectTile, walkTo, chooseBuilding } from "./controls";
+import { action, chooseBuilding, hoverTile, selectTile, walkTo } from "./controls";
 
 test("finish a well after reopening with two of its four stone delivered", async ({
   baseURL,
@@ -13,7 +13,7 @@ test("finish a well after reopening with two of its four stone delivered", async
     await action(page, /^Build menu/);
     await expect(page.getByRole("button", { name: "Well", exact: true })).toBeVisible();
     await chooseBuilding(page, "Well");
-    await page.getByRole("button", { name: "H6", exact: true }).hover();
+    await hoverTile(page, "H6");
     await expect(page.locator("#plan-menu")).toContainText(
       "Delivered · 0 stone · Outstanding · 4 stone",
     );

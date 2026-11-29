@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action } from "./controls";
+import { action, pausedClock, walkTo } from "./controls";
 
-// Labour effects and map labels in the 3D view (?view=3d). Assertions read DOM state and
+// Labour effects and map labels in the scene. Assertions read DOM state and
 // the scene's test hook, never pixels.
 
 interface Framing {
@@ -31,19 +31,6 @@ const effects = (page: Page) => page.locator("#terrain");
 const mapLabel = (page: Page, text: string) =>
   page.locator(`.scene-labels .map-label[data-text="${text}"]`);
 
-async function selectTile(page: Page, code: string) {
-  await page.getByRole("button", { name: code, exact: true }).focus();
-  await page.keyboard.press("Enter");
-}
-async function walkTo(page: Page, code: string) {
-  await selectTile(page, code);
-  const walk = page.getByRole("button", { name: /^Walk here/ });
-  if (await walk.count()) await walk.click();
-}
-async function pausedClock(page: Page) {
-  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-}
 // Count every sound source started.
 async function spyOnAudio(page: Page) {
   await page.addInitScript(() => {
@@ -66,7 +53,7 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
 }) => {
   await spyOnAudio(page);
   await pausedClock(page);
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
   await expect(page.locator("#message")).toHaveText("Fell tree · 4 logs · D4");
@@ -77,8 +64,6 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
   await expect(floats(page)).toHaveCSS("pointer-events", "none");
   await expect(page.locator(".scene-labels")).toHaveAttribute("aria-hidden", "true");
   await expect(page.getByText("+4 logs")).toHaveCount(0);
-  // The canvas view's floats stay out of the hidden tile plane.
-  await expect(page.locator("#tiles .labour-float")).toHaveCount(0);
   // The pine topples before the stump shows. The game already records the stump.
   await expect(effects(page)).toHaveAttribute("data-effects", "fall");
   await expect(page.locator("#inspect")).toContainText("Stump");
@@ -91,15 +76,25 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
 
   await action(page, /^Split 1 log/);
   await expect(floatText(page, "+2 firewood")).toHaveCount(1);
+  await expect(floatText(page, "−4 min")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "chips");
   await page.clock.runFor(1000);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
+
+  // Moving a load costs time but makes nothing.
+  await action(page, /^Pick up logs/);
+  await expect(floats(page).last().locator("span")).toHaveCount(1);
+  await expect(floatText(page, "−1 min")).toHaveCount(1);
+  // Walking stays quiet.
+  await page.clock.runFor(2000);
+  await walkTo(page, "E4");
+  await expect(floats(page)).toHaveCount(0);
 });
 
 test("reduced motion shows gains statically and skips the tree and chips", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await pausedClock(page);
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
   await expect(floatText(page, "+4 logs")).toHaveCount(1);
@@ -114,16 +109,28 @@ test("labour makes no sound while muted", async ({ page }) => {
   await spyOnAudio(page);
   // Hold the float in place; on slow software WebGL it could expire before the check.
   await pausedClock(page);
-  await page.goto("/?view=3d");
-  await page.getByRole("button", { name: "Game sounds" }).click();
+  await page.goto("/");
+  const sounds = page.getByRole("button", { name: "Game sounds" });
+  await expect(sounds).toHaveAttribute("aria-pressed", "true");
+  await sounds.click();
+  await expect(sounds).toHaveAttribute("aria-pressed", "false");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
   await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  await action(page, /^Split 1 log/);
+  await action(page, /^Pick up logs/);
+  await action(page, /^Set down load/);
+  expect(await soundsStarted(page)).toBe(0);
+  // The setting persists for the next visit.
+  await page.reload();
+  await expect(sounds).toHaveAttribute("aria-pressed", "false");
+  await walkTo(page, "D4");
+  await action(page, /^Fell tree/);
   expect(await soundsStarted(page)).toBe(0);
 });
 
 async function lightMarketHearth(page: Page) {
-  await page.goto("/?scenario=market&view=3d");
+  await page.goto("/?scenario=market");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
   await action(page, /^Split 1 log/);
@@ -160,7 +167,7 @@ test("reduced motion keeps the hearth light steady and shows no smoke", async ({
 });
 
 test("map labels stay on their spots as the camera moves and hide behind it", async ({ page }) => {
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(16 + 7);
   const wooded = mapLabel(page, "WOODED SITE");
   await expect(wooded).toBeVisible();
@@ -170,7 +177,7 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
     const box = await wooded.boundingBox();
     return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: 0, y: 0 };
   };
-  // The label's centre is the point the canvas view labels: just north of the wooded site.
+  // The label's centre sits just north of the wooded site.
   const pinnedThere = async () => {
     const [at, spot] = [await centre(), await screenAt(page, 4.7, 2.85)];
     return Math.hypot(at.x - spot.x, at.y - spot.y);
@@ -192,7 +199,7 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
 });
 
 test("a cabin raised on a site covers that site's name", async ({ page }) => {
-  await page.goto("/?scenario=market&view=3d");
+  await page.goto("/?scenario=market");
   // The market day starts with a finished cabin on the open site.
   await expect(mapLabel(page, "OPEN SITE")).toBeHidden();
   await expect(mapLabel(page, "WOODED SITE")).toBeVisible();

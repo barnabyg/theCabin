@@ -252,7 +252,7 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead, ground?: Groun
     for (const [i, plot] of game.plots.entries()) {
       const tile = { x: i % COLS, y: Math.floor(i / COLS) };
       const cabin = stagedCabinAt(tile);
-      // Under a roof the canvas view hides the floor's contents unless the settler is inside.
+      // Under a roof the floor's contents stay hidden unless the settler is inside.
       const hidden = cabin?.roofed && !cabin.contains(game.position);
       const words = hidden ? "" : plotSignature(plot);
       const signature = words && cabin ? `${words}, raised` : words;

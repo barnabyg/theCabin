@@ -63,7 +63,7 @@ export function buildTerrain(
       z = -45 + random() * (bank + 44);
     if (x > -3 && x < COLS + 3 && z > -4) continue;
     const n = trees.length;
-    // As tall as the canvas view's pines: their size times the forest's spread.
+    // As tall as the clearing's pines: their size times the forest's spread.
     const s = (0.85 + (n % 10) * 0.04) * (0.93 + (n % 5) * 0.045);
     trees.push({ x, z, s, broad: random() < 0.13 });
   }

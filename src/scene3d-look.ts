@@ -10,7 +10,7 @@ export interface SceneLook {
 }
 export const plainLook: SceneLook = { season: "None", weather: "Clear" };
 
-/** The campaign day's look, as the canvas view's season art and the night panel show it. */
+/** The campaign day's look: its season and weather, as the night panel reports them. */
 export function lookOf(campaign?: Campaign): SceneLook {
   if (!campaign) return plainLook;
   return { season: campaign.season, weather: campaign.weatherTonight ?? "Clear" };

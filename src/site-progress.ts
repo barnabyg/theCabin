@@ -1,5 +1,5 @@
 import { buildingMaterials, cabinStageCount, siteCleared, type Cabin } from "./cabin";
-import { project, type Vertex, view } from "./map-camera";
+import type { Vertex } from "./map-mesh";
 import { plans, type Outbuilding } from "./outbuilding";
 import { COLS, coordinate, type Homestead } from "./world";
 
@@ -57,26 +57,4 @@ export function siteProgress(game: Homestead) {
       if (progress) wanted.set(coordinate({ x: i % COLS, y: Math.floor(i / COLS) }), progress);
     }
   return wanted;
-}
-
-export function syncSiteProgress(game: Homestead, plane: HTMLElement) {
-  const wanted = siteProgress(game);
-  for (const label of plane.querySelectorAll<HTMLElement>(".site-progress"))
-    if (!wanted.has(label.dataset.site ?? "")) label.remove();
-  for (const [site, { at, text, share }] of wanted) {
-    let label = plane.querySelector<HTMLElement>(`.site-progress[data-site="${site}"]`);
-    if (!label) {
-      label = document.createElement("div");
-      label.className = "site-progress";
-      label.setAttribute("aria-hidden", "true");
-      label.dataset.site = site;
-      plane.append(label);
-    }
-    const p = project(at);
-    label.style.left = `${(100 * p.x) / view.width}%`;
-    label.style.top = `${(100 * p.y) / view.height}%`;
-    label.style.setProperty("--share", share.toFixed(3));
-    label.dataset.text = text;
-    label.classList.toggle("ready", share >= 1);
-  }
 }

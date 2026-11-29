@@ -47,7 +47,7 @@ async function walkTo(page: Page, code: string) {
 }
 
 test("the settler walks, swings the axe and carries logs", async ({ page }) => {
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   // Software WebGL, as in headless browsers, gets the lighter level of detail.
   const start = await detail(page);
@@ -88,7 +88,7 @@ test.describe("a saved cabin", () => {
     },
   });
   test("clears grass and wears the earth around the cabin", async ({ page }) => {
-    await page.goto("/?scenario=harvest&view=3d");
+    await page.goto("/?scenario=harvest");
     await expect
       .poll(() => objects(page))
       .toContain("K4 cabin south stage 2, cutaway, logs piled 1");

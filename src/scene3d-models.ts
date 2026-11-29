@@ -1,15 +1,14 @@
 import * as THREE from "three";
 import { type Cabin, footprint } from "./cabin";
-import type { Vertex } from "./map-camera";
-import { Mesh } from "./map-mesh";
+import { Mesh, type Vertex } from "./map-mesh";
 import { cabinPlace, pileSpot } from "./map-models";
 import { geometryOf } from "./scene3d-common";
 import { plans } from "./outbuilding";
 import type { Plot } from "./world";
 
-// Detailed models for the 3D view only. The canvas view keeps its own models in
-// map-models.ts; these follow the same footprints and heights so picking, marks and the
-// camera framing line up, but carry the surface detail a free camera can get close to.
+// Detailed models for the 3D view. They follow the game's footprints and heights so
+// picking, marks and the camera framing line up, and carry the surface detail a free
+// camera can get close to.
 
 // --- Colour and randomness -------------------------------------------------------------------
 export function shade(color: number, f: number) {
@@ -147,7 +146,7 @@ export function log3d(
   if (ends[1]) endCap(mesh, end, centre(length), axis);
 }
 
-/** Up to four logs laid in pairs, as the canvas view's log pile. */
+/** Up to four logs laid in pairs. */
 export function logPile3d(
   mesh: Mesh,
   x: number,
@@ -303,8 +302,7 @@ const pineGreens = [
   [0x31533f, 0x3d6249, 0x4a7153, 0x5b805d, 0x6c8f66],
 ];
 /**
- * A pine as tall as the canvas view's: drooping tiers of branches, each branch a ridged
- * spray. Height and spread follow `pine()` in map-models.ts.
+ * A pine about a tile tall: drooping tiers of branches, each branch a ridged spray.
  */
 export function pine3d(x: number, z: number, variation: number, tiers = 5) {
   const mesh = new Mesh();
@@ -406,7 +404,7 @@ function stump3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
-/** The ground objects of one plot, as `plotModel` in map-models.ts shows them. */
+/** The ground objects of one plot: stump, stock, raw rock and any site. */
 export function plotModel3d(plot: Plot, x: number, z: number, floor: number, seed: number) {
   const mesh = new Mesh();
   if (plot.timber === "Stump") stump3d(mesh, x, z, seed);
@@ -529,7 +527,7 @@ function gardenBed(
     [-0.44, -0.36, 0.04, 0.72],
     [0.4, -0.36, 0.04, 0.72],
   ])
-    mesh.box(shade(0x9a744c, 0.85 + random() * 0.25), x + bx, z + bz, 0, bw, bd, 0.085, "plank");
+    mesh.box(shade(0x9a744c, 0.85 + random() * 0.25), x + bx, z + bz, 0, bw, bd, 0.085);
   for (const row of [-0.24, 0, 0.24]) {
     // A ridged furrow.
     mesh.face(shade(soil, 1.15), [
@@ -636,7 +634,6 @@ function plankWalls(
         alongX ? bw : 0.03,
         alongX ? 0.03 : bw,
         height + (random() - 0.5) * 0.02,
-        "plank",
       );
     }
   };
@@ -662,20 +659,18 @@ export function siteModel3d(
   if (site?.kind === "Well" && site.complete) {
     stoneRing(mesh, x, z, 0.33, 3, seed);
     mesh.round(0x2f4a4b, x, z, 0.2, 0.25, 0.25, 0.005, 12);
-    for (const dx of [-0.29, 0.22])
-      mesh.box(0x795839, x + dx, z - 0.04, 0.29, 0.07, 0.08, 0.5, "log");
+    for (const dx of [-0.29, 0.22]) mesh.box(0x795839, x + dx, z - 0.04, 0.29, 0.07, 0.08, 0.5);
     log3d(mesh, x - 0.33, z - 0.03, 0.56, 0.73, 0.05, true, seed);
     mesh.box(0xc6aa76, x + 0.03, z + 0.0, 0.27, 0.012, 0.012, 0.32);
-    mesh.round(0x86613f, x + 0.03, z + 0.01, 0.2, 0.07, 0.085, 0.1, 10, 0, "plank");
+    mesh.round(0x86613f, x + 0.03, z + 0.01, 0.2, 0.07, 0.085, 0.1, 10, 0);
     mesh.round(0x504a3e, x + 0.03, z + 0.01, 0.3, 0.085, 0.085, 0.015, 10);
     mesh.box(0x6c4e34, x + 0.4, z, 0.58, 0.045, 0.05, 0.14);
     shingleRoof(mesh, x - 0.42, z - 0.3, 0.84, 0.6, 0.78, 0.2, 0x7f5f45, seed, 0.06);
   }
   if (site?.kind === "Covered woodpile" && site.complete) {
-    mesh.box(0x805b40, x - 0.36, z - 0.24, 0, 0.72, 0.48, 0.05, "plank");
+    mesh.box(0x805b40, x - 0.36, z - 0.24, 0, 0.72, 0.48, 0.05);
     for (const dx of [-0.34, 0.28])
-      for (const dz of [-0.22, 0.16])
-        mesh.box(0x816347, x + dx, z + dz, 0.05, 0.06, 0.06, 0.45, "log");
+      for (const dz of [-0.22, 0.16]) mesh.box(0x816347, x + dx, z + dz, 0.05, 0.06, 0.06, 0.45);
     for (let i = 0; i < Math.min(12, site.stored); i++)
       log3d(
         mesh,
@@ -691,7 +686,7 @@ export function siteModel3d(
   }
   if (site?.kind === "Pantry" && site.complete) {
     plankWalls(mesh, x - 0.31, z - 0.29, 0.62, 0.58, 0.43, seed);
-    mesh.box(0x5c4938, x - 0.09, z + 0.29, 0, 0.18, 0.02, 0.34, "plank");
+    mesh.box(0x5c4938, x - 0.09, z + 0.29, 0, 0.18, 0.02, 0.34);
     mesh.box(0x2f2a24, x + 0.05, z + 0.312, 0.17, 0.02, 0.01, 0.02);
     gable(mesh, x - 0.31, z - 0.29, 0.62, 0.43, 0.24, seed);
     gable(mesh, x - 0.31, z + 0.29, 0.62, 0.43, 0.24, seed + 1);
@@ -718,7 +713,7 @@ export function cabinPiles3d(cabin: Cabin) {
 /**
  * The cabin as built so far: footings, sills and floor, notched log walls with daubed
  * joints, a shingled roof with log gables, a plank door, a paned window and a stone
- * chimney. With `inside`, the walls drop away so the room shows, as in the canvas view.
+ * chimney. With `inside`, the walls drop away so the room shows.
  */
 export function cabinModel3d(cabin: Cabin, inside: boolean) {
   const mesh = new Mesh();
@@ -758,7 +753,6 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
       w / planks - 0.01,
       d - 0.1,
       floor - 0.08 + random() * 0.006,
-      "plank",
     );
   if (!cabin.walled) return mesh;
 
@@ -881,19 +875,9 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
         (doorTo - doorFrom - 0.02) / boards - 0.006,
         0.04,
         0.74,
-        "plank",
       );
     for (const y of [floor + 0.12, floor + 0.6]) {
-      mesh.box(
-        0x6a4a30,
-        doorFrom + 0.02,
-        front - 0.035,
-        y,
-        doorTo - doorFrom - 0.04,
-        0.02,
-        0.05,
-        "plank",
-      );
+      mesh.box(0x6a4a30, doorFrom + 0.02, front - 0.035, y, doorTo - doorFrom - 0.04, 0.02, 0.05);
       mesh.box(0x2d2a26, doorFrom - 0.005, front - 0.03, y + 0.01, 0.16, 0.012, 0.03);
     }
     const brace: Vertex[] = [
@@ -915,7 +899,7 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
       [(windowFrom + windowTo) / 2 - 0.012, low, 0.024, high - low],
       [windowFrom, (low + high) / 2 - 0.012, windowTo - windowFrom, 0.024],
     ])
-      mesh.box(0x6e5438, fx, front - 0.09, fy, fw, 0.05, fh, "plank");
+      mesh.box(0x6e5438, fx, front - 0.09, fy, fw, 0.05, fh);
     mesh.box(
       0x8d6947,
       windowFrom - 0.04,
@@ -924,7 +908,6 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
       windowTo - windowFrom + 0.08,
       0.1,
       0.03,
-      "plank",
     );
   }
   if (!cabin.roofed) return mesh;
@@ -963,10 +946,9 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
       0.38 + (course % 2) * 0.02,
       0.35 - (course % 2) * 0.02,
       0.078,
-      "stone",
     );
   }
-  mesh.box(0xaaa792, chimneyX - 0.04, chimneyZ - 0.04, 1.92, 0.46, 0.43, 0.07, "stone");
+  mesh.box(0xaaa792, chimneyX - 0.04, chimneyZ - 0.04, 1.92, 0.46, 0.43, 0.07);
   mesh.box(0x2a2a27, chimneyX + 0.05, chimneyZ + 0.05, 1.99, 0.28, 0.25, 0.004);
   return mesh;
 }
@@ -981,9 +963,8 @@ function cabinInterior(
   lit: boolean,
   seed: number,
 ) {
-  for (const dx of [0.24, 0.94])
-    mesh.box(0x70533a, x + dx, z + 0.22, floor, 0.1, 0.25, 0.22, "log");
-  mesh.box(0xab845d, x + 0.18, z + 0.19, floor + 0.22, 0.94, 0.31, 0.065, "plank");
+  for (const dx of [0.24, 0.94]) mesh.box(0x70533a, x + dx, z + 0.22, floor, 0.1, 0.25, 0.22);
+  mesh.box(0xab845d, x + 0.18, z + 0.19, floor + 0.22, 0.94, 0.31, 0.065);
   const random = rng(seed + 3);
   for (let y = floor, course = 0; y < floor + 0.6; y += 0.1, course++)
     mesh.box(
@@ -994,12 +975,11 @@ function cabinInterior(
       0.37,
       0.35,
       0.098,
-      "stone",
     );
-  mesh.box(0x77766a, chimneyX - 0.1, chimneyZ + 0.23, floor, 0.57, 0.38, 0.22, "stone");
-  mesh.box(0x989486, chimneyX - 0.07, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24, "stone");
-  mesh.box(0x989486, chimneyX + 0.35, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24, "stone");
-  mesh.box(0xa39c89, chimneyX - 0.09, chimneyZ + 0.29, 0.58, 0.56, 0.22, 0.1, "stone");
+  mesh.box(0x77766a, chimneyX - 0.1, chimneyZ + 0.23, floor, 0.57, 0.38, 0.22);
+  mesh.box(0x989486, chimneyX - 0.07, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24);
+  mesh.box(0x989486, chimneyX + 0.35, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24);
+  mesh.box(0xa39c89, chimneyX - 0.09, chimneyZ + 0.29, 0.58, 0.56, 0.22, 0.1);
   mesh.box(0x3d3930, chimneyX + 0.03, chimneyZ + 0.35, 0.34, 0.32, 0.04, 0.21);
   log3d(mesh, chimneyX + 0.04, chimneyZ + 0.45, 0.34, 0.28, 0.035, true, seed);
   if (lit) mesh.round(0xffaf49, chimneyX + 0.18, chimneyZ + 0.43, 0.37, 0.12, 0.01, 0.2, 5);
@@ -1099,7 +1079,7 @@ export function settlerRig() {
     }),
     sack: part((m) => m.round(0xb59a6a, 0, 0.11, 0.07, 0.075, 0.05, 0.13, 8)),
     water: part((m) => {
-      m.round(0x86613f, 0, 0.12, 0.08, 0.06, 0.07, 0.1, 10, 0, "plank");
+      m.round(0x86613f, 0, 0.12, 0.08, 0.06, 0.07, 0.1, 10, 0);
       m.round(0x355e66, 0, 0.12, 0.18, 0.068, 0.068, 0.004, 10);
     }),
   };

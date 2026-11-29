@@ -12,7 +12,7 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value));
 export interface Light {
   /** Share of the day spent, from 0 at dawn to 1 at dusk. */
   progress: number;
-  /** Amber glow over the map, rising through the evening and gone by night. */
+  /** Amber evening light, rising through the evening and gone by night. */
   glow: number;
   /** How far the map has dimmed towards night, from 0 to 1. */
   dusk: number;
@@ -43,7 +43,7 @@ export const currentDusk = () => lastLight.dusk;
 export const currentLight = () => lastLight;
 
 /**
- * Moves the sun along the clock's arc and shades the map for the time of day.
+ * Moves the sun along the clock's arc. The 3D scene reads the same light from `currentLight`.
  * The sky is dark from nightfall or sundown, and dawn once a night has ended.
  */
 export function renderDaylight(minutes: number, sky: Sky) {
@@ -60,9 +60,4 @@ export function renderDaylight(minutes: number, sky: Sky) {
   sun.setAttribute("cy", (30 - 26 * Math.sin(angle)).toFixed(2));
   element("daylight").dataset.phase = state.phase;
   element("daylight-warning").hidden = state.phase !== "low";
-  const board = element("map-panel").querySelector<HTMLElement>(".board");
-  if (!board) return;
-  board.dataset.phase = state.phase;
-  board.style.setProperty("--dusk", state.dusk.toFixed(3));
-  board.style.setProperty("--glow", state.glow.toFixed(3));
 }

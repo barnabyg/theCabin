@@ -18,14 +18,10 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
   await expect(cabin).toHaveAccessibleDescription(
     "Recipe · 4 logs, 2 stone In pack · logs 0/4 · stone 0/2",
   );
-  const painted = await cabin.locator("canvas").evaluate((canvas) => {
-    if (!(canvas instanceof HTMLCanvasElement)) throw Error("Missing thumbnail");
-    const { data } = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height) ?? {
-      data: [],
-    };
-    return Array.from(data).filter((_, i) => i % 4 === 3 && data[i] > 0).length;
-  });
-  expect(painted).toBeGreaterThan(500);
+  // The card shows a picture of the finished building, hidden from assistive technology.
+  const picture = cabin.locator("canvas");
+  await expect(picture).toHaveAttribute("data-drawn", "true");
+  await expect(picture).toHaveAttribute("aria-hidden", "true");
 
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();

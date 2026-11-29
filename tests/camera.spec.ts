@@ -1,20 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, wholeMap } from "./controls";
+import { action, cameraOf, clickTile, hoverTile, screenOf } from "./controls";
 
-const tile = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-
-async function box(page: Page, name: string) {
-  const bounds = await tile(page, name).boundingBox();
-  if (!bounds) throw new Error(`${name} is hidden`);
-  return bounds;
+// Screen distance between the centres of two neighbouring tiles.
+async function tileSpan(page: Page, a: string, b: string) {
+  const [p, q] = [await screenOf(page, a), await screenOf(page, b)];
+  return Math.hypot(q.x - p.x, q.y - p.y);
 }
-
-// Name the tile button under a point on the page, as the pointer would hit it.
-const tileAt = (page: Page, x: number, y: number) =>
-  page.evaluate(
-    ([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label") ?? null,
-    [x, y],
-  );
 
 test("the opening view frames the settler's rows and zooms out to the whole clearing", async ({
   page,
@@ -22,55 +13,60 @@ test("the opening view frames the settler's rows and zooms out to the whole clea
   await page.goto("/");
   const board = await page.locator(".board").boundingBox();
   if (!board) throw new Error("Map is hidden");
-  const settler = await box(page, "G6");
+  const home = await cameraOf(page);
+  const settler = await tileSpan(page, "G6", "H6");
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
   // At the default zoom a tile is wider than at the whole view.
-  await wholeMap(page);
-  const whole = await box(page, "G6");
-  expect(settler.width / whole.width).toBeGreaterThan(1.4);
-  // The whole view shows both ends of the near row without scrolling.
+  expect(settler / (await tileSpan(page, "G6", "H6"))).toBeGreaterThan(1.4);
+  // The whole view shows every corner of the clearing on the board.
   for (const name of ["A7", "P7", "A1", "P1"]) {
-    const b = await box(page, name);
-    expect(b.x).toBeGreaterThanOrEqual(board.x - 1);
-    expect(b.x + b.width).toBeLessThanOrEqual(board.x + board.width + 1);
+    const p = await screenOf(page, name);
+    expect(p.x).toBeGreaterThanOrEqual(board.x);
+    expect(p.x).toBeLessThanOrEqual(board.x + board.width);
+    expect(p.y).toBeGreaterThanOrEqual(board.y);
+    expect(p.y).toBeLessThanOrEqual(board.y + board.height);
   }
   await page.getByRole("button", { name: "Reset view" }).click();
-  expect((await box(page, "G6")).width).toBeCloseTo(settler.width, 0);
+  expect(await cameraOf(page)).toEqual(home);
+  expect(await tileSpan(page, "G6", "H6")).toBeCloseTo(settler, 0);
 });
 
 test("the wheel zooms toward the pointer and keeps the ground under it", async ({ page }) => {
   await page.goto("/");
-  await wholeMap(page);
-  const before = await box(page, "E5");
-  const x = before.x + before.width / 2,
-    y = before.y + before.height / 2;
-  await page.mouse.move(x, y);
+  const home = await cameraOf(page);
+  const before = await screenOf(page, "E5");
+  await page.mouse.move(before.x, before.y);
+  await expect(page.locator("#plan-tip")).toContainText("E5 ·");
   await page.mouse.wheel(0, -400);
-  await expect.poll(async () => (await box(page, "E5")).width).toBeGreaterThan(before.width * 1.5);
-  expect(await tileAt(page, x, y)).toBe("E5");
+  await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance / 1.5);
+  // The pointer still rests on E5.
+  await page.mouse.move(before.x + 1, before.y);
+  await expect(page.locator("#plan-tip")).toContainText("E5 ·");
   await page.keyboard.press("-");
   await page.keyboard.press("+");
   await page.keyboard.press("0");
-  expect(await tileAt(page, x, y)).not.toBeNull();
+  expect(await cameraOf(page)).toEqual(home);
 });
 
-test("dragging pans the map without selecting a tile", async ({ page }) => {
+test("dragging pans the map, keeps the grabbed ground under the pointer and selects nothing", async ({
+  page,
+}) => {
   await page.goto("/");
   const title = page.locator("#tile-title");
   await expect(title).toContainText("G6");
-  const before = await box(page, "G5");
-  const x = before.x + before.width / 2,
-    y = before.y + before.height / 2;
-  await page.mouse.move(x, y);
+  const before = await screenOf(page, "G5");
+  await page.mouse.move(before.x, before.y);
   await page.mouse.down();
-  await page.mouse.move(x - 60, y - 20, { steps: 6 });
-  await page.mouse.move(x - 120, y - 30, { steps: 6 });
+  await page.mouse.move(before.x - 60, before.y - 20, { steps: 6 });
+  await page.mouse.move(before.x - 120, before.y - 30, { steps: 6 });
   await page.mouse.up();
-  const after = await box(page, "G5");
+  const after = await screenOf(page, "G5");
   expect(after.x).toBeCloseTo(before.x - 120, -1);
   expect(after.y).toBeCloseTo(before.y - 30, -1);
   await expect(title).toContainText("G6");
   // A plain click after the drag still selects.
-  await tile(page, "G5").click();
+  await clickTile(page, "G5");
   await expect(title).toContainText("G5");
 });
 
@@ -78,10 +74,9 @@ test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await action(page, /^Build menu/);
-  const front = tile(page, "L5");
-  await front.hover();
+  await hoverTile(page, "L5");
   await expect(page.locator("#plan-menu")).toContainText("Footprint · K4");
-  await front.click();
+  await clickTile(page, "L5");
   await expect(page.locator("#plan-menu")).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
 });
