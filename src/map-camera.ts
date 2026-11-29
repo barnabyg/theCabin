@@ -10,11 +10,13 @@ const bank = { z: 7, y: 480, pixelsPerTile: 70 };
 const focalLength = 740;
 const cameraZ = bank.z + focalLength / bank.pixelsPerTile;
 const eyeHeight = (bank.y - horizonY) / bank.pixelsPerTile;
+/** The camera looks north from above this column line. */
+export const eyeX = 8;
 
 export function project([x, height, z]: Vertex): Point {
   const scale = focalLength / (cameraZ - z);
   return {
-    x: view.width / 2 + (x - 8) * scale,
+    x: view.width / 2 + (x - eyeX) * scale,
     y: horizonY + (eyeHeight - height) * scale,
   };
 }

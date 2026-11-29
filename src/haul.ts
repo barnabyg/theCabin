@@ -1,4 +1,11 @@
-import { buildingMaterials, footprintTiles, type Cabin, type BuildingMaterial } from "./cabin";
+import {
+  buildingMaterials,
+  cabinSize,
+  footprintTiles,
+  type Cabin,
+  type BuildingMaterial,
+  type Facing,
+} from "./cabin";
 import {
   CAPACITY,
   minutes,
@@ -63,16 +70,20 @@ export class Haul extends Order {
     super();
   }
   get firstTripMinutes() {
-    return 2 * minutes.transfer + distance(this.source, this.cabin.origin) * minutes.loadedStep;
+    return (
+      2 * minutes.transfer + distance(this.source, this.cabin.deliverySpot) * minutes.loadedStep
+    );
   }
   get repeatTripMinutes() {
-    return this.firstTripMinutes + distance(this.source, this.cabin.origin) * minutes.emptyStep;
+    return (
+      this.firstTripMinutes + distance(this.source, this.cabin.deliverySpot) * minutes.emptyStep
+    );
   }
   next(game: Homestead): Job | undefined {
     const needed = this.cabin.remaining(this.material);
     if (needed === 0) return;
     const loaded = game.load[this.material] > 0;
-    const target = loaded ? this.cabin.origin : this.source;
+    const target = loaded ? this.cabin.deliverySpot : this.source;
     if (
       !loaded &&
       (game.plot(this.source).stock[this.material] === 0 || quantity(game.load) >= CAPACITY)
@@ -98,8 +109,12 @@ export class ClearArea extends Order {
   constructor(
     readonly origin: Point,
     readonly storage: Point,
+    readonly facing: Facing = "south",
   ) {
     super();
+  }
+  get size() {
+    return cabinSize(this.facing);
   }
 
   next(game: Homestead): Job | undefined {
@@ -119,7 +134,7 @@ export class ClearArea extends Order {
         }
       );
     }
-    for (const tile of footprintTiles(this.origin)) {
+    for (const tile of footprintTiles(this.origin, this.size)) {
       const plot = game.plot(tile);
       const timber = timberJob(plot);
       const material = buildingMaterials.find((m) => plot.stock[m]);

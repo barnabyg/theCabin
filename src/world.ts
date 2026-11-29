@@ -1,7 +1,7 @@
 import { Night } from "./night";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
-import { Cabin, clearable, obstructions, siteCleared } from "./cabin";
+import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } from "./cabin";
 
 import { splitJobs } from "./firewood";
 
@@ -132,6 +132,7 @@ export class Homestead {
   preview: Point = { ...openSite };
   planning = false;
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
+  planFacing: Facing = "south";
   night: Night | undefined;
   get shelter() {
     return this.cabins.find((cabin) => cabin.complete && cabin.contains(this.position));
@@ -150,8 +151,14 @@ export class Homestead {
   }
   // Reserve the previewed footprint. With `clearing`, trees and rock may remain to be cleared.
   reserve(clearing = false) {
-    if (clearing ? !clearable(this, this.preview) : obstructions(this, this.preview).length) return;
-    this.cabins.push(new Cabin({ ...this.preview }));
+    const size = cabinSize(this.planFacing);
+    if (
+      clearing
+        ? !clearable(this, this.preview, size)
+        : obstructions(this, this.preview, size).length
+    )
+      return;
+    this.cabins.push(new Cabin({ ...this.preview }, this.planFacing));
     this.selected = { ...this.preview };
     this.planning = false;
     this.message = "Cabin footprint reserved.";

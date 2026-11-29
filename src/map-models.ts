@@ -1,18 +1,29 @@
 import type { Cabin } from "./cabin";
 import { footprint } from "./cabin";
 import { Mesh } from "./map-mesh";
-import type { Vertex } from "./map-camera";
+import { eyeX, type Vertex } from "./map-camera";
 import type { Plot, Point } from "./world";
 
-// The chimney stands in the north-east corner of the cabin.
+// Every cabin is modelled facing south. An east-facing one turns a quarter about its
+// origin: the model's south becomes east and its east becomes north.
+export function cabinPlace(cabin: Cabin): ((v: Vertex) => Vertex) | undefined {
+  if (cabin.facing !== "east") return;
+  const { x: ox, y: oz } = cabin.origin;
+  return ([x, height, z]) => [ox + z - oz, height, oz + footprint.width - (x - ox)];
+}
+/** Map a point given in the south-facing model onto this cabin as it stands. */
+export function placeOnCabin(cabin: Cabin, v: Vertex): Vertex {
+  return cabinPlace(cabin)?.(v) ?? v;
+}
+// The chimney stands in the north-east corner of the south-facing model.
 const chimneyAt = (origin: Point) => ({
   x: origin.x + 0.12 + footprint.width - 0.24 - 0.6,
   z: origin.y + 0.13 + 0.2,
 });
 /** The middle of the chimney mouth, where smoke leaves. */
-export function chimneyTop(origin: Point): Vertex {
-  const { x, z } = chimneyAt(origin);
-  return [x + 0.19, 2.02, z + 0.17];
+export function chimneyTop(cabin: Cabin): Vertex {
+  const { x, z } = chimneyAt(cabin.origin);
+  return placeOnCabin(cabin, [x + 0.19, 2.02, z + 0.17]);
 }
 
 export function pine(x: number, z: number, variation: number) {
@@ -76,6 +87,8 @@ function postWall(
 
 export function cabinModel(cabin: Cabin, inside: boolean) {
   const mesh = new Mesh();
+  const east = cabin.facing === "east";
+  mesh.place = cabinPlace(cabin);
   const x = cabin.origin.x + 0.12,
     z = cabin.origin.y + 0.13;
   const w = footprint.width - 0.24,
@@ -100,23 +113,32 @@ export function cabinModel(cabin: Cabin, inside: boolean) {
       "plank",
     );
   if (!cabin.walled) return mesh;
+  // In cutaway the wall nearest the camera drops to the sill, the side walls to knee
+  // height, and the far wall stays whole. Paint the far wall first.
+  const wall = (height: number) => (inside ? height : 0.805);
+  const rear = () => postWall(mesh, x, z, w, 0.15, wall(east ? 0.29 : 0.805), cabin.sealed);
+  const right = () =>
+    postWall(mesh, x + w - 0.15, z + 0.12, 0.15, d - 0.12, wall(east ? 0.805 : 0.29), cabin.sealed);
   mesh.nextLayer();
-  postWall(mesh, x, z, w, 0.15, 0.805, cabin.sealed);
+  if (east) right();
+  else rear();
   mesh.nextLayer();
-  postWall(mesh, x, z + 0.12, 0.15, d - 0.12, inside ? 0.29 : 0.805, cabin.sealed);
-  postWall(mesh, x + w - 0.15, z + 0.12, 0.15, d - 0.12, inside ? 0.29 : 0.805, cabin.sealed);
+  if (east) rear();
+  postWall(mesh, x, z + 0.12, 0.15, d - 0.12, wall(east ? 0.085 : 0.29), cabin.sealed);
+  if (!east) right();
   const front = z + d - 0.14;
+  const sill = east ? 0.29 : 0.085;
   if (cabin.sealed)
     mesh.box(0x918672, x + w * 0.37, front + 0.16, 0, w * 0.26, 0.23, 0.085, "stone");
-  // Leave a doorway in the south wall and lower it to the sill in cutaway.
-  if (inside) postWall(mesh, x, front, w * 0.39, 0.16, 0.085, cabin.sealed);
+  // Leave a doorway in the front wall and lower it in cutaway.
+  if (inside) postWall(mesh, x, front, w * 0.39, 0.16, sill, cabin.sealed);
   else {
     postWall(mesh, x, front, 0.28, 0.16, 0.805, cabin.sealed);
     postWall(mesh, x + 0.65, front, w * 0.39 - 0.65, 0.16, 0.805, cabin.sealed);
     postWall(mesh, x + 0.28, front, 0.37, 0.16, 0.255, cabin.sealed);
     mesh.box(0x805d3c, x + 0.28, front, 0.75, 0.37, 0.16, 0.23, "log");
   }
-  postWall(mesh, x + w * 0.61, front, w * 0.39, 0.16, inside ? 0.085 : 0.805, cabin.sealed);
+  postWall(mesh, x + w * 0.61, front, w * 0.39, 0.16, inside ? sill : 0.805, cabin.sealed);
   if (!cabin.roofed) return mesh;
   const { x: chimneyX, z: chimneyZ } = chimneyAt(cabin.origin);
   mesh.nextLayer();
@@ -129,20 +151,21 @@ export function cabinModel(cabin: Cabin, inside: boolean) {
         right = Math.max(edge, ridge);
       const low = left === ridge ? 1.48 : 0.98,
         high = right === ridge ? 1.48 : 0.98;
-      mesh.face(
-        0x805d3c,
-        [
-          [right, high - 0.06, far],
-          [left, low - 0.06, far],
-          [left, low, far],
-          [right, high, far],
-        ],
-        "log",
-      );
+      const rafter: Vertex[] = [
+        [right, high - 0.06, far],
+        [left, low - 0.06, far],
+        [left, low, far],
+        [right, high, far],
+      ];
+      mesh.face(0x805d3c, rafter, "log");
+      // Turned side-on, the truss is seen from either side.
+      if (east) mesh.face(0x805d3c, [...rafter].reverse(), "log");
     }
     if (cabin.complete) cabinInterior(mesh, x, z, chimneyX, chimneyZ, floor, cabin.hearth.lit);
   } else {
-    if (cabin.sealed) cabinDoorAndWindow(mesh, x, front, w, floor);
+    // The door and window paint over the walls, so leave them out when the door faces away.
+    const doorSeen = !east || cabin.origin.x + footprint.height < eyeX;
+    if (cabin.sealed && doorSeen) cabinDoorAndWindow(mesh, x, front, w, floor);
     mesh.nextLayer();
     cabinRoof(mesh, x, z, w, d, chimneyX, chimneyZ, cabin.complete);
   }

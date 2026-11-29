@@ -1,10 +1,12 @@
 import {
   Cabin,
+  cabinSize,
   cabinStageCount,
+  facings,
   fixedObstruction,
-  footprint,
   footprintTiles,
   recipe,
+  type Facing,
 } from "./cabin";
 import { crops } from "./garden";
 import { plans } from "./outbuilding";
@@ -35,10 +37,12 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     daylight: game.daylight,
     storage: game.storage,
     clearing: haul instanceof ClearArea && !haul.finished ? haul.origin : undefined,
+    clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
     load: game.load,
-    cabins: game.cabins.map(({ origin, delivered, stage, hearth }) => ({
+    cabins: game.cabins.map(({ origin, facing, delivered, stage, hearth }) => ({
       origin,
+      facing,
       delivered,
       stage,
       hearth,
@@ -60,6 +64,14 @@ export function saveSpring(game: Homestead, spring: Spring, haul?: WorkOrder) {
 
 function count(value: number, max = Number.MAX_SAFE_INTEGER) {
   return Number.isSafeInteger(value) && value >= 0 && value <= max;
+}
+
+// Saves made before cabins could turn have no facing. Their cabins face south.
+function restoreFacing(value: unknown): Facing {
+  if (value === undefined) return "south";
+  const facing = facings.find((f) => f === value);
+  if (!facing) throw Error("Invalid facing");
+  return facing;
 }
 
 function validPosition(p: Point) {
@@ -127,11 +139,13 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
   game.load = restoreStock(data.load);
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {
+    const facing = restoreFacing(record.facing);
+    const size = cabinSize(facing);
     if (
       !validPosition(record.origin) ||
       !land({
-        x: record.origin.x + footprint.width - 1,
-        y: record.origin.y + footprint.height - 1,
+        x: record.origin.x + size.width - 1,
+        y: record.origin.y + size.height - 1,
       }) ||
       !count(record.delivered.logs, recipe.logs) ||
       !count(record.delivered.stone, recipe.stone) ||
@@ -140,7 +154,7 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
       typeof record.hearth.lit !== "boolean"
     )
       throw Error("Invalid cabin");
-    const cabin = new Cabin(record.origin);
+    const cabin = new Cabin(record.origin, facing);
     cabin.delivered = record.delivered;
     // Released v1 saves numbered the finished roof and hearth as stage three.
     cabin.stage = data.version === 1 && record.stage === 3 ? cabinStageCount : record.stage;
@@ -159,19 +173,23 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
   let haul: WorkOrder | undefined;
   if (data.clearing !== undefined) {
     const site = data.clearing;
+    const facing = restoreFacing(data.clearingFacing);
     // A clearing may run on a blueprint reserved over the same footprint.
     const own = validPosition(site)
-      ? game.cabins.find((cabin) => !cabin.stage && !distance(cabin.origin, site))
+      ? game.cabins.find(
+          (cabin) => !cabin.stage && !distance(cabin.origin, site) && cabin.facing === facing,
+        )
       : undefined;
     if (
       !game.storage ||
       data.haul ||
       !validPosition(site) ||
-      footprintTiles(site).some((tile) => fixedObstruction(game, tile, own))
+      footprintTiles(site, cabinSize(facing)).some((tile) => fixedObstruction(game, tile, own))
     )
       throw Error("Invalid clearing order");
-    haul = new ClearArea(data.clearing, game.storage);
+    haul = new ClearArea(data.clearing, game.storage, facing);
     game.preview = { ...data.clearing };
+    game.planFacing = facing;
     haul.paused = true;
   } else if (data.haul) {
     if (

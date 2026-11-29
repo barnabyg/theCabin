@@ -2,7 +2,7 @@ import { type Cabin, footprint } from "./cabin";
 import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
 import { project, type Vertex, view } from "./map-camera";
-import { chimneyTop } from "./map-models";
+import { chimneyTop, placeOnCabin } from "./map-models";
 import { COLS, type Homestead, type Labour, type Point } from "./world";
 
 // Labour feedback: floating gains and costs, a falling tree, split chips, chimney smoke,
@@ -191,12 +191,14 @@ export function startEffects(
     ctx.globalAlpha = 1;
   }
 
-  function drawGlow(ctx: CanvasRenderingContext2D, origin: Point, strength: number) {
-    const centre: Vertex = [
+  // The glow sits at the door side, so it follows a turned cabin.
+  function drawGlow(ctx: CanvasRenderingContext2D, cabin: Cabin, strength: number) {
+    const { origin } = cabin;
+    const centre = placeOnCabin(cabin, [
       origin.x + footprint.width / 2,
       0.35,
       origin.y + footprint.height - 0.1,
-    ];
+    ]);
     const p = project(centre),
       radius = 1.5 * unitScale(centre);
     const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius);
@@ -222,11 +224,11 @@ export function startEffects(
         shown.add("glow");
         // A gentle flicker, held steady when motion is reduced.
         const flicker = still ? 1 : 0.9 + 0.1 * Math.sin(now / 90) * Math.sin(now / 237);
-        drawGlow(ctx, cabin.origin, dusk * flicker);
+        drawGlow(ctx, cabin, dusk * flicker);
       }
       if (smoking(cabin)) {
         shown.add("smoke");
-        drawSmoke(ctx, chimneyTop(cabin.origin), now);
+        drawSmoke(ctx, chimneyTop(cabin), now);
       }
     }
     for (const animation of animations)

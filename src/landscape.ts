@@ -2,10 +2,10 @@ import type { Campaign } from "./campaign";
 import {
   Cabin,
   cabinStageCount,
-  footprint,
   footprintTiles,
   obstructionAt,
   planSize,
+  type Facing,
 } from "./cabin";
 import { camera, cameraMatrix, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
@@ -47,8 +47,8 @@ function hatchTile(ctx: CanvasRenderingContext2D, tile: Point, fill: string, str
   }
 }
 
-function finishedCabinModel(origin: Point) {
-  const cabin = new Cabin(origin);
+function finishedCabinModel(origin: Point, facing: Facing) {
+  const cabin = new Cabin(origin, facing);
   cabin.stage = cabinStageCount;
   return cabinModel(cabin, false);
 }
@@ -110,16 +110,19 @@ export function startLandscape(
     let settlerDepth = Infinity;
     for (const cabin of game.cabins) {
       const { x, y: z } = cabin.origin;
+      const { width, height } = cabin.size;
       if (cabin.stage) {
         const inside = cabin.contains(game.position);
         if (inside) floor = 0.13;
-        groundDisc(ctx, x + 1.6, z + 1.14, 0, 1.54, 0.96, "rgba(54,70,50,.23)");
-        const south = z + footprint.height - 0.12;
+        if (cabin.facing === "south")
+          groundDisc(ctx, x + 1.6, z + 1.14, 0, 1.54, 0.96, "rgba(54,70,50,.23)");
+        else groundDisc(ctx, x + 1.14, z + 1.4, 0, 0.96, 1.54, "rgba(54,70,50,.23)");
+        const south = z + height - 0.12;
         if (
           cabin.walled &&
           game.position.y < z &&
           game.position.x >= x &&
-          game.position.x < x + footprint.width
+          game.position.x < x + width
         )
           settlerDepth = Math.min(settlerDepth, south);
         objects.push({
@@ -127,18 +130,18 @@ export function startLandscape(
           draw: () => cabinModel(cabin, inside).draw(ctx, art?.materials),
         });
       } else {
-        markGround(ctx, x, z, footprint.width, footprint.height, "rgba(72,99,96,.38)", "#f5e5b6");
+        markGround(ctx, x, z, width, height, "rgba(72,99,96,.38)", "#f5e5b6");
         // Tiles still to clear on a blueprint reserved over trees or rock.
-        for (const tile of footprintTiles(cabin.origin))
+        for (const tile of footprintTiles(cabin.origin, cabin.size))
           if (obstructionAt(game, tile, cabin) || game.plot(tile).stock.logs)
             hatchTile(ctx, tile, "rgba(196,128,52,.4)", "#ffe1a8");
         for (const [left, right] of [
-          [x, x + footprint.width],
-          [x + footprint.width, x],
+          [x, x + width],
+          [x + width, x],
         ]) {
           groundPath(ctx, [
             [left, 0, z],
-            [right, 0, z + footprint.height],
+            [right, 0, z + height],
           ]);
           ctx.stroke();
         }
@@ -189,7 +192,7 @@ export function startLandscape(
           (c) => c.stage && c.contains({ x: Math.floor(x), y: Math.floor(z) }),
         );
         if (cabin?.roofed && !cabin.contains(game.position)) continue;
-        const south = cabin ? cabin.origin.y + footprint.height - 0.1 : z + 0.32;
+        const south = cabin ? cabin.origin.y + cabin.size.height - 0.1 : z + 0.32;
         objects.push({
           south,
           draw: () => plotModel(plot, x, z, cabin ? 0.13 : 0).draw(ctx, art?.materials),
@@ -230,7 +233,7 @@ export function startLandscape(
       markPlanGround(ctx, preview.allowed);
       if (preview.showModel) {
         paintGhost(preview.allowed);
-        const { height } = planSize(game.planKind);
+        const { height } = planSize(game.planKind, game.planFacing);
         // Sort the ghost like the finished building so nearer pines still cover it.
         objects.push({
           south: game.planKind === "Cabin" ? game.preview.y + height - 0.12 : game.preview.y + 0.82,
@@ -294,7 +297,7 @@ export function startLandscape(
     const { x, y } = game.preview;
     const mesh =
       kind === "Cabin"
-        ? finishedCabinModel(game.preview)
+        ? finishedCabinModel(game.preview, game.planFacing)
         : siteModel({ kind, complete: true, delivered: 0, stored: 0 }, x + 0.5, y + 0.5);
     const outline = mesh.draw(brush, art?.materials);
     brush.globalCompositeOperation = "source-atop";
@@ -303,7 +306,7 @@ export function startLandscape(
     brush.globalCompositeOperation = "source-over";
   }
   function markPlanGround(ctx: CanvasRenderingContext2D, allowed: boolean) {
-    const size = planSize(game.planKind);
+    const size = planSize(game.planKind, game.planFacing);
     markGround(
       ctx,
       game.preview.x,

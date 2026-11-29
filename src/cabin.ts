@@ -13,20 +13,39 @@ import {
 import { Hearth } from "./night";
 const shortfall = (n: number, one: string, many: string) =>
   n > 0 ? `${n} more ${n === 1 ? one : many}` : "";
+// The default cabin faces south, three tiles wide and two deep.
 export const footprint = { width: 3, height: 2 };
 export const singleTile = { width: 1, height: 1 };
-export function planSize(kind: Homestead["planKind"]) {
-  return kind === "Cabin" ? footprint : singleTile;
+/** The side a cabin's door faces. An east-facing cabin is the 2 × 3 rotation. */
+export type Facing = "south" | "east";
+export const facings: readonly Facing[] = ["south", "east"];
+export function cabinSize(facing: Facing = "south") {
+  return facing === "south" ? footprint : { width: footprint.height, height: footprint.width };
 }
-// The pointer holds the middle of a plan's front (south) row, where its door faces.
+export function planSize(kind: Homestead["planKind"], facing: Facing = "south") {
+  return kind === "Cabin" ? cabinSize(facing) : singleTile;
+}
+// The doorway tile, relative to the origin: the middle of the side the door faces.
+export function doorwayOffset(kind: Homestead["planKind"], facing: Facing = "south"): Point {
+  const { width, height } = planSize(kind, facing);
+  return kind === "Cabin" && facing === "east"
+    ? { x: width - 1, y: Math.floor((height - 1) / 2) }
+    : { x: Math.floor((width - 1) / 2), y: height - 1 };
+}
+// The pointer holds the middle of a plan's front row, where its door faces.
 // Clamp the origin so the whole footprint stays on buildable land.
-export function placementOrigin(kind: Homestead["planKind"], pointer: Point): Point {
-  const { width, height } = planSize(kind);
+export function placementOrigin(
+  kind: Homestead["planKind"],
+  pointer: Point,
+  facing: Facing = "south",
+): Point {
+  const { width, height } = planSize(kind, facing);
+  const door = doorwayOffset(kind, facing);
   const clamp = (value: number, size: number, limit: number) =>
     Math.min(Math.max(0, value), limit - size);
   return {
-    x: clamp(pointer.x - Math.floor((width - 1) / 2), width, COLS),
-    y: clamp(pointer.y - (height - 1), height, LAND_ROWS),
+    x: clamp(pointer.x - door.x, width, COLS),
+    y: clamp(pointer.y - door.y, height, LAND_ROWS),
   };
 }
 export function withinFootprint(origin: Point, p: Point, size = footprint) {
@@ -152,9 +171,20 @@ export class Cabin {
     if (build) jobs.push(build);
     return jobs;
   }
-  constructor(readonly origin: Point) {}
+  constructor(
+    readonly origin: Point,
+    readonly facing: Facing = "south",
+  ) {}
+  get size() {
+    return cabinSize(this.facing);
+  }
   contains(p: Point) {
-    return withinFootprint(this.origin, p);
+    return withinFootprint(this.origin, p, this.size);
+  }
+  // Materials are delivered to the rear corner left of the door, seen from outside.
+  get deliverySpot(): Point {
+    const { x, y } = this.origin;
+    return this.facing === "south" ? this.origin : { x, y: y + this.size.height - 1 };
   }
 }
 export function footprintTiles(origin: Point, size = footprint) {
@@ -189,8 +219,8 @@ export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
 }
 
 // Trees, stumps, raw rock and loose materials can be cleared. Other obstructions cannot.
-export function clearable(game: Homestead, origin: Point, own?: Cabin) {
-  const tiles = footprintTiles(origin);
+export function clearable(game: Homestead, origin: Point, size = footprint, own?: Cabin) {
+  const tiles = footprintTiles(origin, size);
   return (
     !tiles.some((tile) => fixedObstruction(game, tile, own)) &&
     tiles.some((tile) => obstructionAt(game, tile, own) || game.plot(tile).stock.logs)
@@ -198,19 +228,23 @@ export function clearable(game: Homestead, origin: Point, own?: Cabin) {
 }
 // A blueprint can be built on once nothing is left standing or lying on its footprint.
 export function siteCleared(game: Homestead, cabin: Cabin) {
-  return !footprintTiles(cabin.origin).some((tile) => {
+  return !footprintTiles(cabin.origin, cabin.size).some((tile) => {
     const { timber, rawStone, stock } = game.plot(tile);
     return timber || rawStone || stock.logs || stock.stone;
   });
 }
 // Suggest the open land tile nearest the footprint for cleared materials.
-export function nearestStorage(game: Homestead, origin: Point): Point | undefined {
-  const tiles = footprintTiles(origin);
+export function nearestStorage(
+  game: Homestead,
+  origin: Point,
+  size = footprint,
+): Point | undefined {
+  const tiles = footprintTiles(origin, size);
   let best: { tile: Point; score: number } | undefined;
   for (let y = 0; y < LAND_ROWS; y++)
     for (let x = 0; x < COLS; x++) {
       const tile = { x, y };
-      if (withinFootprint(origin, tile) || obstructionAt(game, tile)) continue;
+      if (withinFootprint(origin, tile, size) || obstructionAt(game, tile)) continue;
       const near = Math.min(...tiles.map((t) => distance(t, tile)));
       const score = near * 100 + distance(game.position, tile);
       if (!best || score < best.score) best = { tile, score };
