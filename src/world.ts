@@ -40,6 +40,19 @@ export const stockLabel = (s: Stock) =>
     .join(", ") || "Empty";
 export const coordinate = (p: Point) => String.fromCharCode(65 + p.x) + (p.y + 1);
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+// The settler walks along x first, then along y.
+export function stepFrom(from: Point, target: Point): Point {
+  return {
+    x: from.x + Math.sign(target.x - from.x),
+    y: from.y + (target.x === from.x ? Math.sign(target.y - from.y) : 0),
+  };
+}
+export function walkRoute(from: Point, target: Point) {
+  const route = [from];
+  while (distance(route[route.length - 1], target))
+    route.push(stepFrom(route[route.length - 1], target));
+  return route;
+}
 export const LAND_ROWS = 7;
 export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
