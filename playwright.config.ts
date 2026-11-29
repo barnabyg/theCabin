@@ -9,8 +9,10 @@ export default defineConfig({
   // CI runs two per runner and spreads the suite over shards instead (verify.yml).
   workers: process.env.CI ? 2 : 4,
   maxFailures: process.env.CI ? 1 : 0,
-  timeout: 120_000,
-  expect: { timeout: process.env.CI ? 15_000 : 10_000 },
+  // Timeouts are a backstop for hangs, not a speed target. CI runners run tests about three
+  // times slower than a desktop, so give them generous room.
+  timeout: process.env.CI ? 300_000 : 120_000,
+  expect: { timeout: process.env.CI ? 30_000 : 10_000 },
   use: {
     baseURL,
     viewport: { width: 1440, height: 980 },
