@@ -1,13 +1,23 @@
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
-import { cabinModel, cabinPiles, pine, plotModel, settler } from "./map-models";
-import { geometryOf, groundMark, marks, solid } from "./scene3d-common";
+import { geometryOf, groundMark, marks } from "./scene3d-common";
+import { blobTexture } from "./scene3d-ground";
 import type { SceneLook } from "./scene3d-look";
+import {
+  cabinModel3d,
+  cabinPiles3d,
+  detailed,
+  type Pose,
+  pine3d,
+  plotModel3d,
+  settlerRig,
+} from "./scene3d-models";
 import {
   COLS,
   coordinate,
   type Homestead,
   LAND_ROWS,
+  type Material,
   type Plot,
   type Point,
   walkRoute,
@@ -55,7 +65,12 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
   return `${coordinate({ x, y })} ${parts.join(", ")}`;
 }
 
-export function startWorld3d(scene: THREE.Scene, game: Homestead) {
+/** The worn paths and contact shadows the ground paints from the game. */
+interface GroundState {
+  update(game: Homestead): boolean;
+}
+
+export function startWorld3d(scene: THREE.Scene, game: Homestead, ground?: GroundState) {
   // Objects the pointer can pick. Each carries the tile it selects, if it is not the ground.
   const pickables = new THREE.Group();
   scene.add(pickables);
@@ -77,11 +92,11 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = (i % COLS) + 0.5,
       z = Math.floor(i / COLS) + 0.5;
-    const meshes = [plotModel(plot, x, z, raised)];
-    if (plot.timber === "Tree") meshes.push(pine(x, z + 0.22, i));
+    const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
+    if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
-    const body = solid(geometry);
+    const body = detailed(geometry);
     group.add(body);
     // Trees select their own tile wherever the crown hangs.
     if (plot.timber === "Tree") body.userData.tile = { x: x - 0.5, y: z - 0.5 };
@@ -97,10 +112,10 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
     const group = new THREE.Group();
     const { x, y } = cabin.origin;
     const { width, height } = cabin.size;
-    const meshes = cabin.stage ? [cabinModel(cabin, inside, true)] : [];
-    if (cabin.unused("logs") || cabin.unused("stone")) meshes.push(cabinPiles(cabin));
+    const meshes = cabin.stage ? [cabinModel3d(cabin, inside)] : [];
+    if (cabin.unused("logs") || cabin.unused("stone")) meshes.push(cabinPiles3d(cabin));
     const geometry = meshes.length ? geometryOf(meshes) : undefined;
-    if (geometry) group.add(solid(geometry));
+    if (geometry) group.add(detailed(geometry));
     if (!cabin.stage) {
       group.add(groundMark(x, y, width, height, marks.blueprintFill, marks.blueprintEdge, 0.06));
       for (const tile of footprintTiles(cabin.origin, cabin.size))
@@ -121,11 +136,53 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
     return { signature, object: group, geometry };
   }
 
+  // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
   const figure = new THREE.Group();
-  const settlerBody = solid(geometryOf([settler(0, 0, 0)]));
-  settlerBody.userData.settler = true;
-  figure.add(settlerBody);
+  const rig = settlerRig();
+  figure.add(rig.root);
+  const footShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      alphaMap: blobTexture(),
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }),
+  );
+  footShadow.position.y = 0.004;
+  footShadow.raycast = () => {};
+  figure.add(footShadow);
   pickables.add(figure);
+  // A job done where the settler stands plays a short working pose.
+  let work: { pose: Pose; t: number } | undefined;
+  let lastTile: Point | undefined;
+  let lastWords = "";
+  const workSeconds = 0.9;
+  function noticeWork() {
+    const p = game.position;
+    const words = plotSignature(game.plot(p));
+    if (lastTile && lastTile.x === p.x && lastTile.y === p.y && words !== lastWords) {
+      const firewood = (s: string) => Number(/(\d+) firewood/.exec(s)?.[1] ?? 0);
+      const chop =
+        (lastWords.includes("tree") && !words.includes("tree")) ||
+        (lastWords.includes("stump") && !words.includes("stump")) ||
+        firewood(words) > firewood(lastWords) ||
+        (/rock \d/.test(lastWords) &&
+          lastWords.match(/rock \d/)?.[0] !== words.match(/rock \d/)?.[0]);
+      work = { pose: chop ? "chop" : "lift", t: 0 };
+    }
+    lastTile = { ...p };
+    lastWords = words;
+  }
+  const carriedItem = (): "logs" | "stone" | "firewood" | "water" | "sack" | undefined => {
+    const held = (Object.keys(game.load) as Material[]).find((m) => game.load[m] > 0);
+    if (!held) return;
+    return held === "food" || held === "fur" ? "sack" : held;
+  };
+  let pose: Pose = "idle";
   const figureGoal = new THREE.Vector3();
   let placed = false;
 
@@ -209,6 +266,9 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
     }
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
 
+    noticeWork();
+    rig.carry(carriedItem());
+    ground?.update(game);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
     if (!placed) {
@@ -223,18 +283,40 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
     setHover(hovered);
   }
 
-  /** Walk the figure toward the settler's tile. Returns whether it is still moving. */
+  /**
+   * Walk the figure toward the settler's tile with a stride, or play a working pose.
+   * Returns whether it is still moving.
+   */
   function animate(dt: number) {
     const gap = figure.position.distanceTo(figureGoal);
-    if (gap < 0.005) {
-      figure.position.copy(figureGoal);
-      return false;
+    const carrying = !!carriedItem();
+    if (gap >= 0.005) {
+      const dx = figureGoal.x - figure.position.x,
+        dz = figureGoal.z - figure.position.z;
+      if (Math.abs(dx) + Math.abs(dz) > 0.01) figure.rotation.y = Math.atan2(dx, dz);
+      const before = figure.position.clone();
+      // A steady walking pace, easing in over the last few steps.
+      const step = Math.min(gap, Math.max(dt * 2.4, gap * Math.min(1, dt * 6)));
+      figure.position.addScaledVector(figureGoal.clone().sub(before).normalize(), step);
+      pose = carrying ? "carry" : "walk";
+      rig.pose(pose, 0, Math.min(1, step / dt / 1.5), before.distanceTo(figure.position));
+      return true;
     }
-    const dx = figureGoal.x - figure.position.x,
-      dz = figureGoal.z - figure.position.z;
-    if (Math.abs(dx) + Math.abs(dz) > 0.01) figure.rotation.y = Math.atan2(dx, dz);
-    figure.position.lerp(figureGoal, Math.min(1, dt * 9));
-    return true;
+    figure.position.copy(figureGoal);
+    if (work) {
+      work.t += dt / workSeconds;
+      if (work.t < 1) {
+        pose = work.pose;
+        rig.pose(pose, work.t, 0, 0);
+        return true;
+      }
+      work = undefined;
+    }
+    const rest: Pose = carrying ? "carry" : "idle";
+    const changed = pose !== rest;
+    pose = rest;
+    rig.pose(pose, 0, 0, 0);
+    return changed;
   }
 
   let hovered: Point | undefined;
@@ -278,5 +360,7 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
     setFocus,
     objects,
     routeVisible: () => route.visible,
+    /** What the settler is doing, for tests: "walk", "carry", "chop", "lift" or "idle". */
+    pose: () => pose,
   };
 }

@@ -1,51 +1,23 @@
 import * as THREE from "three";
 import { footprint } from "./cabin";
-import type { Mesh } from "./map-mesh";
-import { pine } from "./map-models";
-import {
-  canvasTexture,
-  geometryOf,
-  groundMark,
-  marks,
-  plane,
-  seeded,
-  solid,
-} from "./scene3d-common";
+import { geometryOf, groundMark, marks, plane, seeded } from "./scene3d-common";
+import { startGround } from "./scene3d-ground";
 import type { SceneLook } from "./scene3d-look";
+import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
 // The ground, grid, site marks, hills and the forest around the clearing.
-export function buildTerrain(scene: THREE.Scene, anisotropy: number, _look: SceneLook) {
+export function buildTerrain(
+  scene: THREE.Scene,
+  anisotropy: number,
+  _look: SceneLook,
+  detail: "full" | "low" = "full",
+) {
   const random = seeded(7);
-  const grass = canvasTexture(512, anisotropy, (ctx) => {
-    ctx.fillStyle = "#6f8f45";
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 60; i++) {
-      ctx.fillStyle = `rgba(${90 + random() * 60},${120 + random() * 50},${50 + random() * 30},.25)`;
-      ctx.beginPath();
-      ctx.arc(random() * 512, random() * 512, 20 + random() * 60, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 9000; i++) {
-      const x = random() * 512,
-        y = random() * 512,
-        g = 100 + random() * 90;
-      ctx.strokeStyle = `rgba(${g * 0.6},${g},${g * 0.4},.7)`;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (random() - 0.5) * 4, y - 3 - random() * 5);
-      ctx.stroke();
-    }
-  });
-  const tiled = (texture: THREE.Texture, w: number, h: number, tilesPerRepeat: number) => {
-    const t = texture.clone();
-    t.repeat.set(w / tilesPerRepeat, h / tilesPerRepeat);
-    return new THREE.MeshLambertMaterial({ map: t });
-  };
+  const ground = startGround(scene, anisotropy, detail === "full");
   const bank = LAND_ROWS;
-  scene.add(plane(-80, -90, 96, bank, 0, tiled(grass, 176, 90 + bank, 3)));
-  scene.add(plane(-80, bank + 9.1, 96, 60, 0, tiled(grass, 176, 60 - bank - 9.1, 3)));
+  scene.add(plane(-80, -90, 96, bank, 0, ground.material));
+  scene.add(plane(-80, bank + 9.1, 96, 60, 0, ground.material));
 
   const hillMaterial = new THREE.MeshLambertMaterial({ color: 0x46613f, flatShading: true });
   const hillShape = new THREE.IcosahedronGeometry(1, 2);
@@ -82,27 +54,73 @@ export function buildTerrain(scene: THREE.Scene, anisotropy: number, _look: Scen
       ),
     );
 
-  // The forest around the clearing, one mesh and one draw call.
-  const forest: Mesh[] = [];
-  const scales: { x: number; z: number; s: number }[] = [];
-  while (forest.length < 520) {
+  // The forest around the clearing: a few pine and broadleaf shapes, each drawn once for
+  // every tree that uses it, turned, scaled and tinted per tree.
+  type Tree = { x: number; z: number; s: number; broad: boolean };
+  const trees: Tree[] = [];
+  while (trees.length < 520) {
     const x = -40 + random() * 96,
       z = -45 + random() * (bank + 44);
     if (x > -3 && x < COLS + 3 && z > -4) continue;
-    scales.push({ x, z, s: 0.85 + (forest.length % 10) * 0.04 });
-    forest.push(pine(x, z, forest.length));
+    const n = trees.length;
+    // As tall as the canvas view's pines: their size times the forest's spread.
+    const s = (0.85 + (n % 10) * 0.04) * (0.93 + (n % 5) * 0.045);
+    trees.push({ x, z, s, broad: random() < 0.13 });
   }
-  scene.add(
-    solid(
-      geometryOf(forest, ([vx, h, vz], i) => {
-        const { x, z, s } = scales[i];
-        return [x + (vx - x) * s, h * s, z + (vz - z) * s];
-      }),
-    ),
-  );
+  ground.setForest(trees);
+  const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x5f8a3c, vertexColors: true });
+  const kinds: { geometry: THREE.BufferGeometry; material: THREE.Material; list: Tree[] }[] = [];
+  for (let v = 0; v < 3; v++) {
+    // Undo the variant's own size so every instance scales from one height.
+    const geometry = geometryOf([pine3d(0, 0, v * 5, detail === "full" ? 5 : 3)]).scale(
+      1 / 0.93,
+      1 / 0.93,
+      1 / 0.93,
+    );
+    kinds.push({
+      geometry,
+      material: detailMaterial,
+      list: trees.filter((t, i) => !t.broad && i % 3 === v),
+    });
+    const { wood, crown } = broadleaf(v + 3);
+    const list = trees.filter((t, i) => t.broad && i % 3 === v);
+    kinds.push({ geometry: geometryOf([wood]), material: detailMaterial, list });
+    kinds.push({ geometry: geometryOf([crown]), material: leafMaterial, list });
+  }
+  const matrix = new THREE.Matrix4(),
+    turn = new THREE.Quaternion(),
+    up = new THREE.Vector3(0, 1, 0),
+    at = new THREE.Vector3(),
+    size = new THREE.Vector3(),
+    tint = new THREE.Color();
+  const crowns: THREE.InstancedMesh[] = [];
+  for (const { geometry, material, list } of kinds) {
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    const tone = seeded(list.length + 3);
+    for (const [i, tree] of list.entries()) {
+      turn.setFromAxisAngle(up, tree.x * 7.1 + tree.z * 3.3);
+      matrix.compose(at.set(tree.x, 0, tree.z), turn, size.setScalar(tree.s));
+      mesh.setMatrixAt(i, matrix);
+      const v = 0.82 + tone() * 0.3;
+      tint.setRGB(v * (0.94 + tone() * 0.1), v, v * (0.9 + tone() * 0.14));
+      mesh.setColorAt(i, tint);
+    }
+    mesh.castShadow = mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (material === leafMaterial) crowns.push(mesh);
+  }
+
   /** Apply the season's look; the seasons ticket fills in snow and colour. */
   function setLook(look: SceneLook) {
     void look;
   }
-  return { setLook };
+  return {
+    setLook,
+    ground,
+    detail: () => ({
+      ...ground.detail(),
+      forest: trees.length,
+      broadleaves: trees.filter((t) => t.broad).length,
+    }),
+  };
 }

@@ -70,10 +70,11 @@ export function startScene3d(
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
   const rig = new CameraRig(camera);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const terrain3d = buildTerrain(scene, anisotropy, plainLook);
+  // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
+  const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
   const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
-  const world = startWorld3d(scene, game);
+  const world = startWorld3d(scene, game, terrain3d.ground);
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain);
   // Smoke alone redraws slowly, and slower still without a GPU.
@@ -368,6 +369,8 @@ export function startScene3d(
       river: river.hook,
       ghost: ghost.describe,
       hearth: effects.hearthGlow,
+      /** Surface detail and what the settler is doing. */
+      detail: () => ({ ...terrain3d.detail(), pose: world.pose() }),
     },
   });
 
