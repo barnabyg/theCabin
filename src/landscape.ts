@@ -57,8 +57,6 @@ export function startLandscape(
   if (!ctx || !ground) throw new Error("Canvas drawing is unavailable");
   const ghost = document.createElement("canvas");
   let preview: { allowed: boolean; showModel: boolean } | undefined;
-  const scene = document.createElement("canvas");
-  const sceneContext = scene.getContext("2d");
   const hitRegions: { outline: Path2D; tile?: Point }[] = [];
   let art: MapArt | undefined;
   let paintedArt: MapArt | undefined;
@@ -190,38 +188,41 @@ export function startLandscape(
         return locator;
       },
     });
+    if (game.planning && preview) {
+      markPlanGround(ctx, preview.allowed);
+      if (preview.showModel) {
+        paintGhost(preview.allowed);
+        const { height } = planSize(game.planKind);
+        // Sort the ghost like the finished building so nearer pines still cover it.
+        objects.push({
+          south: game.planKind === "Cabin" ? game.preview.y + height - 0.12 : game.preview.y + 0.82,
+          draw: () => {
+            ctx.save();
+            ctx.globalAlpha = 0.72;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(ghost, 0, 0);
+            ctx.restore();
+            return new Path2D();
+          },
+        });
+      }
+    }
     hitRegions.length = 0;
     for (const { draw, tile } of objects.sort((a, b) => a.south - b.south))
       hitRegions.push({ outline: draw(), tile });
 
     paintMapCoordinates(ctx);
     hitRegions.reverse();
-    if (game.planning && sceneContext) {
-      if (scene.width !== width || scene.height !== height) {
-        scene.width = width;
-        scene.height = height;
-      }
-      sceneContext.drawImage(canvas, 0, 0);
-      paintGhost();
-      drawPreview();
-    }
-  }
-  function redraw() {
-    if (!ctx || !game.planning || !scene.width) return;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(scene, 0, 0);
-    ctx.restore();
-    drawPreview();
   }
   function setPreview(allowed: boolean | undefined, showModel: boolean) {
     preview = allowed === undefined ? undefined : { allowed, showModel };
-    paintGhost();
   }
-  // The ghost matches the canvas pixels so it stays sharp at every zoom.
-  function paintGhost() {
+  // Render the finished building, textured, into a canvas the size of the map.
+  // A light tint and the ground outline say whether it can be placed. The canvas matches
+  // the map pixels so the ghost stays sharp at every zoom.
+  function paintGhost(allowed: boolean) {
     const brush = ghost.getContext("2d");
-    if (!preview?.showModel || !brush || !canvas.width) return;
+    if (!brush || !canvas.width) return;
     ghost.width = canvas.width;
     ghost.height = canvas.height;
     brush.setTransform(cameraMatrix(canvas.width, canvas.height));
@@ -231,42 +232,33 @@ export function startLandscape(
       kind === "Cabin"
         ? finishedCabinModel(game.preview)
         : siteModel({ kind, complete: true, delivered: 0, stored: 0 }, x + 0.5, y + 0.5);
-    const outline = mesh.draw(brush);
-    brush.fillStyle = preview.allowed ? "rgba(98,255,166,.60)" : "rgba(255,96,77,.65)";
+    const outline = mesh.draw(brush, art?.materials);
+    brush.globalCompositeOperation = "source-atop";
+    brush.fillStyle = allowed ? "rgba(120,255,170,.14)" : "rgba(255,80,60,.34)";
     brush.fill(outline);
+    brush.globalCompositeOperation = "source-over";
   }
-  function drawPreview() {
-    if (ctx && preview) {
-      const size = planSize(game.planKind);
-      markGround(
-        ctx,
-        game.preview.x,
-        game.preview.y,
-        size.width,
-        size.height,
-        preview.allowed ? "rgba(97,223,146,.22)" : "rgba(212,70,52,.24)",
-        preview.allowed ? "#a8ffcb" : "#ff9687",
-        3,
-      );
-      for (const tile of footprintTiles(game.preview, size)) {
-        if (!obstructionAt(game, tile)) continue;
-        markGround(ctx, tile.x, tile.y, 1, 1, "rgba(164,66,35,.45)", "#ffe5c0");
-        for (const dx of [0.15, 0.85]) {
-          groundPath(ctx, [
-            [tile.x + dx, 0, tile.y + 0.15],
-            [tile.x + 1 - dx, 0, tile.y + 0.85],
-          ]);
-          ctx.stroke();
-        }
-      }
-      if (preview.showModel) {
-        ctx.save();
-        ctx.globalAlpha = 0.68;
-        ctx.shadowColor = preview.allowed ? "#afffd1" : "#ff998c";
-        ctx.shadowBlur = 3;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(ghost, 0, 0);
-        ctx.restore();
+  function markPlanGround(ctx: CanvasRenderingContext2D, allowed: boolean) {
+    const size = planSize(game.planKind);
+    markGround(
+      ctx,
+      game.preview.x,
+      game.preview.y,
+      size.width,
+      size.height,
+      allowed ? "rgba(97,223,146,.22)" : "rgba(212,70,52,.24)",
+      allowed ? "#a8ffcb" : "#ff9687",
+      3,
+    );
+    for (const tile of footprintTiles(game.preview, size)) {
+      if (!obstructionAt(game, tile)) continue;
+      markGround(ctx, tile.x, tile.y, 1, 1, "rgba(164,66,35,.45)", "#ffe5c0");
+      for (const dx of [0.15, 0.85]) {
+        groundPath(ctx, [
+          [tile.x + dx, 0, tile.y + 0.15],
+          [tile.x + 1 - dx, 0, tile.y + 0.85],
+        ]);
+        ctx.stroke();
       }
     }
   }
@@ -295,5 +287,5 @@ export function startLandscape(
     ctx.restore();
     return tile;
   }
-  return { paint, pickObject, setPreview, redraw };
+  return { paint, pickObject, setPreview, redraw: paint };
 }

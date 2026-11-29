@@ -120,3 +120,17 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
     await expect(menu).not.toContainText("Outside buildable land");
   }
 });
+
+test("the pointer tooltip names the first obstruction or invites placement", async ({ page }) => {
+  await page.goto("/");
+  await action(page, /^Build menu/);
+  const tip = page.locator("#plan-tip");
+  await page.getByRole("button", { name: "E5", exact: true }).hover();
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText(/D4 · Tree|E5 · Raw rock/);
+  await expect(tip).toHaveClass(/blocked/);
+  await page.getByRole("button", { name: "L5", exact: true }).hover();
+  await expect(tip).toHaveText("Click to place");
+  await page.getByRole("button", { name: "L5", exact: true }).click();
+  await expect(tip).toBeHidden();
+});
