@@ -21,23 +21,22 @@ for (const site of ["Open site", "Wooded site"]) {
     await expect(page.locator("#clock")).toHaveText("6h 00m");
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     await expect(page.locator("#purse")).toHaveText("4 coins");
+    const guide = page.locator("#cabin-guide");
+    const next = guide.getByRole("button");
     if (site === "Wooded site") {
       await page.clock.install();
-      await action(page, /^Mark storage at G6$/);
-      await action(page, /^Clear area$/);
+      await action(page, /^Reserve and clear · storage at /);
       await page.clock.runFor(15000);
-      await expect(page.locator("#haul")).toContainText("Ready to reserve");
-      await action(page, /^Build menu/);
+      await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
       await expect(tree).toHaveAccessibleDescription("");
+      await expect(guide).toContainText("Cabin at D4");
     } else {
       await action(page, /^Open site$/);
+      await expect(menu).toContainText("Footprint clear");
+      await action(page, /^Reserve footprint$/);
+      await expect(guide).toContainText("Cabin at K4");
+      await expect(next).toBeFocused();
     }
-    await expect(menu).toContainText("Footprint clear");
-    await action(page, /^Reserve footprint$/);
-    const guide = page.locator("#cabin-guide");
-    await expect(guide).toContainText(`Cabin at ${site === "Open site" ? "K4" : "D4"}`);
-    const next = guide.getByRole("button");
-    await expect(next).toBeFocused();
     for (const stage of cabinStages) {
       await expect(guide.getByRole("heading")).toHaveText(stage);
       for (let step = 0; step < 12 && !(await next.textContent())?.startsWith(stage); step++) {

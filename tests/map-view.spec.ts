@@ -158,9 +158,9 @@ test("the projected clearing keeps edge tiles, planning and the river aligned af
     await expect(page.locator("#tile-title")).toContainText("P7");
   }
   await page.getByRole("button", { name: "Build menu" }).click();
-  await clickGround(3.5, 3.5);
+  await clickGround(4.5, 4.5);
   await expect(page.locator("#plan-menu")).toContainText("Footprint · D4");
-  await clickGround(10.5, 3.5);
+  await clickGround(11.5, 4.5);
   await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
   await page.getByRole("button", { name: "D4", exact: true }).focus();
   await page.keyboard.press("Enter");

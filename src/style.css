@@ -93,12 +93,64 @@ h1 {
   border-left: 3px solid #b08c48;
   padding: 4px 16px;
 }
+.clock-face {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.sun-arc {
+  width: 64px;
+  height: 34px;
+  flex: none;
+  overflow: visible;
+}
+.sun-path {
+  fill: none;
+  stroke: #c9b98f;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.horizon {
+  stroke: #8a9a74;
+  stroke-width: 1.5;
+}
+.sun {
+  fill: #e0a83a;
+  stroke: #b07a22;
+  stroke-width: 1;
+}
+[data-phase="evening"] .sun {
+  fill: #e08a3a;
+}
+[data-phase="low"] .sun {
+  fill: #d0602c;
+}
+[data-phase="dark"] .sun {
+  fill: #7d8590;
+  stroke: #5a616b;
+}
+.daylight-warning {
+  margin: 6px 0 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #f6e1c6;
+  color: #7a3410;
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board,
+  .board::after {
+    transition: none;
+  }
+}
 .clock strong {
   font:
     600 28px Georgia,
     serif;
   display: block;
-  margin-top: 4px;
 }
 #season-sounds {
   margin-top: 6px;
@@ -286,6 +338,10 @@ kbd {
   padding: 9px 11px;
   margin-top: 7px;
 }
+/* Block buttons in cards must still honour the hidden attribute. */
+.card button[hidden] {
+  display: none;
+}
 .card button:hover,
 .command:hover {
   background: #47644e;
@@ -388,8 +444,23 @@ dd {
     gap: 10px;
   }
 }
-.after-dark .board {
-  filter: brightness(0.68) saturate(0.7) hue-rotate(12deg);
+/* The light warms and dims as daylight runs out, reaching the night tint at dusk. */
+.board {
+  --dusk: 0;
+  --glow: 0;
+  filter: brightness(calc(1 - 0.32 * var(--dusk))) saturate(calc(1 - 0.3 * var(--dusk)))
+    hue-rotate(calc(12deg * var(--dusk)));
+  transition: filter 0.6s ease;
+}
+.board::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, #f0a24a, #c8642c);
+  mix-blend-mode: multiply;
+  opacity: calc(0.45 * var(--glow));
+  transition: opacity 0.6s ease;
 }
 .after-dark #night {
   background: #25392f;
@@ -440,4 +511,21 @@ header nav a {
 }
 .map-tool:focus-visible {
   outline: 3px solid #fff3bc;
+}
+.plan-tip {
+  position: absolute;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(35, 56, 46, 0.9);
+  border: 1px solid #a8ffcb;
+  color: #fbf5df;
+  font:
+    600 12px "Segoe UI",
+    sans-serif;
+  white-space: nowrap;
+}
+.plan-tip.blocked {
+  border-color: #ff9687;
 }

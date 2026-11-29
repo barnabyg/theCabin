@@ -9,7 +9,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await page.goto("/");
   await action(page, /^Build menu/);
   await action(page, /^Wooded site/);
-  await expect(page.getByRole("button", { name: "Clear area" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
   await action(page, /^Return to clearing/);
   await action(page, /^Mark storage area/); // G6, where the settler starts
   await action(page, /^Build menu/);
@@ -17,7 +17,9 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#plan-menu")).toContainText("G6 · Storage area");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
   await action(page, /^Wooded site/);
-  await action(page, /^Clear area$/);
+  await expect(page.locator("#plan-menu")).toContainText("go to storage at G6");
+  await action(page, /^Reserve and clear · storage at G6$/);
+  await expect(page.locator("#haul")).toContainText("Clearing · Cabin site D4");
   await page.clock.runFor(7 * 320);
   await action(page, /^Pause clearing/);
   await expect(page.locator("#load")).toContainText("2 logs (2/2)");
@@ -26,13 +28,14 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   expect(await page.locator("#clock").textContent()).toBe(clock);
   await action(page, /^Resume clearing/);
   await page.clock.runFor(15000);
-  await expect(page.locator("#haul")).toContainText("Ready to reserve · Cabin site D4");
+  // The blueprint was reserved first, so the cabin guide takes over without the Build menu.
+  await expect(page.locator("#haul")).toBeHidden();
+  await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
+  await expect(page.locator("#cabin-guide")).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs, 2 stone");
   await expect(page.locator("#clock")).toHaveText("4h 49m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
-  await action(page, /^Build menu/);
-  await action(page, /^Reserve footprint/);
   for (const material of ["logs", "stone"]) {
     await selectTile(page, "G6");
     const walk = page.getByRole("button", { name: /^Walk here/ });
@@ -51,7 +54,7 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
   await action(page, /^Wooded site/);
-  await action(page, /^Clear area$/);
+  await action(page, /^Reserve and clear/);
   await page.clock.runFor(7 * 320);
   await action(page, /^Save spring day/);
   await page.reload();
@@ -60,6 +63,41 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await action(page, /^Rest until tomorrow/);
   await action(page, /^Resume clearing/);
   await page.clock.runFor(15000);
-  await expect(page.locator("#haul")).toContainText("Ready to reserve");
+  await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
   await expect(page.locator("#inspect")).toContainText("4 logs, 2 stone");
+});
+
+test("reserve the wooded site over its tree and rock, propose storage and restart clearing", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+  await page.goto("/");
+  await action(page, /^Build menu/);
+  await action(page, /^Wooded site/);
+  const menu = page.locator("#plan-menu");
+  await expect(menu).toContainText("D4 · Tree");
+  await expect(menu).toContainText("the nearest open ground");
+  const reserve = page.getByRole("button", { name: /^Reserve and clear · storage at / });
+  const storage = (await reserve.textContent())?.match(/storage at (\w+)$/)?.[1];
+  if (!storage) throw new Error("No storage proposed");
+  await reserve.click();
+  await action(page, /^Pause clearing/);
+  await action(page, /^Cancel clearing/);
+  // Cancelling keeps the blueprint and the guide offers to restart the clearing.
+  const guide = page.locator("#cabin-guide");
+  await expect(guide).toContainText("Fell the trees and break the rock");
+  await action(page, new RegExp(`^Next step · Clear site · storage at ${storage}$`));
+  await page.clock.runFor(20000);
+  await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
+  await expect(guide).not.toContainText("Fell the trees and break the rock");
+  await selectTile(page, storage);
+  await expect(page.locator("#inspect")).toContainText("Storage area");
+  await expect(page.locator("#inspect")).toContainText("4 logs, 2 stone");
+  // Deliver through the guide until the sills can be set.
+  const next = guide.getByRole("button");
+  for (let step = 0; step < 30 && !(await next.textContent())?.startsWith("Set footings"); step++)
+    await next.click();
+  await next.click();
+  await expect(page.locator("#inspect")).toContainText("Sills set");
 });

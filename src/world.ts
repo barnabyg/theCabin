@@ -1,7 +1,7 @@
 import { Night } from "./night";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
-import { Cabin, obstructions } from "./cabin";
+import { Cabin, clearable, obstructions, siteCleared } from "./cabin";
 
 import { splitJobs } from "./firewood";
 
@@ -40,7 +40,8 @@ export const stockLabel = (s: Stock) =>
     .join(", ") || "Empty";
 export const coordinate = (p: Point) => String.fromCharCode(65 + p.x) + (p.y + 1);
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < 7;
+export const LAND_ROWS = 7;
+export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 export interface Job {
   label: string;
@@ -122,8 +123,9 @@ export class Homestead {
       .filter((_, i) => cabin.contains({ x: i % COLS, y: Math.floor(i / COLS) }))
       .map((plot) => plot.stock);
   }
-  reserve() {
-    if (obstructions(this, this.preview).length) return;
+  // Reserve the previewed footprint. With `clearing`, trees and rock may remain to be cleared.
+  reserve(clearing = false) {
+    if (clearing ? !clearable(this, this.preview) : obstructions(this, this.preview).length) return;
     this.cabins.push(new Cabin({ ...this.preview }));
     this.selected = { ...this.preview };
     this.planning = false;
@@ -214,7 +216,7 @@ export class Homestead {
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
-    if (plan) jobs.push(...plan.jobs(this.load));
+    if (plan) jobs.push(...plan.jobs(this.load, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;
