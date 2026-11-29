@@ -8,7 +8,7 @@ async function openPaintedMap(page: Page, url: string) {
   // The river is flat-coloured until the bundled artwork has decoded and painted.
   await expect
     .poll(() =>
-      page.locator("canvas").evaluate((canvas) => {
+      page.locator("#terrain canvas").evaluate((canvas) => {
         if (!(canvas instanceof HTMLCanvasElement)) return 0;
         const context = canvas.getContext("2d");
         if (!context) return 0;
@@ -49,7 +49,7 @@ test("the clearing recedes to the painted tree line and ends on the riverbank", 
 
 test("the cabin opens on entry and restores its roof on exit", async ({ page }) => {
   await openPaintedMap(page, "/?scenario=market");
-  const bounds = await page.locator("canvas").boundingBox();
+  const bounds = await page.locator("#terrain canvas").boundingBox();
   if (!bounds) throw new Error("Map is hidden");
   // Check the roof over L4 and the upper chimney independently.
   const clips = [project([11.5, 0, 3.68]), project([12.47, 1.95, 3.53])].map((p) => ({
@@ -72,7 +72,7 @@ test("the near roof hides the settler standing behind the cabin", async ({ page 
   await openPaintedMap(page, "/?scenario=market");
   const feet = project([11.5, 0, 2.57]);
   const sample = () =>
-    page.locator("canvas").evaluate(
+    page.locator("#terrain canvas").evaluate(
       (node, point) => {
         if (!(node instanceof HTMLCanvasElement)) throw new Error("Map is hidden");
         const ctx = node.getContext("2d");
@@ -103,7 +103,7 @@ test("a distant cabin leaves the settler visible under the P1 pine with a clear 
     await page.getByRole("button", { name: "Zoom in" }).click();
     await wholeMap(page);
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
-    const board = await page.locator("canvas").boundingBox();
+    const board = await page.locator("#terrain canvas").boundingBox();
     if (!board) throw new Error("Map is hidden");
     const centre = project([15.5, 0.35, 0.57]);
     return page.screenshot({

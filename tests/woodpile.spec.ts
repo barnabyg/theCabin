@@ -1,5 +1,12 @@
 import { chromium, expect, test } from "@playwright/test";
-import { finishDeliveredCabin, action, reserveOpen, selectTile, walkTo } from "./controls";
+import {
+  finishDeliveredCabin,
+  action,
+  reserveOpen,
+  selectTile,
+  walkTo,
+  chooseBuilding,
+} from "./controls";
 
 test("autumn rain spoils loose fuel while covered firewood survives reopening and feeds the hearth", async ({
   baseURL,
@@ -12,7 +19,7 @@ test("autumn rain spoils loose fuel while covered firewood survives reopening an
     await reserveOpen(page);
     await action(page, /^Build menu/);
     await expect(page.getByRole("button", { name: "Covered woodpile", exact: true })).toBeVisible();
-    await action(page, /^Covered woodpile$/);
+    await chooseBuilding(page, "Covered woodpile");
     await selectTile(page, "D4");
     await expect(page.getByRole("button", { name: /^Reserve covered woodpile/ })).toBeDisabled();
     await expect(page.getByRole("button", { name: "D4", exact: true })).toHaveAccessibleDescription(

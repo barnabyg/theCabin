@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, reserveOpen, selectTile, walkTo } from "./controls";
+import { action, reserveOpen, selectTile, walkTo, chooseBuilding } from "./controls";
 
 test("buy a first sowing from bare ground and reopen the planted campaign", async ({
   baseURL,
@@ -18,7 +18,7 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
     await action(page, /^Buy 1 turnip seed/);
     await action(page, /^Walk home/);
     await action(page, /^Build menu/);
-    await action(page, /^Garden$/);
+    await chooseBuilding(page, "Garden");
     await selectTile(page, "G6");
     await action(page, /^Sow turnip/);
     await action(page, /^Save First winter/);

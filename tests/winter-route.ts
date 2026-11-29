@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { finishDeliveredCabin, action, selectTile, walkTo } from "./controls";
+import { finishDeliveredCabin, action, selectTile, walkTo, chooseBuilding } from "./controls";
 
 /** Check the price on the control against the visible daylight clock. */
 export async function spendDaylight(page: Page, name: RegExp, minutes: number) {
@@ -27,7 +27,7 @@ async function deliver(page: Page, material: string, source: string, target: str
 
 export async function buildPantry(page: Page, tile = "F6") {
   await action(page, /^Build menu/);
-  await action(page, /^Pantry$/);
+  await chooseBuilding(page, "Pantry");
   await selectTile(page, tile);
   await walkTo(page, "C4");
   await action(page, /^Fell tree/);
@@ -37,7 +37,7 @@ export async function buildPantry(page: Page, tile = "F6") {
 
 export async function buildCabin(page: Page) {
   await action(page, /^Build menu/);
-  await action(page, /^Cabin$/);
+  await chooseBuilding(page, "Cabin");
   await action(page, /^Open site/);
   await action(page, /^Reserve footprint/);
   await walkTo(page, "D4");
@@ -76,7 +76,7 @@ export async function sowSquash(page: Page) {
   await expect(page.locator("#purse")).toHaveText("1 coin");
   await spendDaylight(page, /^Walk home/, 30);
   await action(page, /^Build menu/);
-  await action(page, /^Garden$/);
+  await chooseBuilding(page, "Garden");
   await selectTile(page, "G6");
   await spendDaylight(page, /^Sow squash/, 4);
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");

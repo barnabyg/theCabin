@@ -1,22 +1,10 @@
 import { obstructions, singleTile } from "./cabin";
+import { gardenMinutes } from "./build-bar";
 import { plans } from "./outbuilding";
 import { button, needsTime, paragraph } from "./ui";
 import { coordinate, distance, stockLabel, type Homestead } from "./world";
 
-export function springBuildMenu(
-  menu: HTMLElement,
-  game: Homestead,
-  render: () => void,
-  campaign: boolean,
-) {
-  const choices: Homestead["planKind"][] = ["Cabin", "Garden", "Well", "Pantry"];
-  if (campaign) choices.push("Covered woodpile");
-  for (const kind of choices)
-    button(menu, kind, () => {
-      game.planKind = kind;
-      game.preview = { ...game.position };
-      render();
-    });
+export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () => void) {
   if (game.planKind === "Cabin") return;
   const p = game.preview;
   const blocked = obstructions(game, p, singleTile);
@@ -46,7 +34,7 @@ export function springBuildMenu(
   }
   paragraph(menu, `Garden · ${coordinate(p)} · 1 tile · Prepare soil with the spade`);
   paragraph(menu, blocked.join(" / ") || "Footprint clear");
-  const cost = 6 + distance(game.position, p) * game.pace;
+  const cost = gardenMinutes + distance(game.position, p) * game.pace;
   paragraph(menu, `Walk and prepare · ${cost} min`);
   return button(
     menu,
