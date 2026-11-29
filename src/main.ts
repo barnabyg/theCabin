@@ -1,6 +1,6 @@
 import { storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
-import { button, element, jobReason, needsTime, paragraph, setAction } from "./ui";
+import { button, element, jobReason, needsTime, paragraph, setAction, showMessage } from "./ui";
 import { gardenNotes, springJobs } from "./garden";
 import { buildingNotes, buildingJobs } from "./outbuilding";
 import { springBuildMenu } from "./spring-build";
@@ -66,6 +66,7 @@ let guidedCabin: Cabin | undefined;
 const mapCamera = startCamera(
   element("viewport"),
   element("tiles"),
+  element("panel-stack"),
   () => game.position,
   () => landscape.paint(),
 );
@@ -585,7 +586,7 @@ function render() {
       render();
     });
   else renderNight(game, render, haltHaul, !!haul && !haul.paused && !haul.finished);
-  element("message").textContent = game.message;
+  showMessage(game.message);
   for (const [i, cell] of cells.entries())
     cell.setAttribute("aria-pressed", String(i === p.y * COLS + p.x));
   if (campaign && sound) sound(campaign);
@@ -595,6 +596,13 @@ function render() {
   }
   landscape.paint();
 }
+const panelToggle = element("panel-toggle");
+panelToggle.onclick = () => {
+  const stack = element("panel-stack");
+  stack.hidden = !stack.hidden;
+  panelToggle.textContent = stack.hidden ? "Show panels" : "Hide panels";
+  panelToggle.setAttribute("aria-expanded", String(!stack.hidden));
+};
 const directions: Record<string, Point> = {
   arrowup: { x: 0, y: -1 },
   w: { x: 0, y: -1 },

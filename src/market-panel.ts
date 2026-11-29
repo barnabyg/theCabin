@@ -1,5 +1,5 @@
 import { Market, marketKey, marketRules, road, saleOffers, trapline } from "./market";
-import { button, element, heading, needsTime, paragraph } from "./ui";
+import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
 import { CAPACITY, coordinate, distance, minutes, quantity } from "./world";
 
 function restart(penniless = false) {
@@ -7,7 +7,7 @@ function restart(penniless = false) {
     localStorage.removeItem(marketKey);
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "SecurityError")) {
-      element("message").textContent = "The browser could not remove the market save.";
+      showMessage("The browser could not remove the market save.");
       return;
     }
   }
@@ -177,9 +177,9 @@ export function renderMarket(market: Market, render: () => void) {
   button(box, "Save market day", () => {
     try {
       market.save();
-      element("message").textContent = "Market day saved in this browser.";
+      showMessage("Market day saved in this browser.");
     } catch {
-      element("message").textContent = "The browser could not save this market day.";
+      showMessage("The browser could not save this market day.");
     }
   });
   for (const [label, penniless] of [

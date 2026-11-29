@@ -4,7 +4,7 @@ import type { WorkOrder } from "./haul";
 import { pantryReserves } from "./rations";
 import { marketRules, road } from "./market";
 import { renderMerchant } from "./market-panel";
-import { button, element, heading, needsTime, paragraph } from "./ui";
+import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
 import { coordinate, distance } from "./world";
 
 function restart() {
@@ -12,7 +12,7 @@ function restart() {
     localStorage.removeItem(campaignKey);
   } catch (e) {
     if (!(e instanceof DOMException && e.name === "SecurityError")) {
-      element("message").textContent = "The browser could not remove this save.";
+      showMessage("The browser could not remove this save.");
       return;
     }
   }
@@ -170,9 +170,9 @@ export function renderCampaign(
   button(box, "Save First winter", () => {
     try {
       campaign.save(haul);
-      element("message").textContent = "First winter saved in this browser.";
+      showMessage("First winter saved in this browser.");
     } catch {
-      element("message").textContent = "The browser could not save this campaign.";
+      showMessage("The browser could not save this campaign.");
     }
   });
   button(box, "Start a fresh First winter", () => {
