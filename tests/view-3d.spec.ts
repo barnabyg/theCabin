@@ -136,9 +136,11 @@ test("rotates, tilts and zooms within limits, and Home resets", async ({ page })
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   await zoomIn.click();
   expect((await cameraOf(page)).distance).toBeCloseTo(home.distance / 1.25);
-  while (await zoomIn.isEnabled()) await zoomIn.click();
+  // Software WebGL on CI makes each actionability check wait on slow frames, so
+  // dispatch the remaining clicks directly; the buttons disable at their limits.
+  while (await zoomIn.isEnabled()) await zoomIn.dispatchEvent("click");
   expect((await cameraOf(page)).distance).toBe(3);
-  while (await zoomOut.isEnabled()) await zoomOut.click();
+  while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
   expect((await cameraOf(page)).distance).toBe(55);
 
   const centre = await screenOf(page, "H4");
