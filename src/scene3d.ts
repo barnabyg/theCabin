@@ -2,7 +2,11 @@ import * as THREE from "three";
 import { cameraButtons } from "./camera-controls";
 import { currentLight } from "./daylight";
 import { CameraRig } from "./scene3d-rig";
-import { startLight, startWorld3d } from "./scene3d-world";
+import { startLight } from "./scene3d-light";
+import { plainLook, type SceneLook } from "./scene3d-look";
+import { startRiver } from "./scene3d-river";
+import { buildTerrain } from "./scene3d-terrain";
+import { startWorld3d } from "./scene3d-world";
 import { type Homestead, land, type Point } from "./world";
 
 // The 3D map view, opt-in with ?view=3d. It draws the game in WebGL and turns pointer
@@ -62,8 +66,11 @@ export function startScene3d(
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
   const rig = new CameraRig(camera);
-  const light = startLight(scene);
-  const world = startWorld3d(scene, game, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const terrain3d = buildTerrain(scene, anisotropy, plainLook);
+  const river = startRiver(scene, anisotropy, plainLook);
+  const light = startLight(scene, plainLook);
+  const world = startWorld3d(scene, game);
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -91,6 +98,7 @@ export function startScene3d(
     let moving = applyHeld(dt);
     if (rig.step(dt)) moving = true;
     if (world.animate(dt)) moving = true;
+    if (river.animate(dt)) moving = true;
     renderer.render(scene, camera);
     if (moving) frame = requestAnimationFrame(tick);
     else last = 0;
@@ -288,6 +296,13 @@ export function startScene3d(
     light.set(currentLight());
     invalidate();
   }
+  /** Dress the scene for a season and weather. */
+  function setLook(look: SceneLook) {
+    terrain3d.setLook(look);
+    river.setLook(look);
+    world.setLook(look);
+    invalidate();
+  }
   function setHover(tile?: Point) {
     world.setHover(tile);
     invalidate();
@@ -326,6 +341,7 @@ export function startScene3d(
   moved();
   return {
     sync,
+    setLook,
     setHover,
     setFocus,
     camera: { sync() {}, reveal, reset },
