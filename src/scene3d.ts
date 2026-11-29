@@ -62,7 +62,8 @@ export function startScene3d(
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
   terrain.append(canvas);
   document.body.classList.add("view-3d");
-  renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 2));
+  // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
+  renderer.setPixelRatio(software ? 0.5 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
