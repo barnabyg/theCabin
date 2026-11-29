@@ -7,6 +7,31 @@ const fieldCentre = 365;
 const zoomStep = 1.25;
 const dragThreshold = 4;
 
+/** The Zoom in, Zoom out and Reset view buttons beside the map, shared by both map views. */
+export function cameraButtons(
+  viewport: HTMLElement,
+  actions: { zoomIn: () => void; zoomOut: () => void; reset: () => void },
+) {
+  const controls = document.createElement("div");
+  controls.className = "camera-controls";
+  const control = (label: string, text: string, click: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "map-tool";
+    b.textContent = text;
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.onclick = click;
+    controls.append(b);
+    return b;
+  };
+  const zoomIn = control("Zoom in", "+", actions.zoomIn);
+  const zoomOut = control("Zoom out", "−", actions.zoomOut);
+  control("Reset view", "⌖", actions.reset);
+  viewport.after(controls);
+  return { zoomIn, zoomOut };
+}
+
 // The tile plane is a scrollable layer sized to the zoomed map. Native scrolling
 // pans it, so focused or scripted tiles scroll into view on their own. The
 // canvas behind it stays the size of the board and paints the visible part.
@@ -104,23 +129,11 @@ export function startCamera(
     if (left !== camera.left || top !== camera.top) place(camera.zoom, left, top);
   }
 
-  const controls = document.createElement("div");
-  controls.className = "camera-controls";
-  const control = (label: string, text: string, click: () => void) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "map-tool";
-    b.textContent = text;
-    b.title = label;
-    b.setAttribute("aria-label", label);
-    b.onclick = click;
-    controls.append(b);
-    return b;
-  };
-  const zoomIn = control("Zoom in", "+", () => zoomAt(camera.zoom * zoomStep));
-  const zoomOut = control("Zoom out", "−", () => zoomAt(camera.zoom / zoomStep));
-  control("Reset view", "⌖", reset);
-  viewport.after(controls);
+  const { zoomIn, zoomOut } = cameraButtons(viewport, {
+    zoomIn: () => zoomAt(camera.zoom * zoomStep),
+    zoomOut: () => zoomAt(camera.zoom / zoomStep),
+    reset,
+  });
 
   viewport.addEventListener("scroll", () => {
     sync();

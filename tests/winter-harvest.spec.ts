@@ -12,6 +12,8 @@ test("recover during a cold spell and reach thaw on the harvest after reopening"
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "One cold night" })).toBeVisible();
     await page.getByRole("link", { name: "First winter" }).click();
+    // Wait for the new page so the next click does not land on the old one.
+    await expect(page.locator("#objective")).toContainText("thaw");
     await harvestStores(page);
     await expect(page.locator("#clock")).toContainText("2h");
     await rest(page);

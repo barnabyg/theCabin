@@ -36,9 +36,11 @@ export function light(minutes: number, dayLength: number, sky: Sky): Light {
 
 let dayLength = 0;
 let lastMinutes = 0;
-let lastDusk = 0;
+let lastLight: Light = light(0, 0, "dawn");
 /** How far the map has dimmed towards night at the last render, from 0 to 1. */
-export const currentDusk = () => lastDusk;
+export const currentDusk = () => lastLight.dusk;
+/** The light at the last render. */
+export const currentLight = () => lastLight;
 
 /**
  * Moves the sun along the clock's arc and shades the map for the time of day.
@@ -49,7 +51,7 @@ export function renderDaylight(minutes: number, sky: Sky) {
   if (minutes > lastMinutes) dayLength = minutes;
   lastMinutes = minutes;
   const state = light(minutes, dayLength, sky);
-  lastDusk = state.dusk;
+  lastLight = state;
   const arc = element("sun-arc");
   arc.dataset.progress = String(Math.round(state.progress * 100));
   const angle = Math.PI * (1 - state.progress);

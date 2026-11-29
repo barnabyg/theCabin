@@ -883,3 +883,33 @@ header nav a {
     translate: 0 -36px;
   }
 }
+/* The 3D view (?view=3d) draws the map in WebGL. The tile buttons stay in the DOM for
+   keyboard and screen-reader use but are visually hidden and take no pointer input. */
+.view-3d #terrain canvas:not(.scene-3d) {
+  display: none;
+}
+.view-3d .viewport {
+  overflow: hidden;
+  pointer-events: none;
+}
+.view-3d #tiles {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Scene lighting follows the clock, so the canvas view's tint and glow stand down. */
+.view-3d .board {
+  filter: none;
+}
+.view-3d .board::after {
+  display: none;
+}
+.scene-3d {
+  cursor: crosshair;
+  touch-action: none;
+}
+.scene-3d.dragging {
+  cursor: grabbing;
+}
