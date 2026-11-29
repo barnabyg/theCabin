@@ -10,14 +10,33 @@ const dragThreshold = 4;
 // The tile plane is a scrollable layer sized to the zoomed map. Native scrolling
 // pans it, so focused or scripted tiles scroll into view on their own. The
 // canvas behind it stays the size of the board and paints the visible part.
+// Panels floating over the board's east edge add as much panning room, so every
+// tile can be brought out from under them.
 export function startCamera(
   viewport: HTMLElement,
   plane: HTMLElement,
+  panels: HTMLElement,
   settler: () => Point,
   onChange: () => void,
 ) {
   let frame: number | undefined;
   let applying = false;
+  const room = document.createElement("div");
+  room.setAttribute("aria-hidden", "true");
+  Object.assign(room.style, { position: "absolute", top: "0", width: "1px", height: "1px" });
+  viewport.append(room);
+
+  // Pixels of the board's east edge hidden behind the floating panels.
+  function covered() {
+    const board = viewport.getBoundingClientRect(),
+      over = panels.getBoundingClientRect();
+    if (!over.width || over.top >= board.bottom || over.bottom <= board.top) return 0;
+    return Math.min(board.width, Math.max(0, board.right - over.left));
+  }
+  // The covered strip in view units at the current zoom.
+  function hidden(px: number) {
+    return viewport.clientWidth ? (px / viewport.clientWidth) * (view.width / camera.zoom) : 0;
+  }
 
   function sync() {
     if (applying) return;
@@ -39,10 +58,13 @@ export function startCamera(
   }
   function place(zoom: number, left: number, top: number) {
     camera.zoom = Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
-    camera.left = clamp(left, view.width / camera.zoom, view.width);
+    const px = covered();
+    camera.left = clamp(left, view.width / camera.zoom, view.width + hidden(px));
     camera.top = clamp(top, view.height / camera.zoom, view.height);
     applying = true;
     plane.style.width = plane.style.height = `${camera.zoom * 100}%`;
+    room.style.left = `${plane.offsetWidth + px - 1}px`;
+    viewport.style.scrollPaddingRight = `${px}px`;
     viewport.scrollLeft = (camera.left / view.width) * plane.offsetWidth;
     viewport.scrollTop = (camera.top / view.height) * plane.offsetHeight;
     applying = false;
@@ -56,22 +78,24 @@ export function startCamera(
     const x = camera.left + (fx * view.width) / camera.zoom,
       y = camera.top + (fy * view.height) / camera.zoom;
     const next = Math.min(zoomLimits.max, Math.max(zoomLimits.min, zoom));
-    place(next, x - (fx * view.width) / next, y - (fy * view.height) / next);
+    // The widest zoom always frames the whole painting.
+    if (next <= zoomLimits.min) place(next, 0, 0);
+    else place(next, x - (fx * view.width) / next, y - (fy * view.height) / next);
   }
   function reset() {
     const p = settler();
     const x = project([p.x + 0.5, 0, p.y + 0.5]).x;
-    place(
-      defaultZoom,
-      x - view.width / (2 * defaultZoom),
-      fieldCentre - view.height / (2 * defaultZoom),
-    );
+    camera.zoom = defaultZoom;
+    const clear = view.width / defaultZoom - hidden(covered());
+    place(defaultZoom, x - clear / 2, fieldCentre - view.height / (2 * defaultZoom));
   }
   // Pan the least distance that keeps a ground point inside the middle of the view.
   function reveal(p: Point) {
     sync();
+    // The whole-painting view holds still. Collapse the panels to see under them.
+    if (camera.zoom <= zoomLimits.min) return;
     const { x, y } = project([p.x + 0.5, 0, p.y + 0.5]);
-    const width = view.width / camera.zoom,
+    const width = view.width / camera.zoom - hidden(covered()),
       height = view.height / camera.zoom;
     const marginX = width * 0.18,
       marginY = height * 0.18;
@@ -173,6 +197,8 @@ export function startCamera(
     event.preventDefault();
   });
   // Keep the same ground in view when the board changes size.
-  new ResizeObserver(() => place(camera.zoom, camera.left, camera.top)).observe(viewport);
+  const refit = new ResizeObserver(() => place(camera.zoom, camera.left, camera.top));
+  refit.observe(viewport);
+  refit.observe(panels);
   return { sync, reveal, reset };
 }

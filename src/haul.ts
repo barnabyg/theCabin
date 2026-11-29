@@ -13,6 +13,7 @@ import {
   distance,
   quantity,
   pickup,
+  stepFrom,
   pickaxeJob,
   timberJob,
   type Homestead,
@@ -22,15 +23,13 @@ import {
 
 function stepToward(game: Homestead, target: Point): Job | undefined {
   if (!distance(game.position, target)) return;
-  const { x, y } = game.position;
+  const next = stepFrom(game.position, target);
   return {
     label: `Walking toward ${coordinate(target)}`,
+    kind: "walk",
     minutes: game.pace,
     run: () => {
-      game.position = {
-        x: x + Math.sign(target.x - x),
-        y: y + (target.x === x ? Math.sign(target.y - y) : 0),
-      };
+      game.position = next;
     },
   };
 }
@@ -123,6 +122,7 @@ export class ClearArea extends Order {
       return (
         stepToward(game, this.storage) ?? {
           label: "Store building materials",
+          kind: "set-down",
           minutes: minutes.transfer,
           run: () => {
             const pile = game.plot(this.storage).stock;

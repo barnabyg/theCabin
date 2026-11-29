@@ -11,7 +11,8 @@ import { camera, cameraMatrix, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
 import { cabinModel, pine, plotModel, settler, siteModel } from "./map-models";
 import { loadMapArt, type MapArt } from "./map-art";
-import { COLS, type Homestead, type Point } from "./world";
+import type { Effects } from "./effects";
+import { COLS, type Homestead, type Point, walkRoute } from "./world";
 
 function groundDisc(
   ctx: CanvasRenderingContext2D,
@@ -56,6 +57,7 @@ export function startLandscape(
   game: Homestead,
   currentSeason: () => Campaign["season"] | undefined,
   syncCamera: () => void,
+  effects?: Pick<Effects, "draw" | "falling">,
 ) {
   const terrain = document.getElementById("terrain");
   if (!terrain) throw new Error("Missing terrain container");
@@ -68,6 +70,7 @@ export function startLandscape(
   if (!ctx || !ground) throw new Error("Canvas drawing is unavailable");
   const ghost = document.createElement("canvas");
   let preview: { allowed: boolean; showModel: boolean } | undefined;
+  let hover: Point | undefined;
   const hitRegions: { outline: Path2D; tile?: Point }[] = [];
   let art: MapArt | undefined;
   let paintedArt: MapArt | undefined;
@@ -147,16 +150,35 @@ export function startLandscape(
     for (const [i, plot] of game.plots.entries()) {
       const x = (i % COLS) + 0.5,
         z = Math.floor(i / COLS) + 0.5;
+      // A freshly felled tree tips over before its stump and logs appear.
+      const fall = plot.timber === "Stump" ? effects?.falling(i) : undefined;
+      const drawPine = () =>
+        art
+          ? art.pines[i % 3].draw(ctx, x, z + 0.22, 1.24 + (i % 5) * 0.036)
+          : pine(x, z + 0.22, i).draw(ctx);
       if (plot.timber === "Tree") {
         groundDisc(ctx, x + 0.14, z + 0.25, 0, 0.43, 0.26, "rgba(53,75,55,.26)");
         objects.push({
           south: z + 0.22,
-          draw: () =>
-            art
-              ? art.pines[i % 3].draw(ctx, x, z + 0.22, 1.24 + (i % 5) * 0.036)
-              : pine(x, z + 0.22, i).draw(ctx),
+          draw: drawPine,
           tile: { x: Math.floor(x), y: Math.floor(z) },
         });
+      } else if (fall !== undefined) {
+        objects.push({
+          south: z + 0.22,
+          draw: () => {
+            const root = project([x, 0, z + 0.22]);
+            ctx.save();
+            ctx.translate(root.x, root.y);
+            ctx.rotate(fall * 1.45);
+            ctx.translate(-root.x, -root.y);
+            ctx.globalAlpha = Math.min(1, (1 - fall) * 6);
+            drawPine();
+            ctx.restore();
+            return new Path2D();
+          },
+        });
+        continue;
       }
       if (plot.site && plot.site.kind !== "Garden" && !plot.site.complete)
         markGround(ctx, x - 0.4, z - 0.38, 0.8, 0.76, "rgba(72,99,96,.38)", "#f5e5b6");
@@ -191,6 +213,7 @@ export function startLandscape(
       );
       ctx.setLineDash([]);
     }
+    if (hover && !game.planning) paintHover(ctx, hover);
     const x = game.position.x + 0.5,
       z = game.position.y + 0.57;
     // A stable sort draws the settler immediately before a nearer cabin, after intervening pines.
@@ -228,9 +251,35 @@ export function startLandscape(
     hitRegions.length = 0;
     for (const { draw, tile } of objects.sort((a, b) => a.south - b.south))
       hitRegions.push({ outline: draw(), tile });
+    effects?.draw(ctx);
 
     paintMapCoordinates(ctx);
     hitRegions.reverse();
+  }
+  // Outline the hovered tile and, when the day allows it, the route the settler would walk.
+  function paintHover(ctx: CanvasRenderingContext2D, tile: Point) {
+    const { minutes } = game.walkJob(tile);
+    if (minutes && minutes <= game.daylight) {
+      groundPath(
+        ctx,
+        walkRoute(game.position, tile).map(({ x, y }): [number, number, number] => [
+          x + 0.5,
+          0,
+          y + 0.5,
+        ]),
+      );
+      ctx.setLineDash([2, 7]);
+      ctx.lineCap = "round";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#fff8dc";
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineCap = "butt";
+    }
+    markGround(ctx, tile.x, tile.y, 1, 1, "rgba(255,244,196,.18)", "#fff8dc", 3);
+  }
+  function setHover(tile?: Point) {
+    hover = tile && { ...tile };
   }
   function setPreview(allowed: boolean | undefined, showModel: boolean) {
     preview = allowed === undefined ? undefined : { allowed, showModel };
@@ -296,5 +345,5 @@ export function startLandscape(
     ctx.restore();
     return tile;
   }
-  return { paint, pickObject, setPreview, redraw: paint };
+  return { paint, pickObject, setPreview, setHover, redraw: paint };
 }

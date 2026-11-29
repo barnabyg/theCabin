@@ -104,3 +104,15 @@ export function jobReason(
 ) {
   return job.enabled === false ? job.reason : needsTime(job.minutes, daylight);
 }
+
+/** Show a status toast over the map. The text stays in the live region for screen readers. */
+export function showMessage(text: string) {
+  const toast = element("message");
+  if (toast.textContent === text) return;
+  toast.textContent = text;
+  toast.classList.remove("show");
+  if (!text) return;
+  // Restart the fade when the same toast shows a new message.
+  void toast.offsetWidth;
+  toast.classList.add("show");
+}

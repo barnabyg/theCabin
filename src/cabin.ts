@@ -152,6 +152,7 @@ export class Cabin {
       return;
     return {
       label: "Deliver materials",
+      kind: "set-down",
       minutes: minutes.transfer,
       run: () => {
         for (const material of buildingMaterials) {

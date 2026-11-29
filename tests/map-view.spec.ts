@@ -97,6 +97,12 @@ test("a distant cabin leaves the settler visible under the P1 pine with a clear 
   async function sample(url: string) {
     await openPaintedMap(page, url);
     await walkTo(page, "P1");
+    // P1 sits under the floating panels, and clicking it may pan into their room.
+    // Hide them and re-frame the whole painting so only the map is sampled.
+    await page.getByRole("button", { name: "Hide panels" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await wholeMap(page);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
     const board = await page.locator("canvas").boundingBox();
     if (!board) throw new Error("Map is hidden");
     const centre = project([15.5, 0.35, 0.57]);
@@ -113,15 +119,18 @@ test("a distant cabin leaves the settler visible under the P1 pine with a clear 
   expect(await sample("/?scenario=market")).toEqual(alone);
 });
 
-test("the QHD clearing uses desktop space and keeps its controls in view", async ({ page }) => {
+test("the QHD clearing fills the window and keeps its controls in view", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
   await openPaintedMap(page, "/");
   const board = await page.locator(".board").boundingBox();
   const notes = await page.locator("#field-notes").boundingBox();
   if (!board || !notes) throw new Error("The map and Field Notes must be visible");
-  expect(board.width).toBeGreaterThan(1800);
+  expect(board.width).toBeGreaterThan(2300);
+  expect(board.y + board.height).toBeGreaterThan(1430);
   expect(board.width / board.height).toBeCloseTo(16 / 9, 2);
-  expect(notes.x).toBeGreaterThan(board.x + board.width);
+  // Field Notes float over the east edge of the clearing.
+  expect(notes.x).toBeGreaterThan(board.x + board.width / 2);
+  expect(notes.x + notes.width).toBeLessThanOrEqual(2560);
   await expect(page.locator("#walk-controls")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Build menu" }).click();
   await expect(page.locator("#placement-controls")).toBeInViewport({ ratio: 1 });
@@ -131,6 +140,8 @@ test("the projected clearing keeps edge tiles, planning and the river aligned af
   page,
 }) => {
   await openPaintedMap(page, "/");
+  // Uncover the east edge of the whole painting.
+  await page.getByRole("button", { name: "Hide panels" }).click();
   const board = page.locator(".board");
   async function clickGround(x: number, z: number) {
     const p = project([x, 0, z]);

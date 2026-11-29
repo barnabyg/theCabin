@@ -2,7 +2,29 @@ import type { Cabin } from "./cabin";
 import { footprint } from "./cabin";
 import { Mesh } from "./map-mesh";
 import { eyeX, type Vertex } from "./map-camera";
-import type { Plot } from "./world";
+import type { Plot, Point } from "./world";
+
+// Every cabin is modelled facing south. An east-facing one turns a quarter about its
+// origin: the model's south becomes east and its east becomes north.
+export function cabinPlace(cabin: Cabin): ((v: Vertex) => Vertex) | undefined {
+  if (cabin.facing !== "east") return;
+  const { x: ox, y: oz } = cabin.origin;
+  return ([x, height, z]) => [ox + z - oz, height, oz + footprint.width - (x - ox)];
+}
+/** Map a point given in the south-facing model onto this cabin as it stands. */
+export function placeOnCabin(cabin: Cabin, v: Vertex): Vertex {
+  return cabinPlace(cabin)?.(v) ?? v;
+}
+// The chimney stands in the north-east corner of the south-facing model.
+const chimneyAt = (origin: Point) => ({
+  x: origin.x + 0.12 + footprint.width - 0.24 - 0.6,
+  z: origin.y + 0.13 + 0.2,
+});
+/** The middle of the chimney mouth, where smoke leaves. */
+export function chimneyTop(cabin: Cabin): Vertex {
+  const { x, z } = chimneyAt(cabin.origin);
+  return placeOnCabin(cabin, [x + 0.19, 2.02, z + 0.17]);
+}
 
 export function pine(x: number, z: number, variation: number) {
   const mesh = new Mesh();
@@ -65,13 +87,8 @@ function postWall(
 
 export function cabinModel(cabin: Cabin, inside: boolean) {
   const mesh = new Mesh();
-  // Build every cabin as the south-facing model. An east-facing one turns a quarter
-  // about its origin: the model's south becomes east and its east becomes north.
   const east = cabin.facing === "east";
-  if (east) {
-    const { x: ox, y: oz } = cabin.origin;
-    mesh.place = ([x, height, z]) => [ox + z - oz, height, oz + footprint.width - (x - ox)];
-  }
+  mesh.place = cabinPlace(cabin);
   const x = cabin.origin.x + 0.12,
     z = cabin.origin.y + 0.13;
   const w = footprint.width - 0.24,
@@ -123,8 +140,7 @@ export function cabinModel(cabin: Cabin, inside: boolean) {
   }
   postWall(mesh, x + w * 0.61, front, w * 0.39, 0.16, inside ? sill : 0.805, cabin.sealed);
   if (!cabin.roofed) return mesh;
-  const chimneyX = x + w - 0.6,
-    chimneyZ = z + 0.2;
+  const { x: chimneyX, z: chimneyZ } = chimneyAt(cabin.origin);
   mesh.nextLayer();
   if (inside) {
     // A single rear truss marks the roof stage without covering the room.
