@@ -7,7 +7,7 @@ import {
   obstructionAt,
   planSize,
 } from "./cabin";
-import { project, view } from "./map-camera";
+import { camera, cameraMatrix, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
 import { cabinModel, pine, plotModel, settler, siteModel } from "./map-models";
 import { loadMapArt, type MapArt } from "./map-art";
@@ -44,6 +44,7 @@ function finishedCabinModel(origin: Point) {
 export function startLandscape(
   game: Homestead,
   currentSeason: () => Campaign["season"] | undefined,
+  syncCamera: () => void,
 ) {
   const terrain = document.getElementById("terrain");
   if (!terrain) throw new Error("Missing terrain container");
@@ -55,8 +56,6 @@ export function startLandscape(
   const ground = background.getContext("2d");
   if (!ctx || !ground) throw new Error("Canvas drawing is unavailable");
   const ghost = document.createElement("canvas");
-  ghost.width = view.width;
-  ghost.height = view.height;
   let preview: { allowed: boolean; showModel: boolean } | undefined;
   const scene = document.createElement("canvas");
   const sceneContext = scene.getContext("2d");
@@ -64,29 +63,34 @@ export function startLandscape(
   let art: MapArt | undefined;
   let paintedArt: MapArt | undefined;
   let paintedSeason: Campaign["season"] | undefined;
+  let paintedCamera = "";
 
   function paint() {
     if (!ctx || !ground || !canvas.clientWidth) return;
+    syncCamera();
     const scale = (canvas.clientWidth * window.devicePixelRatio) / view.width;
     const width = Math.max(1, Math.round(view.width * scale)),
       height = Math.max(1, Math.round(view.height * scale));
     const season = currentSeason();
+    const framing = `${camera.zoom},${camera.left},${camera.top}`;
     if (
       background.width !== width ||
       background.height !== height ||
       paintedArt !== art ||
-      paintedSeason !== season
+      paintedSeason !== season ||
+      paintedCamera !== framing
     ) {
       background.width = canvas.width = width;
       background.height = canvas.height = height;
-      ground.setTransform(width / view.width, 0, 0, height / view.height, 0, 0);
+      ground.setTransform(cameraMatrix(width, height));
       paintTerrain(ground, art?.clearing, season);
       paintedSeason = season;
       paintedArt = art;
+      paintedCamera = framing;
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(background, 0, 0);
-    ctx.setTransform(width / view.width, 0, 0, height / view.height, 0, 0);
+    ctx.setTransform(cameraMatrix(width, height));
     const objects: { south: number; draw: () => Path2D; tile?: Point }[] = [];
     if (game.storage)
       markGround(ctx, game.storage.x, game.storage.y, 1, 1, "rgba(93,180,187,.38)", "#94e1dc", 3);
@@ -198,25 +202,35 @@ export function startLandscape(
         scene.height = height;
       }
       sceneContext.drawImage(canvas, 0, 0);
+      paintGhost();
       drawPreview();
     }
   }
   function redraw() {
     if (!ctx || !game.planning || !scene.width) return;
-    ctx.drawImage(scene, 0, 0, view.width, view.height);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(scene, 0, 0);
+    ctx.restore();
     drawPreview();
   }
   function setPreview(allowed: boolean | undefined, showModel: boolean) {
     preview = allowed === undefined ? undefined : { allowed, showModel };
+    paintGhost();
+  }
+  // The ghost matches the canvas pixels so it stays sharp at every zoom.
+  function paintGhost() {
     const brush = ghost.getContext("2d");
-    if (!preview || !showModel || !brush) return;
+    if (!preview?.showModel || !brush || !canvas.width) return;
+    ghost.width = canvas.width;
+    ghost.height = canvas.height;
+    brush.setTransform(cameraMatrix(canvas.width, canvas.height));
     const kind = game.planKind;
     const { x, y } = game.preview;
     const mesh =
       kind === "Cabin"
         ? finishedCabinModel(game.preview)
         : siteModel({ kind, complete: true, delivered: 0, stored: 0 }, x + 0.5, y + 0.5);
-    brush.clearRect(0, 0, ghost.width, ghost.height);
     const outline = mesh.draw(brush);
     brush.fillStyle = preview.allowed ? "rgba(98,255,166,.60)" : "rgba(255,96,77,.65)";
     brush.fill(outline);
@@ -250,6 +264,7 @@ export function startLandscape(
         ctx.globalAlpha = 0.68;
         ctx.shadowColor = preview.allowed ? "#afffd1" : "#ff998c";
         ctx.shadowBlur = 3;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(ghost, 0, 0);
         ctx.restore();
       }
@@ -264,11 +279,21 @@ export function startLandscape(
     .catch(() => {
       // The geometry and tile controls remain usable when bitmap decoding fails.
     });
+  // Hit regions are in view units. Read the camera at the moment of the click,
+  // because a scroll may not have repainted yet.
   function pickObject(event: MouseEvent) {
+    if (!ctx) return;
+    syncCamera();
     const bounds = canvas.getBoundingClientRect();
-    const x = ((event.clientX - bounds.left) * canvas.width) / bounds.width;
-    const y = ((event.clientY - bounds.top) * canvas.height) / bounds.height;
-    return hitRegions.find((region) => ctx?.isPointInPath(region.outline, x, y))?.tile;
+    const x =
+      camera.left + ((event.clientX - bounds.left) * view.width) / bounds.width / camera.zoom;
+    const y =
+      camera.top + ((event.clientY - bounds.top) * view.height) / bounds.height / camera.zoom;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const tile = hitRegions.find((region) => ctx.isPointInPath(region.outline, x, y))?.tile;
+    ctx.restore();
+    return tile;
   }
   return { paint, pickObject, setPreview, redraw };
 }

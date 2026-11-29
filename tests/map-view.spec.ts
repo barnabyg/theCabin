@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { project, view } from "../src/map-camera";
-import { walkTo } from "./controls";
+import { walkTo, wholeMap } from "./controls";
 
 async function openPaintedMap(page: Page, url: string) {
   await page.goto(url);
+  await wholeMap(page);
   // The river is flat-coloured until the bundled artwork has decoded and painted.
   await expect
     .poll(() =>

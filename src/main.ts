@@ -25,6 +25,7 @@ import {
 import { seasonSounds } from "./season-sounds";
 import { startLandscape } from "./landscape";
 import { positionTile } from "./map-camera";
+import { startCamera } from "./camera-controls";
 import {
   CAPACITY,
   COLS,
@@ -53,7 +54,14 @@ const cabinNext = element("cabin-next");
 if (!(cabinControls instanceof HTMLFieldSetElement) || !(cabinNext instanceof HTMLButtonElement))
   throw new Error("Missing cabin construction controls");
 let guidedCabin: Cabin | undefined;
-const landscape = startLandscape(game, () => campaign?.season);
+const mapCamera = startCamera(
+  element("viewport"),
+  element("tiles"),
+  () => game.position,
+  () => landscape.paint(),
+);
+const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync);
+let revealed = { ...game.position };
 const sound = campaign && seasonSounds();
 let haul: WorkOrder | undefined = winter?.haul ?? session?.haul;
 let ticker: number | undefined;
@@ -527,6 +535,10 @@ function render() {
   for (const [i, cell] of cells.entries())
     cell.setAttribute("aria-pressed", String(i === p.y * COLS + p.x));
   if (campaign && sound) sound(campaign);
+  if (distance(revealed, game.position)) {
+    revealed = { ...game.position };
+    mapCamera.reveal(game.position);
+  }
   landscape.paint();
 }
 const directions: Record<string, Point> = {
@@ -560,4 +572,5 @@ window.addEventListener("keydown", (event) => {
     render();
   }
 });
+mapCamera.reset();
 render();
