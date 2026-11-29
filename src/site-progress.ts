@@ -7,7 +7,7 @@ import { COLS, coordinate, type Homestead } from "./world";
 // Field Notes and the cabin guide already give this in text, so the label stays hidden from
 // assistive technology and draws its words from a data attribute.
 
-interface Progress {
+export interface Progress {
   at: Vertex;
   text: string;
   /** Share of the next stage's materials delivered, from 0 to 1. */
@@ -44,7 +44,8 @@ function outbuildingProgress(site: Outbuilding, index: number): Progress | undef
   };
 }
 
-export function syncSiteProgress(game: Homestead, plane: HTMLElement) {
+/** Each unfinished site's label, keyed by its coordinate such as "K4". */
+export function siteProgress(game: Homestead) {
   const wanted = new Map<string, Progress>();
   for (const cabin of game.cabins) {
     const progress = cabinProgress(game, cabin);
@@ -55,6 +56,11 @@ export function syncSiteProgress(game: Homestead, plane: HTMLElement) {
       const progress = outbuildingProgress(site, i);
       if (progress) wanted.set(coordinate({ x: i % COLS, y: Math.floor(i / COLS) }), progress);
     }
+  return wanted;
+}
+
+export function syncSiteProgress(game: Homestead, plane: HTMLElement) {
+  const wanted = siteProgress(game);
   for (const label of plane.querySelectorAll<HTMLElement>(".site-progress"))
     if (!wanted.has(label.dataset.site ?? "")) label.remove();
   for (const [site, { at, text, share }] of wanted) {

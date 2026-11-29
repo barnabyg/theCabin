@@ -268,6 +268,8 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead) {
   }
 
   return {
+    plotObject: (index: number) => plots.get(index)?.object,
+    cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,
     setLook,
     pickables,
     sync,

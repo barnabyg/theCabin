@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import { cameraButtons } from "./camera-controls";
 import { currentLight } from "./daylight";
-import { CameraRig } from "./scene3d-rig";
+import { CameraRig, type Framing } from "./scene3d-rig";
+import { startEffects3d } from "./scene3d-effects";
+import { startGhost } from "./scene3d-ghost";
+import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
 import { plainLook, type SceneLook } from "./scene3d-look";
 import { startRiver } from "./scene3d-river";
@@ -71,6 +74,9 @@ export function startScene3d(
   const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
   const world = startWorld3d(scene, game);
+  const ghost = startGhost(scene, game);
+  const labels = startLabels(terrain);
+  const effects = startEffects3d(scene, game, world, terrain, invalidate);
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -99,7 +105,9 @@ export function startScene3d(
     if (rig.step(dt)) moving = true;
     if (world.animate(dt)) moving = true;
     if (river.animate(dt)) moving = true;
+    if (effects.animate()) moving = true;
     renderer.render(scene, camera);
+    labels.place(camera, canvas.clientWidth, canvas.clientHeight);
     if (moving) frame = requestAnimationFrame(tick);
     else last = 0;
   }
@@ -294,6 +302,8 @@ export function startScene3d(
   function sync() {
     world.sync();
     light.set(currentLight());
+    labels.sync(game);
+    effects.sync();
     invalidate();
   }
   /** Dress the scene for a season and weather. */
@@ -305,6 +315,11 @@ export function startScene3d(
   }
   function setHover(tile?: Point) {
     world.setHover(tile);
+    invalidate();
+  }
+  /** Show the placement plan, as the canvas view's setPreview. */
+  function setPreview(allowed: boolean | undefined, showModel: boolean) {
+    ghost.set(allowed, showModel);
     invalidate();
   }
   function setFocus(tile?: Point) {
@@ -333,9 +348,16 @@ export function startScene3d(
         return screenAt(tile.x + 0.5, 0, tile.y + 0.5);
       },
       camera: () => ({ ...rig.goal }),
+      /** Move the camera at once, such as to look away from a label. */
+      setCamera(framing: Partial<Framing>) {
+        Object.assign(rig.goal, framing);
+        rig.settle();
+        moved();
+      },
       objects: world.objects,
       route: world.routeVisible,
       river: river.hook,
+      ghost: ghost.describe,
     },
   });
 
@@ -345,6 +367,7 @@ export function startScene3d(
     setLook,
     setHover,
     setFocus,
+    setPreview,
     camera: { sync() {}, reveal, reset },
   };
 }

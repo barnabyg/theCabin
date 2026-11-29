@@ -913,3 +913,12 @@ header nav a {
 .scene-3d.dragging {
   cursor: grabbing;
 }
+/* Labels pinned to places in the 3D scene. The scene moves them each frame and hides any
+   behind the camera. */
+.scene-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
