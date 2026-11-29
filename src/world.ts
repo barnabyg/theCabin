@@ -56,8 +56,19 @@ export function walkRoute(from: Point, target: Point) {
 export const LAND_ROWS = 7;
 export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
+/** What a committed job looked and sounded like. Presentation only. */
+export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk";
+export interface Labour {
+  kind?: LabourKind;
+  /** Where the settler stands once the job is done. */
+  tile: Point;
+  minutes: number;
+  /** Materials that came into being on the map or in the pack. */
+  gains: [Material, number][];
+}
 export interface Job {
   label: string;
+  kind?: LabourKind;
   minutes: number;
   run: () => void;
   enabled?: boolean;
@@ -68,6 +79,7 @@ export function timberJob(tile: Plot): Job | undefined {
   if (tile.timber === "Tree")
     return {
       label: "Fell tree · 4 logs",
+      kind: "fell",
       minutes: 12,
       run: () => {
         tile.timber = "Stump";
@@ -189,15 +201,35 @@ export class Homestead {
     this.position = { ...p };
     return true;
   }
+  /** Called after each committed job, for effects that must not touch the game. */
+  onLabour?: (labour: Labour) => void;
+  private stockTotals() {
+    const totals = { ...this.load };
+    for (const plot of this.plots)
+      for (const material of materials) totals[material] += plot.stock[material];
+    return totals;
+  }
   commit(job: Job) {
     if (job.enabled === false || job.minutes > this.daylight) return;
+    const before = this.onLabour && this.stockTotals();
     this.daylight -= job.minutes;
     job.run();
     this.message = `${job.label} · ${coordinate(this.position)}`;
+    if (!before || !this.onLabour) return;
+    const after = this.stockTotals();
+    this.onLabour({
+      kind: job.kind,
+      tile: { ...this.position },
+      minutes: job.minutes,
+      gains: materials
+        .map((material): [Material, number] => [material, after[material] - before[material]])
+        .filter(([, n]) => n > 0),
+    });
   }
   walkJob(p: Point): Job {
     return {
       label: "Walk here",
+      kind: "walk",
       minutes: distance(this.position, p) * this.pace,
       run: () => {
         this.position = { ...p };
@@ -208,6 +240,7 @@ export class Homestead {
     const tile = this.plot(this.position);
     return {
       label: "Set down load",
+      kind: "set-down",
       minutes: minutes.transfer,
       run: () => {
         for (const material of materials) tile.stock[material] += this.load[material];

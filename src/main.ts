@@ -29,6 +29,7 @@ import {
 } from "./cabin";
 import { seasonSounds } from "./season-sounds";
 import { startLandscape } from "./landscape";
+import { startEffects } from "./effects";
 import { positionTile } from "./map-camera";
 import { startCamera } from "./camera-controls";
 import {
@@ -69,9 +70,11 @@ const mapCamera = startCamera(
   () => game.position,
   () => landscape.paint(),
 );
-const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync);
+const effects = startEffects(game, element("tiles"), element("terrain"), () => landscape.paint());
+const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync, effects);
 let revealed = { ...game.position };
-const sound = campaign && seasonSounds();
+// The sound toggle also mutes labour sounds, so every scenario shows it.
+const sound = seasonSounds();
 let haul: WorkOrder | undefined = winter?.haul ?? session?.haul;
 let ticker: number | undefined;
 function scenarioEnded() {
@@ -628,7 +631,7 @@ function render() {
   element("message").textContent = game.message;
   for (const [i, cell] of cells.entries())
     cell.setAttribute("aria-pressed", String(i === p.y * COLS + p.x));
-  if (campaign && sound) sound(campaign);
+  if (campaign) sound(campaign);
   if (distance(revealed, game.position)) {
     revealed = { ...game.position };
     mapCamera.reveal(game.position);
@@ -639,6 +642,7 @@ function render() {
   }
   showPointerTip();
   landscape.paint();
+  effects.sync();
 }
 const directions: Record<string, Point> = {
   arrowup: { x: 0, y: -1 },

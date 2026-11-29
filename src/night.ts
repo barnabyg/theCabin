@@ -30,6 +30,7 @@ export class Hearth {
     if (!this.lit)
       jobs.push({
         label: "Light hearth",
+        kind: "light-hearth",
         minutes,
         enabled: this.fuel > 0,
         reason: "Hearth has no fuel",
