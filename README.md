@@ -139,3 +139,5 @@ npm.cmd run verify
 ```
 
 Biome checks formatting, lint and static diagnostics, TypeScript checks types, and Playwright drives the same controls available to the player. Tests reach tiles through the keyboard-accessible coordinate buttons and read the scene through a small `window.__cabin3d` hook rather than sampling pixels. Headless Chromium draws WebGL in software, where the scene drops antialiasing and shadows, renders at half resolution with a lighter level of detail and redraws at most ten times a second while things move. Verification also audits the locked dependencies, scans the project for secrets, checks package contents, and builds the static game in `dist/`. CI installs the Chromium system dependencies on Linux.
+
+Tests run with reduced motion, because software WebGL spends CPU on every animated frame; the few tests that check an animation turn motion back on. Software WebGL can use every core for one browser, so CI runs two tests at a time on each runner and splits the suite over four runners, while the other gates run in a job of their own. CI runs once for each pull request commit and once for each push to `main`.

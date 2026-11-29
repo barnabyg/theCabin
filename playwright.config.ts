@@ -4,12 +4,13 @@ const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
-  workers: 4,
+  // CI runners have four cores and no GPU, so Chromium draws WebGL in software and one
+  // test can use them all. Four browsers there starve each other (a 12 s test took 90 s);
+  // CI runs two per runner and spreads the suite over shards instead (verify.yml).
+  workers: process.env.CI ? 2 : 4,
   maxFailures: process.env.CI ? 1 : 0,
-  // CI draws WebGL on four shared CPU cores, where each click costs one to three seconds,
-  // so the long campaign flows (about 15 s locally) need more than two minutes there.
-  timeout: process.env.CI ? 300_000 : 120_000,
-  expect: { timeout: process.env.CI ? 30_000 : 10_000 },
+  timeout: 120_000,
+  expect: { timeout: process.env.CI ? 15_000 : 10_000 },
   use: {
     baseURL,
     viewport: { width: 1440, height: 980 },
