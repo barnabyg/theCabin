@@ -1,5 +1,5 @@
 import { Market, marketKey, marketRules, road, saleOffers, trapline } from "./market";
-import { button, element, heading, paragraph } from "./ui";
+import { button, element, heading, needsTime, paragraph } from "./ui";
 import { CAPACITY, coordinate, distance, minutes, quantity } from "./world";
 
 function restart(penniless = false) {
@@ -68,6 +68,7 @@ function showOrder(town: HTMLElement, market: Market, render: () => void) {
         render();
       },
       market.game.load.firewood < firewood,
+      { reason: `Needs ${firewood} firewood, ${market.game.load.firewood} carried` },
     );
   }
 }
@@ -104,6 +105,7 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
         render();
       },
       !market.foodStock || quantity(game.load) >= CAPACITY,
+      { reason: market.foodStock ? "Pack full" : "Sold out" },
     );
   }
   paragraph(
@@ -120,6 +122,7 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
         render();
       },
       !game.load[offer.material],
+      { reason: `No ${offer.material} carried` },
     );
   showOrder(town, market, render);
 }
@@ -146,6 +149,7 @@ export function renderMarket(market: Market, render: () => void) {
         render();
       },
       game.daylight < market.roadMinutes,
+      { reason: needsTime(market.roadMinutes, game.daylight) },
     );
   if (ended) {
     const reasons = market.outcome;

@@ -28,6 +28,7 @@ export function storeDrinkingWater(game: Homestead): Job[] {
       label: "Store drinking water",
       minutes: 1,
       enabled: game.load.water > 0,
+      reason: "No water carried",
       run: () => {
         pantry.water = (pantry.water ?? 0) + game.load.water;
         game.load.water = 0;

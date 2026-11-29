@@ -49,6 +49,7 @@ export function drawWater(load: Stock, label: string): Job {
     label,
     minutes: 2,
     enabled: quantity(load) < CAPACITY,
+    reason: "Pack full",
     run: () => {
       load.water++;
     },
@@ -68,6 +69,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
         label: `Sow ${v}`,
         minutes: sowingMinutes,
         enabled: sowingOpen && spring.seeds[v] > 0,
+        reason: sowingOpen ? `No ${v} seed` : "Sowing closed",
         run: () => {
           spring.seeds[v]--;
           site.crop = { variety: v, days: 0, watered: false };
@@ -87,6 +89,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
       label: "Water crop",
       minutes: 2,
       enabled: !crop.watered && game.load.water > 0,
+      reason: crop.watered ? "Watered today" : "No water carried",
       run: () => {
         game.load.water--;
         crop.watered = true;

@@ -291,7 +291,7 @@ kbd {
   background: #47644e;
 }
 .card button:disabled {
-  opacity: 0.48;
+  opacity: 0.6;
   cursor: default;
 }
 .card button:focus-visible {
@@ -315,9 +315,43 @@ dd {
   color: #52614f;
   font-size: 14px;
 }
-button small {
-  float: right;
-  font: 12px monospace;
+.action-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.action-verb {
+  flex: 1;
+  min-width: 0;
+}
+.action-sep {
+  display: none;
+}
+.action-chip {
+  flex: none;
+  border: 1px solid rgb(255 249 233 / 40%);
+  border-radius: 999px;
+  background: rgb(255 249 233 / 14%);
+  padding: 0 8px;
+  font:
+    600 12px "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.action-detail,
+.action-reason {
+  display: block;
+  margin-top: 2px;
+  font:
+    400 12px "Segoe UI",
+    sans-serif;
+}
+.action-detail {
+  opacity: 0.85;
+}
+.action-reason {
+  font-style: italic;
 }
 .map-key {
   flex-wrap: wrap;

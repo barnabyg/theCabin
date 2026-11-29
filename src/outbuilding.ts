@@ -59,6 +59,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
           label: "Store firewood",
           minutes: 1,
           enabled: load.firewood > 0,
+          reason: "No firewood carried",
           run: () => {
             site.stored += load.firewood;
             load.firewood = 0;
@@ -68,6 +69,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
           label: "Withdraw 1 firewood",
           minutes: 1,
           enabled: site.stored > 0 && quantity(load) < CAPACITY,
+          reason: site.stored > 0 ? "Pack full" : "Woodpile empty",
           run: () => {
             site.stored--;
             load.firewood++;
@@ -79,6 +81,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
         label: "Store harvest",
         minutes: 1,
         enabled: load.food > 0,
+        reason: "No food carried",
         run: () => {
           site.stored += load.food;
           load.food = 0;
@@ -94,6 +97,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
       label: `Deliver to ${name}`,
       minutes: 1,
       enabled: transfer > 0,
+      reason: site.delivered === plan.amount ? "All delivered" : `No ${plan.material} carried`,
       run: () => {
         load[plan.material] -= transfer;
         site.delivered += transfer;
@@ -103,6 +107,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
       label: `Finish ${name}`,
       minutes: plan.minutes,
       enabled: site.delivered === plan.amount,
+      reason: `Needs ${plan.amount - site.delivered} more ${plan.material}`,
       run: () => {
         site.complete = true;
       },

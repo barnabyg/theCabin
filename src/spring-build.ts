@@ -1,6 +1,6 @@
 import { obstructions, singleTile } from "./cabin";
 import { plans } from "./outbuilding";
-import { button, paragraph } from "./ui";
+import { button, needsTime, paragraph } from "./ui";
 import { coordinate, distance, stockLabel, type Homestead } from "./world";
 
 export function springBuildMenu(
@@ -41,6 +41,7 @@ export function springBuildMenu(
         render();
       },
       !!blocked.length,
+      { reason: "Footprint blocked" },
     );
   }
   paragraph(menu, `Garden · ${coordinate(p)} · 1 tile · Prepare soil with the spade`);
@@ -64,5 +65,6 @@ export function springBuildMenu(
       render();
     },
     !!blocked.length || cost > game.daylight,
+    { reason: blocked.length ? "Footprint blocked" : needsTime(cost, game.daylight) },
   );
 }
