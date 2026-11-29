@@ -112,10 +112,13 @@ export function startScene3d(
   function tick(now: number) {
     frame = 0;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    // The settler's walk and work poses keep to the clock even when frames are slow
+    // (software WebGL), so they finish in real time rather than per frame.
+    const elapsed = last ? Math.min(1, (now - last) / 1000) : 1 / 60;
     last = now;
     let moving = applyHeld(dt);
     if (rig.step(dt)) moving = true;
-    if (world.animate(dt)) moving = true;
+    if (world.animate(elapsed)) moving = true;
     if (river.animate(dt)) moving = true;
     if (effects.animate()) moving = true;
     if (weather.animate(dt)) moving = true;
