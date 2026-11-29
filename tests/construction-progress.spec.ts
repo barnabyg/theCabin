@@ -36,6 +36,8 @@ async function deliverStone(page: Page, cabinTile = "K4") {
 test("delivered materials pile on the blueprint, shrink as stages use them and the new stage rises", async ({
   page,
 }) => {
+  // This test watches the animation, so it opts out of the suite's reduced motion.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await pausedClock(page);
   await page.goto("/");
   await reserveOpen(page);
@@ -136,6 +138,8 @@ test("a blueprint still to clear asks for clearing once its materials are in", a
 });
 
 test("an outbuilding site shows its delivered stone and rises when finished", async ({ page }) => {
+  // This test watches the animation, so it opts out of the suite's reduced motion.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await pausedClock(page);
   await page.goto("/?scenario=harvest");
   await action(page, /^Build menu/);

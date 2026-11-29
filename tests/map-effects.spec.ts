@@ -51,6 +51,8 @@ const soundsStarted = (page: Page) =>
 test("felling floats its yield and cost over the scene, topples the tree and chops", async ({
   page,
 }) => {
+  // This test watches the animation, so it opts out of the suite's reduced motion.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await spyOnAudio(page);
   await pausedClock(page);
   await page.goto("/");
@@ -148,6 +150,8 @@ async function lightMarketHearth(page: Page) {
 test("a lit hearth smokes, and from sundown lights the ground with a point light", async ({
   page,
 }) => {
+  // This test watches the animation, so it opts out of the suite's reduced motion.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await lightMarketHearth(page);
   await expect(effects(page)).toHaveAttribute("data-effects", "smoke");
   expect(await hearth(page)).toEqual([0]);

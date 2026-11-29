@@ -10,7 +10,15 @@ export default defineConfig({
   // so the long campaign flows (about 15 s locally) need more than two minutes there.
   timeout: process.env.CI ? 300_000 : 120_000,
   expect: { timeout: process.env.CI ? 30_000 : 10_000 },
-  use: { baseURL, viewport: { width: 1440, height: 980 }, trace: "retain-on-failure" },
+  use: {
+    baseURL,
+    viewport: { width: 1440, height: 980 },
+    trace: "retain-on-failure",
+    // Without a GPU, Chromium draws WebGL on the CPU, and every animated frame (falling
+    // trees, smoke, rising labels) costs CPU that parallel tests compete for. Tests assert
+    // DOM and scene state, so they run still; tests of the animations opt back in.
+    reducedMotion: "reduce",
+  },
   webServer: {
     command: "node scripts/game.mjs --serve",
     url: baseURL,
