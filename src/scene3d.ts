@@ -76,7 +76,16 @@ export function startScene3d(
   const world = startWorld3d(scene, game);
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain);
-  const effects = startEffects3d(scene, game, world, terrain, invalidate);
+  // Smoke alone redraws slowly, and slower still without a GPU.
+  const effects = startEffects3d(
+    scene,
+    game,
+    world,
+    labels,
+    terrain,
+    invalidate,
+    software ? 250 : 80,
+  );
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -358,6 +367,7 @@ export function startScene3d(
       route: world.routeVisible,
       river: river.hook,
       ghost: ghost.describe,
+      hearth: effects.hearthGlow,
     },
   });
 
@@ -368,6 +378,8 @@ export function startScene3d(
     setHover,
     setFocus,
     setPreview,
+    /** The hearths' point lights, one per lit hearth, brightening from dusk. */
+    hearthLights: effects.hearthLights,
     camera: { sync() {}, reveal, reset },
   };
 }

@@ -1,0 +1,197 @@
+import { expect, type Page, test } from "@playwright/test";
+import { action } from "./controls";
+
+// Labour effects and map labels in the 3D view (?view=3d). Assertions read DOM state and
+// the scene's test hook, never pixels.
+
+interface Framing {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  distance: number;
+}
+interface EffectsHook {
+  screenAt(x: number, height: number, z: number): { x: number; y: number };
+  setCamera(framing: Partial<Framing>): void;
+  hearth(): number[];
+}
+// The view's test hook. The casts vanish when Playwright sends each function to the page.
+type Scene = { __cabin3d: EffectsHook };
+const hearth = (page: Page) => page.evaluate(() => (window as unknown as Scene).__cabin3d.hearth());
+const screenAt = (page: Page, x: number, z: number) =>
+  page.evaluate(([x, z]) => (window as unknown as Scene).__cabin3d.screenAt(x, 0, z), [x, z]);
+const setCamera = (page: Page, framing: Partial<Framing>) =>
+  page.evaluate((f) => (window as unknown as Scene).__cabin3d.setCamera(f), framing);
+
+const floats = (page: Page) => page.locator(".scene-labels .labour-float");
+const floatText = (page: Page, text: string) =>
+  page.locator(`.scene-labels .labour-float span[data-text="${text}"]`);
+const effects = (page: Page) => page.locator("#terrain");
+const mapLabel = (page: Page, text: string) =>
+  page.locator(`.scene-labels .map-label[data-text="${text}"]`);
+
+async function selectTile(page: Page, code: string) {
+  await page.getByRole("button", { name: code, exact: true }).focus();
+  await page.keyboard.press("Enter");
+}
+async function walkTo(page: Page, code: string) {
+  await selectTile(page, code);
+  const walk = page.getByRole("button", { name: /^Walk here/ });
+  if (await walk.count()) await walk.click();
+}
+async function pausedClock(page: Page) {
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+}
+// Count every sound source started.
+async function spyOnAudio(page: Page) {
+  await page.addInitScript(() => {
+    const record = window as unknown as { soundsStarted: number };
+    record.soundsStarted = 0;
+    for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+      const start = node.prototype.start;
+      node.prototype.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
+        record.soundsStarted++;
+        return start.apply(this, args as []);
+      };
+    }
+  });
+}
+const soundsStarted = (page: Page) =>
+  page.evaluate(() => (window as unknown as { soundsStarted: number }).soundsStarted);
+
+test("felling floats its yield and cost over the scene, topples the tree and chops", async ({
+  page,
+}) => {
+  await spyOnAudio(page);
+  await pausedClock(page);
+  await page.goto("/?view=3d");
+  await walkTo(page, "D4");
+  await action(page, /^Fell tree/);
+  await expect(page.locator("#message")).toHaveText("Fell tree · 4 logs · D4");
+  await expect(floats(page)).toHaveCount(1);
+  await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  await expect(floatText(page, "−12 min")).toHaveCount(1);
+  await expect(floats(page)).toHaveClass(/rising/);
+  await expect(floats(page)).toHaveCSS("pointer-events", "none");
+  await expect(page.locator(".scene-labels")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.getByText("+4 logs")).toHaveCount(0);
+  // The canvas view's floats stay out of the hidden tile plane.
+  await expect(page.locator("#tiles .labour-float")).toHaveCount(0);
+  // The pine topples before the stump shows. The game already records the stump.
+  await expect(effects(page)).toHaveAttribute("data-effects", "fall");
+  await expect(page.locator("#inspect")).toContainText("Stump");
+  expect(await soundsStarted(page)).toBeGreaterThan(0);
+
+  await page.clock.runFor(1000);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+  await page.clock.runFor(1000);
+  await expect(floats(page)).toHaveCount(0);
+
+  await action(page, /^Split 1 log/);
+  await expect(floatText(page, "+2 firewood")).toHaveCount(1);
+  await expect(effects(page)).toHaveAttribute("data-effects", "chips");
+  await page.clock.runFor(1000);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+});
+
+test("reduced motion shows gains statically and skips the tree and chips", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await pausedClock(page);
+  await page.goto("/?view=3d");
+  await walkTo(page, "D4");
+  await action(page, /^Fell tree/);
+  await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  await expect(floats(page)).not.toHaveClass(/rising/);
+  await expect(floats(page)).toHaveCSS("animation-name", "none");
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+  await action(page, /^Split 1 log/);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+});
+
+test("labour makes no sound while muted", async ({ page }) => {
+  await spyOnAudio(page);
+  await page.goto("/?view=3d");
+  await page.getByRole("button", { name: "Game sounds" }).click();
+  await walkTo(page, "D4");
+  await action(page, /^Fell tree/);
+  await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  expect(await soundsStarted(page)).toBe(0);
+});
+
+async function lightMarketHearth(page: Page) {
+  await page.goto("/?scenario=market&view=3d");
+  await walkTo(page, "D4");
+  await action(page, /^Fell tree/);
+  await action(page, /^Split 1 log/);
+  await action(page, /^Pick up firewood/);
+  await walkTo(page, "K4");
+  await action(page, /^Add firewood/);
+  await action(page, /^Light hearth/);
+  await expect(page.locator("#inspect")).toContainText("Lit");
+  // The cutaway roof hides the chimney, so its smoke shows from outside.
+  await expect(effects(page)).not.toHaveAttribute("data-effects", /smoke/);
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("#message")).toHaveText("Walked to K3");
+}
+
+test("a lit hearth smokes, and from sundown lights the ground with a point light", async ({
+  page,
+}) => {
+  await lightMarketHearth(page);
+  await expect(effects(page)).toHaveAttribute("data-effects", "smoke");
+  expect(await hearth(page)).toEqual([0]);
+  await action(page, /^Wait until sundown/);
+  await expect(effects(page)).toHaveAttribute("data-effects", "glow smoke");
+  const [glow] = await hearth(page);
+  expect(glow).toBeGreaterThan(3);
+});
+
+test("reduced motion keeps the hearth light steady and shows no smoke", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await lightMarketHearth(page);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+  await action(page, /^Wait until sundown/);
+  await expect(effects(page)).toHaveAttribute("data-effects", "glow");
+  expect(await hearth(page)).toEqual([4]);
+});
+
+test("map labels stay on their spots as the camera moves and hide behind it", async ({ page }) => {
+  await page.goto("/?view=3d");
+  await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(16 + 7);
+  const wooded = mapLabel(page, "WOODED SITE");
+  await expect(wooded).toBeVisible();
+  await expect(mapLabel(page, "OPEN SITE")).toBeVisible();
+  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
+  const centre = async () => {
+    const box = await wooded.boundingBox();
+    return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: 0, y: 0 };
+  };
+  // The label's centre is the point the canvas view labels: just north of the wooded site.
+  const pinnedThere = async () => {
+    const [at, spot] = [await centre(), await screenAt(page, 4.7, 2.85)];
+    return Math.hypot(at.x - spot.x, at.y - spot.y);
+  };
+  await expect.poll(pinnedThere).toBeLessThan(2);
+  const before = await centre();
+  await setCamera(page, { yaw: 0.9, pitch: 1.1, distance: 12 });
+  await expect.poll(pinnedThere).toBeLessThan(2);
+  const after = await centre();
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(40);
+
+  // Close over the north rows and looking north, the river bank lies behind the camera.
+  await setCamera(page, { x: 8, z: 1, yaw: 0, pitch: 0.3, distance: 3 });
+  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeHidden();
+  await expect(mapLabel(page, "H")).toBeHidden();
+  await page.keyboard.press("Home");
+  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
+  await expect(mapLabel(page, "H")).toBeVisible();
+});
+
+test("a cabin raised on a site covers that site's name", async ({ page }) => {
+  await page.goto("/?scenario=market&view=3d");
+  // The market day starts with a finished cabin on the open site.
+  await expect(mapLabel(page, "OPEN SITE")).toBeHidden();
+  await expect(mapLabel(page, "WOODED SITE")).toBeVisible();
+});
