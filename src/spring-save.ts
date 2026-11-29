@@ -18,6 +18,7 @@ import {
   Homestead,
   land,
   quantity,
+  distance,
   type Point,
   type Plot,
   type Stock,
@@ -157,11 +158,16 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
   }
   let haul: WorkOrder | undefined;
   if (data.clearing !== undefined) {
+    const site = data.clearing;
+    // A clearing may run on a blueprint reserved over the same footprint.
+    const own = validPosition(site)
+      ? game.cabins.find((cabin) => !cabin.stage && !distance(cabin.origin, site))
+      : undefined;
     if (
       !game.storage ||
       data.haul ||
-      !validPosition(data.clearing) ||
-      footprintTiles(data.clearing).some((tile) => fixedObstruction(game, tile))
+      !validPosition(site) ||
+      footprintTiles(site).some((tile) => fixedObstruction(game, tile, own))
     )
       throw Error("Invalid clearing order");
     haul = new ClearArea(data.clearing, game.storage);
