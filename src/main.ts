@@ -31,6 +31,7 @@ import {
 import { seasonSounds } from "./season-sounds";
 import { startLandscape } from "./landscape";
 import { startEffects } from "./effects";
+import { syncSiteProgress } from "./site-progress";
 import { positionTile } from "./map-camera";
 import { startCamera } from "./camera-controls";
 import {
@@ -662,6 +663,7 @@ function render() {
     landscape.setHover();
   }
   showPointerTip();
+  syncSiteProgress(game, tiles);
   landscape.paint();
   effects.sync();
 }

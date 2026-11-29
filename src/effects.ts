@@ -4,12 +4,14 @@ import { playLabourSound } from "./labour-sounds";
 import { project, type Vertex, view } from "./map-camera";
 import { chimneyTop, placeOnCabin } from "./map-models";
 import { COLS, type Homestead, type Labour, type Point } from "./world";
+import type { Outbuilding } from "./outbuilding";
 
 // Labour feedback: floating gains and costs, a falling tree, split chips, chimney smoke,
 // a hearth glow at night and short sounds. Effects read the game but never change it.
 
 const fallMs = 650;
 const chipsMs = 700;
+const riseMs = 600;
 const floatMs = 1600;
 const smokeFrameMs = 80;
 const maxFloats = 6;
@@ -25,7 +27,14 @@ interface Chips {
   start: number;
   pieces: { dx: number; dz: number; rise: number; spin: number }[];
 }
-type Animation = Fall | Chips;
+// A cabin stage or outbuilding just built grows up from its base.
+interface Rise {
+  kind: "rise";
+  target: object;
+  start: number;
+}
+type Animation = Fall | Chips | Rise;
+const durations = { fall: fallMs, chips: chipsMs, rise: riseMs };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const minus = "−";
@@ -107,8 +116,7 @@ export function startEffects(
   function prune(now: number) {
     for (let i = animations.length - 1; i >= 0; i--) {
       const animation = animations[i];
-      if (now - animation.start > (animation.kind === "fall" ? fallMs : chipsMs))
-        animations.splice(i, 1);
+      if (now - animation.start > durations[animation.kind]) animations.splice(i, 1);
     }
   }
 
@@ -128,14 +136,38 @@ export function startEffects(
   }
 
   function sync() {
+    // Sites reserved or loaded since the last labour start from where they stand.
+    record();
     if (frame !== undefined) return;
     if (animations.length || litCabins().some(smoking)) frame = requestAnimationFrame(tick);
+  }
+
+  // How far each cabin and outbuilding stood when last seen, to spot a stage just built.
+  const built = new WeakMap<object, number>();
+  function sites() {
+    const found: [object, number][] = game.cabins.map((cabin) => [cabin, cabin.stage]);
+    for (const { site } of game.plots)
+      if (site && site.kind !== "Garden") found.push([site, Number(site.complete)]);
+    return found;
+  }
+  function record() {
+    for (const [target, stage] of sites()) built.set(target, stage);
+  }
+  function rise(now: number) {
+    for (const [target, stage] of sites()) {
+      const before = built.get(target);
+      if (before !== undefined && stage > before && !reducedMotion())
+        animations.push({ kind: "rise", target, start: now });
+    }
+    record();
   }
 
   game.onLabour = (labour) => {
     playLabourSound(labour.kind);
     float(labour);
-    animate(labour, performance.now());
+    const now = performance.now();
+    animate(labour, now);
+    rise(now);
     sync();
   };
 
@@ -145,6 +177,14 @@ export function startEffects(
     if (!fall) return;
     const t = Math.min(1, (performance.now() - fall.start) / fallMs);
     return t * t;
+  }
+
+  /** How far the newest part of a cabin or outbuilding has grown, eased from 0 to 1. */
+  function rising(target: Cabin | Outbuilding) {
+    const growth = animations.find((a): a is Rise => a.kind === "rise" && a.target === target);
+    if (!growth) return;
+    const t = Math.min(1, (performance.now() - growth.start) / riseMs);
+    return 1 - (1 - t) ** 3;
   }
 
   function drawChips(ctx: CanvasRenderingContext2D, chips: Chips, now: number) {
@@ -237,6 +277,6 @@ export function startEffects(
     terrain.dataset.effects = [...shown].sort().join(" ");
   }
 
-  return { draw, falling, sync };
+  return { draw, falling, rising, sync };
 }
 export type Effects = ReturnType<typeof startEffects>;

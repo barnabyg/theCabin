@@ -223,6 +223,18 @@ export class Mesh {
     this.face(0xb08258, start.reverse());
   }
 
+  /** Grow the faces `before` lacks up from their lowest point, `t` running from 0 to 1. */
+  rise(before: Mesh, t: number) {
+    const key = ({ color, vertices }: Face) =>
+      `${color}${vertices.map((v) => v.map((n) => n.toFixed(3)).join()).join()}`;
+    const old = new Set(before.faces.map(key));
+    const fresh = this.faces.filter((face) => !old.has(key(face)));
+    if (!fresh.length) return;
+    const base = Math.min(...fresh.flatMap((face) => face.vertices.map(([, height]) => height)));
+    for (const face of fresh)
+      face.vertices = face.vertices.map(([x, height, z]) => [x, base + (height - base) * t, z]);
+  }
+
   draw(ctx: CanvasRenderingContext2D, atlas?: HTMLImageElement) {
     const silhouette = new Path2D();
     for (const { vertices, color, material } of this.faces.sort(

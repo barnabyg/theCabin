@@ -134,6 +134,17 @@ export class Cabin {
   get nextStage() {
     return stages[this.stage];
   }
+  /** Delivered materials not yet built into a stage. Stage needs are cumulative. */
+  unused(material: BuildingMaterial) {
+    return Math.max(0, this.delivered[material] - (stages[this.stage - 1]?.[material] ?? 0));
+  }
+  /** What the next stage still needs, counting only its own share of the materials. */
+  stageNeeds(material: BuildingMaterial) {
+    const next = this.nextStage;
+    if (!next) return { have: 0, need: 0 };
+    const need = next[material] - (stages[this.stage - 1]?.[material] ?? 0);
+    return { have: Math.min(need, this.unused(material)), need };
+  }
   buildJob(): Job | undefined {
     const next = this.nextStage;
     if (!next) return;
