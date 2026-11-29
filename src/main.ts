@@ -181,7 +181,6 @@ function highlight(tile?: HTMLButtonElement) {
   hovered?.classList.remove("hovered");
   hovered = tile;
   tile?.classList.add("hovered");
-  tiles.title = tile?.getAttribute("aria-label") ?? "";
 }
 function pointForTile(tile: EventTarget | null | undefined) {
   if (!(tile instanceof HTMLButtonElement)) return;
@@ -221,36 +220,78 @@ function hidePointerModel() {
   }
 }
 const planTip = element("plan-tip");
-// Say beside the pointer why a plan can or cannot go here. Field notes keep the full list.
-function showPlanTip(event?: MouseEvent) {
-  planTip.hidden = !event || !game.planning || !showingModel;
-  if (!event || planTip.hidden) return;
-  const blocked = obstructions(game, game.preview, planSize(game.planKind));
-  const reason = blocked[0] ?? (placeButton?.disabled ? "Not available now" : "Click to place");
-  planTip.textContent = blocked.length > 1 ? `${reason} · +${blocked.length - 1} more` : reason;
-  planTip.classList.toggle("blocked", !!placeButton?.disabled);
+let pointer: { x: number; y: number } | undefined;
+let hoveredPoint: Point | undefined;
+// The walk preview stays off whenever the settler cannot take a walk order.
+function walkPreviewAllowed() {
+  return !(
+    game.planning ||
+    game.night ||
+    scenarioEnded() ||
+    trader?.inTown ||
+    (market && !game.daylight) ||
+    (haul && !haul.paused && !haul.finished)
+  );
+}
+// Repaint only when the hovered tile changes, not on every pointer move.
+function hoverTile(point?: Point) {
+  const next = point && walkPreviewAllowed() ? point : undefined;
+  if (next === hoveredPoint || (next && hoveredPoint && !distance(next, hoveredPoint))) return;
+  hoveredPoint = next;
+  landscape.setHover(next);
+  landscape.paint();
+}
+function walkTip(point: Point): [string, boolean] {
+  const { minutes } = game.walkJob(point);
+  if (!minutes) return [`${coordinate(point)} · Settler is here`, false];
+  return minutes > game.daylight
+    ? [`${coordinate(point)} · ${minutes} min walk · Not enough daylight`, true]
+    : [`${coordinate(point)} · ${minutes} min walk`, false];
+}
+// Beside the pointer: in placement, why a plan can or cannot go here (field notes keep the
+// full list); otherwise the hovered coordinate and the walk there.
+function showPointerTip() {
+  const planTipShown = game.planning && showingModel;
+  planTip.hidden = !pointer || !(planTipShown || hoveredPoint);
+  if (!pointer || planTip.hidden) return;
+  if (planTipShown) {
+    const blocked = obstructions(game, game.preview, planSize(game.planKind));
+    const reason = blocked[0] ?? (placeButton?.disabled ? "Not available now" : "Click to place");
+    planTip.textContent = blocked.length > 1 ? `${reason} · +${blocked.length - 1} more` : reason;
+    planTip.classList.toggle("blocked", !!placeButton?.disabled);
+  } else if (hoveredPoint) {
+    const [text, blocked] = walkTip(hoveredPoint);
+    planTip.textContent = text;
+    planTip.classList.toggle("blocked", blocked);
+  }
   const bounds = element("viewport").getBoundingClientRect();
-  planTip.style.left = `${event.clientX - bounds.left + 16}px`;
-  planTip.style.top = `${event.clientY - bounds.top + 18}px`;
+  planTip.style.left = `${pointer.x - bounds.left + 16}px`;
+  planTip.style.top = `${pointer.y - bounds.top + 18}px`;
 }
 tiles.addEventListener("pointermove", (event) => {
+  pointer = { x: event.clientX, y: event.clientY };
   const tile = pointerTile(event);
   if (game.planning) {
     highlight();
     const point = pointForTile(tile);
     if (point) previewTile(point);
     else hidePointerModel();
-  } else highlight(tile);
-  showPlanTip(event);
+  } else {
+    highlight(tile);
+    hoverTile(pointForTile(tile));
+  }
+  showPointerTip();
 });
 tiles.addEventListener("focusin", (event) => {
   const point = pointForTile(event.target);
   if (game.planning && point) previewTile(point);
 });
 tiles.addEventListener("pointerleave", () => {
+  pointer = undefined;
   highlight();
   hidePointerModel();
-  showPlanTip();
+  hoverTile();
+  showPointerTip();
 });
 function siteName(p: Point) {
   for (const [site, name] of [
@@ -459,7 +500,6 @@ function render() {
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
   element("placement-controls").hidden = !game.planning;
-  if (!game.planning) planTip.hidden = true;
   refreshPlan(game.planning);
   renderHaul();
   renderCabinGuide();
@@ -593,6 +633,11 @@ function render() {
     revealed = { ...game.position };
     mapCamera.reveal(game.position);
   }
+  if (!walkPreviewAllowed()) {
+    hoveredPoint = undefined;
+    landscape.setHover();
+  }
+  showPointerTip();
   landscape.paint();
 }
 const directions: Record<string, Point> = {

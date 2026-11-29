@@ -255,9 +255,6 @@ canvas {
   padding: 0;
   cursor: crosshair;
 }
-.cell.hovered {
-  background: rgba(255, 244, 196, 0.3);
-}
 .cell:focus-visible {
   background: rgba(255, 244, 196, 0.45);
   outline: 4px solid #fff3bc;
