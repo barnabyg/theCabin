@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { cameraButtons } from "./camera-controls";
+import { cameraButtons } from "./camera-buttons";
 import { currentLight } from "./daylight";
-import { pileLabel } from "./map-models";
+import { pileLabel } from "./cabin-layout";
 import { CameraRig, type Framing } from "./scene3d-rig";
 import { startEffects3d } from "./scene3d-effects";
 import { finishedModel, startGhost } from "./scene3d-ghost";
@@ -49,7 +49,6 @@ function softwareRendering() {
 export function startScene3d(
   game: Homestead,
   terrain: HTMLElement,
-  viewport: HTMLElement,
   panels: HTMLElement,
   input: Scene3dInput,
 ) {
@@ -68,6 +67,8 @@ export function startScene3d(
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  const wide = 16 / 9;
+  const halfWidth = Math.atan(Math.tan(THREE.MathUtils.degToRad(45) / 2) * wide);
   const rig = new CameraRig(camera);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
@@ -147,6 +148,12 @@ export function startScene3d(
         : 0;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
+    // Keep at least the width a 45° view shows at 16:9, so a taller board shows more
+    // ground above and below rather than cutting off the clearing's sides.
+    camera.fov =
+      camera.aspect >= wide
+        ? 45
+        : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(halfWidth) / camera.aspect));
     camera.setViewOffset(width, height, covered / 2, 0, width, height);
     camera.updateProjectionMatrix();
     invalidate();
@@ -156,7 +163,7 @@ export function startScene3d(
   resizer.observe(panels);
 
   // --- Camera buttons and keys -----------------------------------------------------------
-  const buttons = cameraButtons(viewport, {
+  const buttons = cameraButtons(terrain, {
     zoomIn: () => zoom(1 / zoomStep),
     zoomOut: () => zoom(zoomStep),
     reset,

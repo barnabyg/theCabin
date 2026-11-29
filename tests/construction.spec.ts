@@ -59,7 +59,8 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
           await page.clock.runFor(400);
           return page.locator("#load").textContent();
         },
-        { intervals: [0] },
+        // Each step draws frames; on CI's software WebGL that is slow.
+        { intervals: [0], timeout: 60_000 },
       )
       .toContain(label);
   await advanceToLoad("Empty");

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Cabin, cabinStageCount, footprintTiles, obstructionAt, planSize } from "./cabin";
-import type { Mesh } from "./map-mesh";
+import type { Mesh } from "./mesh";
 import { geometryOf, groundMark } from "./scene3d-common";
 import { cabinModel3d, siteModel3d } from "./scene3d-models";
 import { coordinate, type Homestead } from "./world";

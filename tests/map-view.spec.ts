@@ -194,7 +194,7 @@ test("the QHD clearing fills the window and keeps its controls in view", async (
   if (!board || !notes) throw new Error("The map and Field Notes must be visible");
   expect(board.width).toBeGreaterThan(2300);
   expect(board.y + board.height).toBeGreaterThan(1430);
-  expect(board.width / board.height).toBeCloseTo(16 / 9, 2);
+  expect(board.width).toBeCloseTo(2560, 0);
   // Field Notes float over the east edge of the clearing.
   expect(notes.x).toBeGreaterThan(board.x + board.width / 2);
   expect(notes.x + notes.width).toBeLessThanOrEqual(2560);

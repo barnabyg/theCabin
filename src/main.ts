@@ -64,19 +64,12 @@ if (
   throw new Error("Missing cabin construction controls");
 const cabinNext = cabinNextElement;
 let guidedCabin: Cabin | undefined;
-const scene3d = startScene3d(
-  game,
-  element("terrain"),
-  element("viewport"),
-  element("panel-stack"),
-  {
-    hover: (point, x, y) => pointerOver(point, x, y),
-    leave: pointerLeft,
-    select: selectFromScene,
-    claimed: (event) =>
-      game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
-  },
-);
+const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
+  hover: (point, x, y) => pointerOver(point, x, y),
+  leave: pointerLeft,
+  select: selectFromScene,
+  claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
+});
 const mapCamera = scene3d.camera;
 const buildKinds = buildChoices(!!spring, !!campaign);
 const renderBuildBar = startBuildBar(element("build-bar"), scene3d.thumbnail, chooseBuilding);
@@ -281,7 +274,7 @@ function showPointerTip() {
     planTip.textContent = text;
     planTip.classList.toggle("blocked", blocked);
   }
-  const bounds = element("viewport").getBoundingClientRect();
+  const bounds = element("terrain").getBoundingClientRect();
   planTip.style.left = `${pointer.x - bounds.left + 16}px`;
   planTip.style.top = `${pointer.y - bounds.top + 18}px`;
 }

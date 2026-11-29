@@ -1,6 +1,6 @@
 /** The Zoom in, Zoom out and Reset view buttons beside the map. */
 export function cameraButtons(
-  viewport: HTMLElement,
+  scene: HTMLElement,
   actions: { zoomIn: () => void; zoomOut: () => void; reset: () => void },
 ) {
   const controls = document.createElement("div");
@@ -19,6 +19,6 @@ export function cameraButtons(
   const zoomIn = control("Zoom in", "+", actions.zoomIn);
   const zoomOut = control("Zoom out", "−", actions.zoomOut);
   control("Reset view", "⌖", actions.reset);
-  viewport.after(controls);
+  scene.after(controls);
   return { zoomIn, zoomOut };
 }
