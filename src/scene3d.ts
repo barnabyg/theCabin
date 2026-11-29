@@ -68,7 +68,7 @@ export function startScene3d(
   const rig = new CameraRig(camera);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const terrain3d = buildTerrain(scene, anisotropy, plainLook);
-  const river = startRiver(scene, anisotropy, plainLook);
+  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
   const world = startWorld3d(scene, game);
 
@@ -335,6 +335,7 @@ export function startScene3d(
       camera: () => ({ ...rig.goal }),
       objects: world.objects,
       route: world.routeVisible,
+      river: river.hook,
     },
   });
 
