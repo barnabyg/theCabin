@@ -35,6 +35,17 @@ function groundDisc(
   return path;
 }
 
+function hatchTile(ctx: CanvasRenderingContext2D, tile: Point, fill: string, stroke: string) {
+  markGround(ctx, tile.x, tile.y, 1, 1, fill, stroke);
+  for (const dx of [0.15, 0.85]) {
+    groundPath(ctx, [
+      [tile.x + dx, 0, tile.y + 0.15],
+      [tile.x + 1 - dx, 0, tile.y + 0.85],
+    ]);
+    ctx.stroke();
+  }
+}
+
 function finishedCabinModel(origin: Point) {
   const cabin = new Cabin(origin);
   cabin.stage = cabinStageCount;
@@ -114,6 +125,10 @@ export function startLandscape(
         });
       } else {
         markGround(ctx, x, z, footprint.width, footprint.height, "rgba(72,99,96,.38)", "#f5e5b6");
+        // Tiles still to clear on a blueprint reserved over trees or rock.
+        for (const tile of footprintTiles(cabin.origin))
+          if (obstructionAt(game, tile, cabin) || game.plot(tile).stock.logs)
+            hatchTile(ctx, tile, "rgba(196,128,52,.4)", "#ffe1a8");
         for (const [left, right] of [
           [x, x + footprint.width],
           [x + footprint.width, x],
@@ -250,17 +265,8 @@ export function startLandscape(
       allowed ? "#a8ffcb" : "#ff9687",
       3,
     );
-    for (const tile of footprintTiles(game.preview, size)) {
-      if (!obstructionAt(game, tile)) continue;
-      markGround(ctx, tile.x, tile.y, 1, 1, "rgba(164,66,35,.45)", "#ffe5c0");
-      for (const dx of [0.15, 0.85]) {
-        groundPath(ctx, [
-          [tile.x + dx, 0, tile.y + 0.15],
-          [tile.x + 1 - dx, 0, tile.y + 0.85],
-        ]);
-        ctx.stroke();
-      }
-    }
+    for (const tile of footprintTiles(game.preview, size))
+      if (obstructionAt(game, tile)) hatchTile(ctx, tile, "rgba(164,66,35,.45)", "#ffe5c0");
   }
   new ResizeObserver(paint).observe(canvas);
   void loadMapArt()

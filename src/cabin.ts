@@ -140,10 +140,11 @@ export class Cabin {
       },
     };
   }
-  jobs(load: Stock): Job[] {
+  // Stages wait until the footprint is clear. Deliveries can arrive earlier.
+  jobs(load: Stock, cleared = true): Job[] {
     const delivery = this.delivery(load),
       jobs = delivery ? [delivery] : [];
-    const build = this.buildJob();
+    const build = cleared && this.buildJob();
     if (build) jobs.push(build);
     return jobs;
   }
@@ -158,25 +159,57 @@ export function footprintTiles(origin: Point, size = footprint) {
     for (let x = origin.x; x < origin.x + size.width; x++) tiles.push({ x, y });
   return tiles;
 }
-export function fixedObstruction(game: Homestead, tile: Point) {
+// `own` is a blueprint whose own footprint should not count against itself.
+export function fixedObstruction(game: Homestead, tile: Point, own?: Cabin) {
   if (!land(tile)) return "Outside buildable land";
-  if (game.cabins.some((cabin) => cabin.contains(tile))) return "Reserved blueprint";
+  if (game.cabins.some((cabin) => cabin !== own && cabin.contains(tile)))
+    return "Reserved blueprint";
   if (game.storage && distance(game.storage, tile) === 0) return "Storage area";
   return game.plot(tile).site?.kind;
 }
-export function obstructions(game: Homestead, origin: Point, size = footprint) {
+export function obstructions(game: Homestead, origin: Point, size = footprint, own?: Cabin) {
   const blocked: string[] = [];
   for (const tile of footprintTiles(origin, size)) {
-    const reason = obstructionAt(game, tile);
+    const reason = obstructionAt(game, tile, own);
     if (reason) blocked.push(`${coordinate(tile)} · ${reason}`);
   }
   return blocked;
 }
 
-export function obstructionAt(game: Homestead, tile: Point) {
+export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
   return (
-    fixedObstruction(game, tile) ??
+    fixedObstruction(game, tile, own) ??
     game.plot(tile).timber ??
     (game.plot(tile).rawStone ? "Raw rock" : game.plot(tile).stock.stone ? "Loose stone" : null)
   );
+}
+
+// Trees, stumps, raw rock and loose materials can be cleared. Other obstructions cannot.
+export function clearable(game: Homestead, origin: Point, own?: Cabin) {
+  const tiles = footprintTiles(origin);
+  return (
+    !tiles.some((tile) => fixedObstruction(game, tile, own)) &&
+    tiles.some((tile) => obstructionAt(game, tile, own) || game.plot(tile).stock.logs)
+  );
+}
+// A blueprint can be built on once nothing is left standing or lying on its footprint.
+export function siteCleared(game: Homestead, cabin: Cabin) {
+  return !footprintTiles(cabin.origin).some((tile) => {
+    const { timber, rawStone, stock } = game.plot(tile);
+    return timber || rawStone || stock.logs || stock.stone;
+  });
+}
+// Suggest the open land tile nearest the footprint for cleared materials.
+export function nearestStorage(game: Homestead, origin: Point): Point | undefined {
+  const tiles = footprintTiles(origin);
+  let best: { tile: Point; score: number } | undefined;
+  for (let y = 0; y < LAND_ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      const tile = { x, y };
+      if (withinFootprint(origin, tile) || obstructionAt(game, tile)) continue;
+      const near = Math.min(...tiles.map((t) => distance(t, tile)));
+      const score = near * 100 + distance(game.position, tile);
+      if (!best || score < best.score) best = { tile, score };
+    }
+  return best?.tile;
 }

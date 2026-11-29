@@ -1,7 +1,7 @@
 import { Night } from "./night";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
-import { Cabin, obstructions } from "./cabin";
+import { Cabin, clearable, obstructions, siteCleared } from "./cabin";
 
 import { splitJobs } from "./firewood";
 
@@ -120,8 +120,9 @@ export class Homestead {
       .filter((_, i) => cabin.contains({ x: i % COLS, y: Math.floor(i / COLS) }))
       .map((plot) => plot.stock);
   }
-  reserve() {
-    if (obstructions(this, this.preview).length) return;
+  // Reserve the previewed footprint. With `clearing`, trees and rock may remain to be cleared.
+  reserve(clearing = false) {
+    if (clearing ? !clearable(this, this.preview) : obstructions(this, this.preview).length) return;
     this.cabins.push(new Cabin({ ...this.preview }));
     this.selected = { ...this.preview };
     this.planning = false;
@@ -212,7 +213,7 @@ export class Homestead {
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
-    if (plan) jobs.push(...plan.jobs(this.load));
+    if (plan) jobs.push(...plan.jobs(this.load, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;
