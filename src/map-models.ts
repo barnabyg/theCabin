@@ -2,7 +2,18 @@ import type { Cabin } from "./cabin";
 import { footprint } from "./cabin";
 import { Mesh } from "./map-mesh";
 import type { Vertex } from "./map-camera";
-import type { Plot } from "./world";
+import type { Plot, Point } from "./world";
+
+// The chimney stands in the north-east corner of the cabin.
+const chimneyAt = (origin: Point) => ({
+  x: origin.x + 0.12 + footprint.width - 0.24 - 0.6,
+  z: origin.y + 0.13 + 0.2,
+});
+/** The middle of the chimney mouth, where smoke leaves. */
+export function chimneyTop(origin: Point): Vertex {
+  const { x, z } = chimneyAt(origin);
+  return [x + 0.19, 2.02, z + 0.17];
+}
 
 export function pine(x: number, z: number, variation: number) {
   const mesh = new Mesh();
@@ -107,8 +118,7 @@ export function cabinModel(cabin: Cabin, inside: boolean) {
   }
   postWall(mesh, x + w * 0.61, front, w * 0.39, 0.16, inside ? 0.085 : 0.805, cabin.sealed);
   if (!cabin.roofed) return mesh;
-  const chimneyX = x + w - 0.6,
-    chimneyZ = z + 0.2;
+  const { x: chimneyX, z: chimneyZ } = chimneyAt(cabin.origin);
   mesh.nextLayer();
   if (inside) {
     // A single rear truss marks the roof stage without covering the room.
