@@ -7,6 +7,10 @@ import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
 // The ground, grid, site marks, hills and the forest around the clearing.
+
+/** Forest height relative to a clearing pine: at the clearing's edge and deep in the woods. */
+const edgeHeight = 2.5,
+  forestHeight = 7;
 export function buildTerrain(
   scene: THREE.Scene,
   anisotropy: number,
@@ -56,16 +60,23 @@ export function buildTerrain(
 
   // The forest around the clearing: a few pine and broadleaf shapes, each drawn once for
   // every tree that uses it, turned, scaled and tinted per tree.
-  type Tree = { x: number; z: number; s: number; broad: boolean };
+  // `s` is the height scale and `w` the spread, both relative to a clearing pine.
+  type Tree = { x: number; z: number; s: number; w: number; broad: boolean };
   const trees: Tree[] = [];
   while (trees.length < 520) {
     const x = -40 + random() * 96,
       z = -45 + random() * (bank + 44);
     if (x > -3 && x < COLS + 3 && z > -4) continue;
     const n = trees.length;
-    // As tall as the clearing's pines: their size times the forest's spread.
-    const s = (0.85 + (n % 10) * 0.04) * (0.93 + (n % 5) * 0.045);
-    trees.push({ x, z, s, broad: random() < 0.13 });
+    const broad = random() < 0.13;
+    const variation = (0.85 + (n % 10) * 0.04) * (0.93 + (n % 5) * 0.045);
+    // The clearing's own trees stay small so the 16 x 7 tiles stay usable (#79). The forest
+    // beyond grows to real height, about 15-20 m (7-10 tiles), from a younger edge.
+    const outside = Math.max(-3 - x, x - (COLS + 3), -4 - z, 0);
+    const height = edgeHeight + (forestHeight - edgeHeight) * Math.min(1, outside / 8);
+    const s = variation * height;
+    // Tall pines are slender; broadleaves spread wider.
+    trees.push({ x, z, s, w: s * (broad ? 0.7 : 0.5), broad });
   }
   ground.setForest(trees);
   const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x5f8a3c, vertexColors: true });
@@ -99,7 +110,7 @@ export function buildTerrain(
     const tone = seeded(list.length + 3);
     for (const [i, tree] of list.entries()) {
       turn.setFromAxisAngle(up, tree.x * 7.1 + tree.z * 3.3);
-      matrix.compose(at.set(tree.x, 0, tree.z), turn, size.setScalar(tree.s));
+      matrix.compose(at.set(tree.x, 0, tree.z), turn, size.set(tree.w, tree.s, tree.w));
       mesh.setMatrixAt(i, matrix);
       const v = 0.82 + tone() * 0.3;
       tint.setRGB(v * (0.94 + tone() * 0.1), v, v * (0.9 + tone() * 0.14));

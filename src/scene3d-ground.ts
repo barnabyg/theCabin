@@ -421,8 +421,8 @@ diffuseColor.rgb *= ground;`,
   }
   stillCtx.globalCompositeOperation = "lighter";
   /** Contact shadows under the trees of the surrounding forest. */
-  function setForest(trees: { x: number; z: number; s: number }[]) {
-    for (const tree of trees) shadow(stillCtx, tree.x, tree.z, 0.55 * tree.s, 0.5);
+  function setForest(trees: { x: number; z: number; w: number }[]) {
+    for (const tree of trees) shadow(stillCtx, tree.x, tree.z, 0.55 * tree.w, 0.5);
   }
 
   // Tiles the settler has walked, wearing a path as the days go by.

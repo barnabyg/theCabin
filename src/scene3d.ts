@@ -364,6 +364,9 @@ export function startScene3d(
 
   /** Client coordinates of a point in the world, with the camera settled. */
   function screenAt(x: number, height: number, z: number) {
+    // A window resize reaches the camera through a ResizeObserver a moment later; apply it
+    // now so the answer matches what the next click will hit.
+    resize();
     rig.settle();
     projected.set(x, height, z).project(camera);
     const rect = canvas.getBoundingClientRect();
