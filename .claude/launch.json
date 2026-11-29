@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cabin",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/game.mjs", "--serve"],
+      "port": 43187
+    }
+  ]
+}
