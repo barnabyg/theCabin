@@ -17,6 +17,7 @@ import {
   fixedObstruction,
   withinFootprint,
   planSize,
+  placementOrigin,
   buildingMaterials,
   recipe,
   obstructions,
@@ -162,7 +163,8 @@ function pointForTile(tile: EventTarget | null | undefined) {
 }
 let placeButton: HTMLButtonElement | undefined;
 let showingModel = false;
-function previewTile(point: Point) {
+function previewTile(pointer: Point) {
+  const point = placementOrigin(game.planKind, pointer);
   if (showingModel && !distance(point, game.preview)) return;
   game.preview = point;
   refreshPlan(true);
@@ -191,6 +193,19 @@ function hidePointerModel() {
     landscape.redraw();
   }
 }
+const planTip = element("plan-tip");
+// Say beside the pointer why a plan can or cannot go here. Field notes keep the full list.
+function showPlanTip(event?: MouseEvent) {
+  planTip.hidden = !event || !game.planning || !showingModel;
+  if (!event || planTip.hidden) return;
+  const blocked = obstructions(game, game.preview, planSize(game.planKind));
+  const reason = blocked[0] ?? (placeButton?.disabled ? "Not available now" : "Click to place");
+  planTip.textContent = blocked.length > 1 ? `${reason} · +${blocked.length - 1} more` : reason;
+  planTip.classList.toggle("blocked", !!placeButton?.disabled);
+  const bounds = element("viewport").getBoundingClientRect();
+  planTip.style.left = `${event.clientX - bounds.left + 16}px`;
+  planTip.style.top = `${event.clientY - bounds.top + 18}px`;
+}
 tiles.addEventListener("pointermove", (event) => {
   const tile = pointerTile(event);
   if (game.planning) {
@@ -199,6 +214,7 @@ tiles.addEventListener("pointermove", (event) => {
     if (point) previewTile(point);
     else hidePointerModel();
   } else highlight(tile);
+  showPlanTip(event);
 });
 tiles.addEventListener("focusin", (event) => {
   const point = pointForTile(event.target);
@@ -207,6 +223,7 @@ tiles.addEventListener("focusin", (event) => {
 tiles.addEventListener("pointerleave", () => {
   highlight();
   hidePointerModel();
+  showPlanTip();
 });
 function siteName(p: Point) {
   for (const [site, name] of [
@@ -252,7 +269,7 @@ function renderMenu() {
       menu,
       "Clear the wooded site at D4 to gather timber and stone there, or make the longer haul to the open site at K4 and skip clearing.",
     );
-  paragraph(menu, "Point at the top-left tile of your cabin, or choose a site below.");
+  paragraph(menu, "Point where the cabin door should stand, or choose a site below.");
   for (const [name, site] of [
     ["Open site", openSite],
     ["Wooded site", wooded],
@@ -417,6 +434,7 @@ function render() {
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
   element("placement-controls").hidden = !game.planning;
+  if (!game.planning) planTip.hidden = true;
   refreshPlan(game.planning);
   renderHaul();
   renderCabinGuide();

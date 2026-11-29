@@ -407,3 +407,20 @@ header nav a {
 .map-tool:focus-visible {
   outline: 3px solid #fff3bc;
 }
+.plan-tip {
+  position: absolute;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(35, 56, 46, 0.9);
+  border: 1px solid #a8ffcb;
+  color: #fbf5df;
+  font:
+    600 12px "Segoe UI",
+    sans-serif;
+  white-space: nowrap;
+}
+.plan-tip.blocked {
+  border-color: #ff9687;
+}
