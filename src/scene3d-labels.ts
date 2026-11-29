@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { floatLines } from "./effects";
 import { siteProgress } from "./site-progress";
 import { COLS, type Homestead, LAND_ROWS, type Labour, openSite, wooded } from "./world";
 
@@ -12,6 +11,17 @@ import { COLS, type Homestead, LAND_ROWS, type Labour, openSite, wooded } from "
 const floatMs = 1600;
 const maxFloats = 6;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const minus = "−";
+
+/** What a job made and the daylight it cost, such as "+4 logs" and "−12 min". Walks show nothing. */
+function floatLines(labour: Labour) {
+  if (labour.kind === "walk") return [];
+  const lines = labour.gains.map(
+    ([material, n]) => `+${n} ${material === "logs" && n === 1 ? "log" : material}`,
+  );
+  if (labour.minutes > 0) lines.push(`${minus}${labour.minutes} min`);
+  return lines;
+}
 
 export function startLabels(terrain: HTMLElement) {
   const layer = document.createElement("div");
@@ -43,8 +53,8 @@ export function startLabels(terrain: HTMLElement) {
     return element;
   }
 
-  // The same places the canvas view paints its words. A cabin raised on a site stands over
-  // its name there, so the name hides behind it here.
+  // Site names sit on the ground at the north edge of each site. A cabin raised on a site
+  // stands over its name, so the name hides behind it.
   const sites = [
     { element: label("map-label site", "WOODED SITE"), x: wooded.x + 1.7, z: wooded.y - 0.15 },
     { element: label("map-label site", "OPEN SITE"), x: openSite.x + 1.5, z: openSite.y - 0.15 },

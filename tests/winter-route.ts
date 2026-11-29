@@ -91,13 +91,18 @@ export async function waterAndRest(page: Page) {
   await rest(page);
 }
 
-export async function harvestStores(page: Page, pieces = 5) {
+/** Days one to three: sow squash, build the pantry and cabin, and water the crop each day. */
+export async function buildHomestead(page: Page) {
   await sowSquash(page);
   await waterAndRest(page);
   await buildPantry(page);
   await waterAndRest(page);
   await buildCabin(page);
   await waterAndRest(page);
+}
+
+/** From day four: load the hearth, harvest and store food and water, and rest into winter. */
+export async function stockForWinter(page: Page, pieces = 5) {
   await prepareHearth(page, pieces);
   await waterAndRest(page);
   await action(page, /^Harvest squash/);

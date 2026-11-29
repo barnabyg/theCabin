@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { selectTile } from "./controls";
 
 test("split part of the gathered timber and haul the resulting firewood", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "D4", exact: true }).click();
+  await selectTile(page, "D4");
   await page.getByRole("button", { name: /Walk here/ }).click();
   await page.getByRole("button", { name: /Fell tree/ }).click();
   await page.getByRole("button", { name: /Pick up logs/ }).click();

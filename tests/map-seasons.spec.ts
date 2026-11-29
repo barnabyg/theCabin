@@ -32,7 +32,7 @@ async function openOnDay(page: Page, day: number) {
     saved.market.homestead.spring.day = d;
     localStorage.setItem(key, JSON.stringify(saved));
   }, day);
-  await page.goto("/?scenario=winter&view=3d");
+  await page.goto("/?scenario=winter");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 }
 
@@ -91,7 +91,7 @@ test("resting carries the 3D scene into the next season", async ({ page }) => {
 });
 
 test("night darkens the scene under the moon", async ({ page }) => {
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   const day = await look(page);
   expect(day).toMatchObject({ season: "None", weather: "Clear" });

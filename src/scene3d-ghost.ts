@@ -7,7 +7,7 @@ import { coordinate, type Homestead } from "./world";
 
 // The placement ghost: the finished building, translucent, where the plan would stand,
 // tinted green when it can go there and red when it cannot, over a matching ground outline.
-// Tiles that block the footprint are hatched, as in the canvas view.
+// Tiles that block the footprint are hatched.
 
 const flat = (color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({
@@ -41,30 +41,32 @@ const tints = {
   blocked: ghostMaterial(0xffa898, 0x5a120a),
 };
 
+// Each kind and facing is modelled once at the origin and moved into place.
+const models = new Map<string, THREE.BufferGeometry>();
+/** The finished building of a kind, with its origin tile's north-west corner at the origin. */
+export function finishedModel(kind: Homestead["planKind"], facing: Homestead["planFacing"]) {
+  const key = kind === "Cabin" ? `${kind} ${facing}` : kind;
+  let geometry = models.get(key);
+  if (!geometry) {
+    const origin = { x: 0, y: 0 };
+    let mesh: Mesh;
+    if (kind === "Cabin") {
+      const cabin = new Cabin(origin, facing);
+      cabin.stage = cabinStageCount;
+      mesh = cabinModel3d(cabin, false);
+    } else mesh = siteModel3d({ kind, complete: true, delivered: 0, stored: 0 }, 0.5, 0.5, 1);
+    geometry = geometryOf([mesh]);
+    models.set(key, geometry);
+  }
+  return geometry;
+}
+
 export function startGhost(scene: THREE.Scene, game: Homestead) {
   const group = new THREE.Group();
   group.visible = false;
   scene.add(group);
   const model = new THREE.Mesh(undefined, tints.allowed);
   model.renderOrder = 3;
-  // Each kind and facing is modelled once at the origin and moved into place.
-  const models = new Map<string, THREE.BufferGeometry>();
-  function modelOf(kind: Homestead["planKind"], facing: Homestead["planFacing"]) {
-    const key = kind === "Cabin" ? `${kind} ${facing}` : kind;
-    let geometry = models.get(key);
-    if (!geometry) {
-      const origin = { x: 0, y: 0 };
-      let mesh: Mesh;
-      if (kind === "Cabin") {
-        const cabin = new Cabin(origin, facing);
-        cabin.stage = cabinStageCount;
-        mesh = cabinModel3d(cabin, false);
-      } else mesh = siteModel3d({ kind, complete: true, delivered: 0, stored: 0 }, 0.5, 0.5, 1);
-      geometry = geometryOf([mesh]);
-      models.set(key, geometry);
-    }
-    return geometry;
-  }
   let marks: THREE.Object3D[] = [];
   let shown = "";
   let fits = false;
@@ -114,7 +116,7 @@ export function startGhost(scene: THREE.Scene, game: Homestead) {
     group.add(...marks);
     model.visible = showModel;
     if (showModel) {
-      model.geometry = modelOf(kind, facing);
+      model.geometry = finishedModel(kind, facing);
       model.material = allowed ? tints.allowed : tints.blocked;
       model.position.set(origin.x, 0, origin.y);
       group.add(model);

@@ -1,127 +1,194 @@
-import { expect, test, type Page } from "@playwright/test";
-import { project, view } from "../src/map-camera";
-import { walkTo, wholeMap } from "./controls";
+import { readFileSync } from "node:fs";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  cameraOf,
+  clickTile,
+  objects,
+  routeShown,
+  screenAt,
+  screenOf,
+  selectTile,
+  setCamera,
+  tile,
+  walkTo,
+} from "./controls";
 
-async function openPaintedMap(page: Page, url: string) {
-  await page.goto(url);
-  await wholeMap(page);
-  // The river is flat-coloured until the bundled artwork has decoded and painted.
-  await expect
-    .poll(() =>
-      page.locator("#terrain canvas").evaluate((canvas) => {
-        if (!(canvas instanceof HTMLCanvasElement)) return 0;
-        const context = canvas.getContext("2d");
-        if (!context) return 0;
-        const sample = context.getImageData(
-          Math.floor(canvas.width / 2),
-          Math.floor(canvas.height * 0.91),
-          16,
-          16,
-        );
-        return new Set(new Uint32Array(sample.data.buffer)).size;
-      }),
-    )
-    .toBeGreaterThan(32);
+// The map: a WebGL scene with a free camera. Assertions read DOM state and the scene's test
+// hook, never pixels. Tile buttons are visually hidden, so the keyboard path focuses them
+// and presses Enter.
+
+async function hold(page: Page, key: string, ms = 250) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(ms);
+  await page.keyboard.up(key);
 }
+const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.startsWith("K4 cabin"));
 
-test("the clearing recedes to the painted tree line and ends on the riverbank", async ({
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("canvas.scene-3d")).toBeVisible();
+});
+
+test("draws the clearing in WebGL and keeps every tile button", async ({ page }) => {
+  expect(
+    await page
+      .locator("canvas.scene-3d")
+      .evaluate((c) => !!(c as HTMLCanvasElement).getContext("webgl2")),
+  ).toBe(true);
+  await expect(page.locator("#terrain canvas")).toHaveCount(1);
+  await expect(page.locator("#tiles .cell")).toHaveCount(16 * 7);
+  await expect(tile(page, "A1")).toHaveAttribute("aria-label", "A1");
+  // Every starting tree and rock is in the scene, and the settler stands at G6.
+  const shown = await objects(page);
+  expect(shown.filter((o) => o.endsWith(" tree"))).toHaveLength(21);
+  expect(shown).toEqual(expect.arrayContaining(["E5 rock 2", "F3 rock 4", "G6 settler"]));
+  // Old links that asked for the 3D view still open the same map.
+  await expect(page.getByRole("link", { name: "First winter" })).toHaveAttribute(
+    "href",
+    "?scenario=winter",
+  );
+  await page.goto("/?view=3d");
+  await expect(page.locator("canvas.scene-3d")).toBeVisible();
+  expect(await objects(page)).toContain("G6 settler");
+});
+
+test("selects tiles by keyboard through the hidden tile buttons", async ({ page }) => {
+  await selectTile(page, "D4");
+  await expect(page.locator("#tile-title")).toHaveText("Wooded site · D4");
+  await expect(tile(page, "D4")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("hovers and clicks tiles and trees with the pointer until the tree is felled", async ({
   page,
 }) => {
-  await openPaintedMap(page, "/?scenario=market");
-  const board = await page.locator(".board").boundingBox();
-  if (!board) throw new Error("Map is hidden");
-  // Read the outside ground edges from the real tile hit regions. Extend their
-  // lines to find the horizon independently of the renderer's camera constants.
-  const outside = async (row: number) => {
-    const left = await page.getByRole("button", { name: `A${row}`, exact: true }).boundingBox();
-    const right = await page.getByRole("button", { name: `P${row}`, exact: true }).boundingBox();
-    if (!left || !right) throw new Error("Ground tiles are hidden");
-    return { width: right.x + right.width - left.x, y: left.y + left.height - board.y };
-  };
-  const far = await outside(1),
-    near = await outside(7);
-  const horizon = far.y - (far.width * (near.y - far.y)) / (near.width - far.width);
-  expect(horizon / board.height).toBeGreaterThan(0.12);
-  expect(horizon / board.height).toBeLessThan(0.18);
-  expect(near.y / board.height).toBeGreaterThan(0.69);
-  expect(near.y / board.height).toBeLessThan(0.73);
+  const j6 = await screenOf(page, "J6");
+  await page.mouse.move(j6.x, j6.y);
+  await expect(page.locator("#plan-tip")).toHaveText("J6 · 3 min walk");
+  expect(await routeShown(page)).toBe(true);
+  await page.mouse.click(j6.x, j6.y);
+  await expect(page.locator("#tile-title")).toHaveText("Clearing · J6");
+  await expect(tile(page, "J6")).toHaveAttribute("aria-pressed", "true");
+
+  // High in the D4 pine's crown the ground behind lies in D3, but the tree selects its own tile.
+  const crown = await screenAt(page, 3.5, 1, 3.72);
+  await page.mouse.click(crown.x, crown.y);
+  await expect(page.locator("#tile-title")).toHaveText("Wooded site · D4");
+  await expect(page.locator("#inspect")).toContainText("Tree");
+
+  await page.mouse.move(5, 5);
+  await expect(page.locator("#plan-tip")).toBeHidden();
+
+  // Once felled, the same spot reaches the ground behind.
+  await page.getByRole("button", { name: /^Walk here/ }).click();
+  await page.getByRole("button", { name: /^Fell tree/ }).click();
+  await walkTo(page, "G6");
+  const after = await screenAt(page, 3.5, 1, 3.72);
+  await page.mouse.click(after.x, after.y);
+  await expect(page.locator("#tile-title")).toContainText("D3");
 });
 
-test("the cabin opens on entry and restores its roof on exit", async ({ page }) => {
-  await openPaintedMap(page, "/?scenario=market");
-  const bounds = await page.locator("#terrain canvas").boundingBox();
-  if (!bounds) throw new Error("Map is hidden");
-  // Check the roof over L4 and the upper chimney independently.
-  const clips = [project([11.5, 0, 3.68]), project([12.47, 1.95, 3.53])].map((p) => ({
-    x: Math.round(bounds.x + (p.x * bounds.width) / view.width) - 2,
-    y: Math.round(bounds.y + (p.y * bounds.height) / view.height) - 2,
-    width: 4,
-    height: 4,
-  }));
-  const sample = () => Promise.all(clips.map((clip) => page.screenshot({ clip })));
-  const exterior = await sample();
-  await walkTo(page, "K4");
-  const interior = await sample();
-  for (const [i, patch] of interior.entries()) expect(patch).not.toEqual(exterior[i]);
-  await page.keyboard.press("ArrowUp");
-  await expect(page.locator("#tile-title")).toContainText("K3");
-  expect(await sample()).toEqual(exterior);
+test("a drag pans instead of selecting", async ({ page }) => {
+  const before = await cameraOf(page);
+  const j6 = await screenOf(page, "J6");
+  await page.mouse.move(j6.x, j6.y);
+  await page.mouse.down();
+  await page.mouse.move(j6.x - 120, j6.y + 60, { steps: 6 });
+  await page.mouse.up();
+  const after = await cameraOf(page);
+  expect(after.x).toBeGreaterThan(before.x + 1);
+  await expect(page.locator("#tile-title")).toHaveText("Clearing · G6");
+
+  await page.mouse.move(j6.x, j6.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(j6.x + 100, j6.y - 40, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  const turned = await cameraOf(page);
+  expect(turned.yaw).toBeLessThan(after.yaw);
+  expect(turned.pitch).toBeLessThan(after.pitch);
 });
 
-test("the near roof hides the settler standing behind the cabin", async ({ page }) => {
-  await openPaintedMap(page, "/?scenario=market");
-  const feet = project([11.5, 0, 2.57]);
-  const sample = () =>
-    page.locator("#terrain canvas").evaluate(
-      (node, point) => {
-        if (!(node instanceof HTMLCanvasElement)) throw new Error("Map is hidden");
-        const ctx = node.getContext("2d");
-        if (!ctx) throw new Error("Missing map");
-        return Array.from(
-          ctx.getImageData(point.x * node.width - 2, point.y * node.height - 2, 4, 4).data,
-        );
-      },
-      { x: feet.x / view.width, y: feet.y / view.height },
-    );
-  const roof = await sample();
-  await walkTo(page, "L3");
-  await expect(page.locator("#tile-title")).toContainText("L3");
-  const after = await sample();
-  // Allow rounding from the antialiased edges of individual shakes.
-  expect(Math.max(...after.map((value, i) => Math.abs(value - roof[i])))).toBeLessThan(8);
+test("arrow keys walk the settler while WASD pans the camera", async ({ page }) => {
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#message")).toHaveText("Walked to H6");
+  expect(await objects(page)).toContain("H6 settler");
+
+  const before = await cameraOf(page);
+  await hold(page, "d");
+  await hold(page, "w");
+  const after = await cameraOf(page);
+  expect(after.x).toBeGreaterThan(before.x);
+  expect(after.z).toBeLessThan(before.z);
+  expect(await objects(page)).toContain("H6 settler");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing · H6");
 });
 
-test("a distant cabin leaves the settler visible under the P1 pine with a clear sightline", async ({
-  page,
-}) => {
-  async function sample(url: string) {
-    await openPaintedMap(page, url);
-    await walkTo(page, "P1");
-    // P1 sits under the floating panels, and clicking it may pan into their room.
-    // Hide them and re-frame the whole painting so only the map is sampled.
-    await page.getByRole("button", { name: "Hide panels" }).click();
-    await page.getByRole("button", { name: "Zoom in" }).click();
-    await wholeMap(page);
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
-    const board = await page.locator("#terrain canvas").boundingBox();
-    if (!board) throw new Error("Map is hidden");
-    const centre = project([15.5, 0.35, 0.57]);
-    return page.screenshot({
-      clip: {
-        x: Math.round(board.x + (centre.x * board.width) / view.width) - 3,
-        y: Math.round(board.y + (centre.y * board.height) / view.height) - 3,
-        width: 6,
-        height: 6,
-      },
-    });
+test("rotates, tilts and zooms within limits, and Home resets", async ({ page }) => {
+  const home = await cameraOf(page);
+  await hold(page, "q");
+  await hold(page, "r");
+  const turned = await cameraOf(page);
+  expect(turned.yaw).toBeGreaterThan(home.yaw);
+  expect(turned.pitch).toBeGreaterThan(home.pitch);
+  await hold(page, "e");
+  await hold(page, "f");
+  const back = await cameraOf(page);
+  expect(back.yaw).toBeLessThan(turned.yaw);
+  expect(back.pitch).toBeLessThan(turned.pitch);
+
+  const zoomIn = page.getByRole("button", { name: "Zoom in" });
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await zoomIn.click();
+  expect((await cameraOf(page)).distance).toBeCloseTo(home.distance / 1.25);
+  // Software WebGL on CI makes each actionability check wait on slow frames, so
+  // dispatch the remaining clicks directly; the buttons disable at their limits.
+  while (await zoomIn.isEnabled()) await zoomIn.dispatchEvent("click");
+  expect((await cameraOf(page)).distance).toBe(3);
+  while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
+  expect((await cameraOf(page)).distance).toBe(55);
+
+  const centre = await screenOf(page, "H4");
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(55);
+
+  await page.keyboard.press("Home");
+  expect(await cameraOf(page)).toEqual(home);
+  await hold(page, "r", 1500);
+  expect((await cameraOf(page)).pitch).toBe(1.5);
+  await page.getByRole("button", { name: "Reset view" }).click();
+  expect(await cameraOf(page)).toEqual(home);
+});
+
+test("placement clicks still place a cabin", async ({ page }) => {
+  await page.getByRole("button", { name: /^Build menu/ }).click();
+  await clickTile(page, "K5");
+  await expect(page.locator("#message")).toHaveText("Cabin footprint reserved.");
+  expect((await objects(page)).some((o) => /^\w\d cabin south stage 0$/.test(o))).toBe(true);
+});
+
+test("pointer picking stays aligned with the ground after the window resizes", async ({ page }) => {
+  await page.getByRole("button", { name: "Hide panels" }).click();
+  for (const width of [2560, 1440, 680]) {
+    await page.setViewportSize({ width, height: width === 2560 ? 1440 : 980 });
+    // Frame the whole clearing so its corner tiles are on screen.
+    await setCamera(page, { x: 8, z: 3.5, distance: 26, yaw: 0, pitch: 0.9 });
+    for (const code of ["A1", "P1", "A7", "P7"]) {
+      await clickTile(page, code);
+      await expect(tile(page, code)).toHaveAttribute("aria-pressed", "true");
+    }
   }
-  const alone = await sample("/");
-  expect(await sample("/?scenario=market")).toEqual(alone);
+  await page.getByRole("button", { name: /^Build menu/ }).click();
+  await clickTile(page, "E5");
+  await expect(page.locator("#plan-menu")).toContainText("Footprint · D4");
+  await clickTile(page, "L5");
+  await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
+  await selectTile(page, "D4");
+  await expect(page.locator("#tile-title")).toContainText("D4");
+  await expect(page.locator("#clock")).toHaveText("6h 00m");
 });
 
 test("the QHD clearing fills the window and keeps its controls in view", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
-  await openPaintedMap(page, "/");
   const board = await page.locator(".board").boundingBox();
   const notes = await page.locator("#field-notes").boundingBox();
   if (!board || !notes) throw new Error("The map and Field Notes must be visible");
@@ -136,64 +203,35 @@ test("the QHD clearing fills the window and keeps its controls in view", async (
   await expect(page.locator("#placement-controls")).toBeInViewport({ ratio: 1 });
 });
 
-test("the projected clearing keeps edge tiles, planning and the river aligned after resize", async ({
-  page,
-}) => {
-  await openPaintedMap(page, "/");
-  // Uncover the east edge of the whole painting.
-  await page.getByRole("button", { name: "Hide panels" }).click();
-  const board = page.locator(".board");
-  async function clickGround(x: number, z: number) {
-    const p = project([x, 0, z]);
-    const bounds = await board.boundingBox();
-    if (!bounds) throw new Error("Map is hidden");
-    await board.click({
-      position: { x: (p.x * bounds.width) / view.width, y: (p.y * bounds.height) / view.height },
-    });
-  }
-  for (const width of [2560, 1440, 680]) {
-    await page.setViewportSize({ width, height: width === 2560 ? 1440 : 980 });
-    for (const [x, z, name] of [
-      [0.4, 0.25, "A1"],
-      [15.9, 0.1, "P1"],
-      [0.1, 6.9, "A7"],
-      [15.9, 6.9, "P7"],
-    ] as const) {
-      await clickGround(x, z);
-      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-    }
-    await clickGround(7.5, 8);
-    await expect(page.locator("#tile-title")).toContainText("P7");
-  }
-  await page.getByRole("button", { name: "Build menu" }).click();
-  await clickGround(4.5, 4.5);
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · D4");
-  await clickGround(11.5, 4.5);
-  await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
-  await page.getByRole("button", { name: "D4", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#tile-title")).toContainText("D4");
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+test("the cabin opens on entry and restores its roof on exit", async ({ page }) => {
+  await page.goto("/?scenario=market");
+  await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5");
+  await walkTo(page, "K4");
+  await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5, cutaway");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("#tile-title")).toContainText("K3");
+  await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5");
 });
 
-test("a click on an overhanging pine selects its tree until it is felled", async ({ page }) => {
-  await openPaintedMap(page, "/");
-  const board = page.locator(".board");
-  const bounds = await board.boundingBox();
-  if (!bounds) throw new Error("Map is hidden");
-  const crown = project([3.66, 0.45, 3.72]);
-  const position = {
-    x: (crown.x * bounds.width) / view.width,
-    y: (crown.y * bounds.height) / view.height,
-  };
-  await board.click({ position });
-  await expect(page.locator("#tile-title")).toContainText("D4");
-  await page.getByRole("button", { name: /Walk here/ }).click();
-  await page.getByRole("button", { name: /Fell tree/ }).click();
-  await walkTo(page, "G6"); // Clear the settler from the former canopy.
-  await board.click({ position });
-  await expect(page.locator("#tile-title")).toContainText("D3");
+test.describe("a saved spring day", () => {
+  const value = readFileSync("tests/fixtures/v1-cabin-walls.json", "utf8");
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      if (!baseURL) throw Error("Browser tests require a game URL");
+      await use({
+        cookies: [],
+        origins: [{ origin: baseURL, localStorage: [{ name: "the-cabin.first-harvest", value }] }],
+      });
+    },
+  });
+  test("shows its walled cabin and piles", async ({ page }) => {
+    await page.goto("/?scenario=harvest");
+    await expect(page.locator("#scenario-title")).toHaveText("First harvest");
+    // The settler stands inside the walls, so the cabin shows its cutaway. One delivered log
+    // waits for the roof.
+    await expect
+      .poll(() => objects(page))
+      .toContain("K4 cabin south stage 2, cutaway, logs piled 1");
+    expect(await objects(page)).toContain("K4 settler");
+  });
 });

@@ -1,62 +1,51 @@
 import { expect, test } from "@playwright/test";
-import { project, view } from "../src/map-camera";
-import { action, reserveOpen, walkTo, wholeMap, chooseBuilding } from "./controls";
+import {
+  action,
+  chooseBuilding,
+  clickTile,
+  frameClearing,
+  ghost,
+  hoverTile,
+  reserveOpen,
+  selectTile,
+  walkTo,
+} from "./controls";
 
 test("the cabin outline follows the pointer and one click reserves its footprint", async ({
   page,
 }) => {
   await page.goto("/");
-  await wholeMap(page);
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
-  const tile = (name: string) => page.getByRole("button", { name, exact: true });
-  const roof = project([11.5, 1.46, 3.3]);
-  const roofPixels = () =>
-    page.locator("#terrain canvas").evaluate(
-      (canvas, { roof, view }) => {
-        if (!(canvas instanceof HTMLCanvasElement)) throw Error("Missing canvas");
-        const ctx = canvas.getContext("2d");
-        if (!ctx) throw Error("Missing map");
-        return Array.from(
-          ctx.getImageData(
-            (roof.x * canvas.width) / view.width,
-            (roof.y * canvas.height) / view.height,
-            4,
-            4,
-          ).data,
-        );
-      },
-      { roof, view },
-    );
-  await tile("D4").click();
+  await selectTile(page, "D4");
   await expect(menu).toContainText("D4 · Tree");
   // The pointer holds the middle of the front row, so L5 places the cabin at K4.
-  await tile("L5").hover();
+  await hoverTile(page, "L5");
   await expect(menu).toContainText("Footprint · K4");
-  const withRoof = await roofPixels();
-  await tile("I5").hover();
+  await expect.poll(() => ghost(page)).toBe("K4 Cabin south allowed");
+  await hoverTile(page, "I5");
   await expect(menu).toContainText("Footprint · H4");
-  expect(await roofPixels()).not.toEqual(withRoof);
-  await tile("L5").hover();
-  expect(await roofPixels()).toEqual(withRoof);
-  await tile("L5").click();
+  await expect.poll(() => ghost(page)).toBe("H4 Cabin south allowed");
+  await hoverTile(page, "L5");
+  await expect.poll(() => ghost(page)).toBe("K4 Cabin south allowed");
+  await clickTile(page, "L5");
   await expect(menu).toBeHidden();
+  expect(await ghost(page)).toBe("");
   await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
   await expect(page.locator("#clock")).toHaveText("6h 00m");
 });
 
 test("escape cancels a preview and keyboard placement uses the focused tile", async ({ page }) => {
   await page.goto("/?scenario=harvest");
-  const tile = page.getByRole("button", { name: "H6", exact: true });
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Pantry");
-  await tile.hover();
+  await hoverTile(page, "H6");
   await page.keyboard.press("Escape");
-  await tile.click();
+  await selectTile(page, "H6");
   await expect(page.locator("#inspect")).not.toContainText("Blueprint");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
-  await tile.focus();
+  await page.getByRole("button", { name: "H6", exact: true }).focus();
   await expect(page.locator("#plan-menu")).toContainText("Well · H6");
   await page.keyboard.press("Enter");
   await expect(page.locator("#inspect")).toContainText("Well · Blueprint");
@@ -104,8 +93,8 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
   page,
 }) => {
   await page.goto("/");
-  await wholeMap(page);
   await action(page, /^Build menu/);
+  await frameClearing(page);
   const menu = page.locator("#plan-menu");
   for (const [pointer, origin] of [
     ["A1", "A1"],
@@ -115,7 +104,7 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
     ["H1", "G1"],
     ["H7", "G6"],
   ]) {
-    await page.getByRole("button", { name: pointer, exact: true }).hover();
+    await hoverTile(page, pointer);
     await expect(menu).toContainText(`Footprint · ${origin}`);
     await expect(menu).not.toContainText("Outside buildable land");
   }
@@ -125,12 +114,12 @@ test("the pointer tooltip names the first obstruction or invites placement", asy
   await page.goto("/");
   await action(page, /^Build menu/);
   const tip = page.locator("#plan-tip");
-  await page.getByRole("button", { name: "E5", exact: true }).hover();
+  await hoverTile(page, "E5");
   await expect(tip).toBeVisible();
   await expect(tip).toContainText(/D4 · Tree|E5 · Raw rock/);
   await expect(tip).toHaveClass(/blocked/);
-  await page.getByRole("button", { name: "L5", exact: true }).hover();
+  await hoverTile(page, "L5");
   await expect(tip).toHaveText("Click to place");
-  await page.getByRole("button", { name: "L5", exact: true }).click();
+  await clickTile(page, "L5");
   await expect(tip).toBeHidden();
 });

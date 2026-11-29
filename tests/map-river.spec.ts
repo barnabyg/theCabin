@@ -37,7 +37,7 @@ const look = (page: Page, l: Look) =>
   );
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/?view=3d");
+  await page.goto("/");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 });
 

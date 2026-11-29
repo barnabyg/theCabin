@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action } from "./controls";
+import { action, look } from "./controls";
 
 for (const muted of [false, true]) {
   test(`seasonal clearing and weather warnings with sound ${muted ? "off" : "on"}`, async ({
@@ -28,25 +28,23 @@ for (const muted of [false, true]) {
     const rest = () => action(page, /^Rest until tomorrow/);
     await rest();
     await rest();
-    const clearing = page.locator("#terrain");
-    const spring = await clearing.screenshot();
+    const season = async () => (await look(page)).season;
+    await expect.poll(season).toBe("Spring");
     await expectClips(1);
     await rest();
     await expect(page.locator("#calendar")).toContainText("Summer");
-    const summer = await clearing.screenshot();
-    expect(summer.equals(spring)).toBe(false);
+    await expect.poll(season).toBe("Summer");
     await expectClips(2);
     await rest();
     await rest();
     await expect(page.locator("#calendar")).toContainText("Rain tonight");
     await expect(page.locator("#night")).toContainText(/will spoil.*covered woodpile/);
-    const autumn = await clearing.screenshot();
-    expect(autumn.equals(summer)).toBe(false);
+    await expect.poll(season).toBe("Autumn");
+    expect((await look(page)).rain).toBe(true);
     await expectClips(3);
     await rest();
     await expect(page.locator("#calendar")).toContainText("Winter");
-    const winter = await clearing.screenshot();
-    expect(winter.equals(autumn)).toBe(false);
+    await expect.poll(season).toBe("Winter");
     await expectClips(4);
     await rest();
     await expect(page.locator("#calendar")).toContainText("Cold spell");

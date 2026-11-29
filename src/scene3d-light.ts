@@ -120,6 +120,8 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
       sun: Number(sun.intensity.toFixed(3)),
       moon: Number(moon.intensity.toFixed(3)),
       stars: stars.visible,
+      glow: Number(current.glow.toFixed(3)),
+      dusk: Number(current.dusk.toFixed(3)),
     }),
   };
 }

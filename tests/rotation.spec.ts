@@ -1,15 +1,12 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { action, selectTile, walkTo, wholeMap } from "./controls";
-
-const tile = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+import { expect, test } from "@playwright/test";
+import { action, clickTile, hoverTile, selectTile, tile, walkTo } from "./controls";
 
 test("R turns the cabin footprint about its doorway before reserving", async ({ page }) => {
   await page.goto("/");
-  await wholeMap(page);
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
-  await tile(page, "F4").hover();
+  await hoverTile(page, "F4");
   await expect(menu).toContainText("Footprint · E3 · 3 × 2 tiles · Door faces south");
   await expect(menu).toContainText("F3 · Raw rock");
   await expect(menu).not.toContainText("E5");
@@ -19,11 +16,11 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
   await expect(menu).toContainText("E5 · Raw rock");
   await expect(tile(page, "E5")).toHaveAccessibleDescription("Raw rock blocks this footprint");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-  await tile(page, "L4").hover();
+  await hoverTile(page, "L4");
   await expect(menu).toContainText("Footprint · K3 · 2 × 3 tiles · Door faces east");
-  await tile(page, "L5").hover();
+  await hoverTile(page, "L5");
   await expect(menu).toContainText("Footprint · K4 · 2 × 3 tiles");
-  await tile(page, "L5").click();
+  await clickTile(page, "L5");
   await expect(menu).toBeHidden();
   const inspect = page.locator("#inspect");
   await selectTile(page, "L6");
@@ -77,10 +74,9 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   context,
 }) => {
   await page.goto("/?scenario=harvest");
-  await wholeMap(page);
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
-  await tile(page, "E4").hover();
+  await hoverTile(page, "E4");
   await expect(page.locator("#plan-menu")).toContainText("Footprint · D3 · 2 × 3 tiles");
   await action(page, /^Reserve and clear/);
   await action(page, /^Pause clearing/);

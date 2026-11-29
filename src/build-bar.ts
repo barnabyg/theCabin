@@ -66,7 +66,7 @@ export function startBuildBar(
       recipe: HTMLElement;
       pack: HTMLElement;
       reason: HTMLElement;
-      textured: boolean;
+      drawn: boolean;
     }
   >();
   function card(kind: PlanKind) {
@@ -92,7 +92,7 @@ export function startBuildBar(
       recipe: line(button, "build-recipe", `${id}-recipe`),
       pack: line(button, "build-pack", `${id}-pack`),
       reason: line(button, "build-reason", `${id}-reason`),
-      textured: false,
+      drawn: false,
     };
     button.onclick = () => choose(kind);
     host.append(button);
@@ -119,8 +119,11 @@ export function startBuildBar(
       );
       if (reason) entry.button.title = reason;
       else entry.button.removeAttribute("title");
-      // Redraw until the textured materials have loaded.
-      if (!entry.textured) entry.textured = thumbnail(entry.canvas, kind);
+      // Draw the picture the first time the card shows.
+      if (!entry.drawn && thumbnail(entry.canvas, kind)) {
+        entry.drawn = true;
+        entry.canvas.dataset.drawn = "true";
+      }
     }
   };
 }

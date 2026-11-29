@@ -1,23 +1,22 @@
 import * as THREE from "three";
 import { cameraButtons } from "./camera-controls";
 import { currentLight } from "./daylight";
+import { pileLabel } from "./map-models";
 import { CameraRig, type Framing } from "./scene3d-rig";
 import { startEffects3d } from "./scene3d-effects";
-import { startGhost } from "./scene3d-ghost";
+import { finishedModel, startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
 import { plainLook, type SceneLook, sameLook } from "./scene3d-look";
 import { startRiver } from "./scene3d-river";
+import { modelMaterial } from "./scene3d-common";
 import { buildTerrain } from "./scene3d-terrain";
 import { startWeather } from "./scene3d-weather";
 import { startWorld3d } from "./scene3d-world";
 import { type Homestead, land, type Point } from "./world";
 
-// The 3D map view, opt-in with ?view=3d. It draws the game in WebGL and turns pointer
-// input into the same tile choices the canvas view makes. The tile buttons stay in the
-// DOM, visually hidden, as the keyboard and screen-reader path.
-
-export const wants3d = () => new URLSearchParams(location.search).get("view") === "3d";
+// The map view. It draws the game in WebGL and turns pointer input into tile choices.
+// The tile buttons stay in the DOM, visually hidden, as the keyboard and screen-reader path.
 
 export interface Scene3dInput {
   /** The pointer is over this tile (or no tile) at the given client position. */
@@ -61,7 +60,6 @@ export function startScene3d(
   const software = softwareRendering();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
   terrain.append(canvas);
-  document.body.classList.add("view-3d");
   // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
   renderer.setPixelRatio(software ? 0.5 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = !software;
@@ -216,9 +214,8 @@ export function startScene3d(
     aim(clientX, clientY);
     return raycaster.ray.intersectPlane(ground, target) ?? undefined;
   }
-  // As the canvas view's pickObject: the object under the pointer selects its tile (a tree
-  // its own, the settler where it stands, anything else the tile it covers). During
-  // placement only the ground counts.
+  // The object under the pointer selects its tile (a tree its own, the settler where it
+  // stands, anything else the tile it covers). During placement only the ground counts.
   function tileAt(clientX: number, clientY: number): Point | undefined {
     aim(clientX, clientY);
     if (!game.planning) {
@@ -318,6 +315,8 @@ export function startScene3d(
   }
   function sync() {
     world.sync();
+    // Lets tests and tools read where unused materials lie.
+    terrain.dataset.piles = game.cabins.map(pileLabel).filter(Boolean).join("; ");
     light.set(currentLight());
     labels.sync(game);
     effects.sync();
@@ -339,7 +338,7 @@ export function startScene3d(
     world.setHover(tile);
     invalidate();
   }
-  /** Show the placement plan, as the canvas view's setPreview. */
+  /** Show the placement plan at `game.preview`, or hide it when `allowed` is undefined. */
   function setPreview(allowed: boolean | undefined, showModel: boolean) {
     ghost.set(allowed, showModel);
     invalidate();
@@ -360,7 +359,7 @@ export function startScene3d(
       y: rect.top + ((1 - projected.y) / 2) * rect.height,
     };
   }
-  // A small hook for browser tests, present only in the 3D view.
+  // A small hook for browser tests.
   Object.assign(window, {
     __cabin3d: {
       screenAt,
@@ -388,6 +387,57 @@ export function startScene3d(
     },
   });
 
+  // --- Building card pictures ------------------------------------------------------------
+  // Each finished building is drawn once into an off-screen target, lit like a clear noon,
+  // and copied into its card.
+  const thumbScene = new THREE.Scene();
+  thumbScene.add(new THREE.HemisphereLight(0xdfeaff, 0x4d5a35, 1.4));
+  const thumbSun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  thumbSun.position.set(-4, 8, 6);
+  thumbScene.add(thumbSun);
+  const thumbCamera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+  const thumbModel = new THREE.Mesh(undefined, modelMaterial);
+  thumbScene.add(thumbModel);
+  const bounds = new THREE.Sphere();
+  /** Draw a finished building of `kind` into a card's canvas. */
+  function thumbnail(target: HTMLCanvasElement, kind: Homestead["planKind"]) {
+    const brush = target.getContext("2d");
+    const { width, height } = target;
+    if (!brush || !width || !height) return false;
+    const geometry = finishedModel(kind, "south");
+    thumbModel.geometry = geometry;
+    geometry.computeBoundingSphere();
+    bounds.copy(geometry.boundingSphere ?? bounds);
+    // Look down from the south-east, as the default camera does, and fit the model.
+    thumbCamera.aspect = width / height;
+    const fov = THREE.MathUtils.degToRad(thumbCamera.fov) / 2;
+    const fit = Math.min(fov, Math.atan(Math.tan(fov) * thumbCamera.aspect));
+    const away = (bounds.radius / Math.sin(fit)) * 0.92;
+    thumbCamera.position.set(0.45, 0.6, 1).normalize().multiplyScalar(away).add(bounds.center);
+    thumbCamera.lookAt(bounds.center);
+    thumbCamera.updateProjectionMatrix();
+    const output = new THREE.WebGLRenderTarget(width, height);
+    output.texture.colorSpace = THREE.SRGBColorSpace;
+    const clear = renderer.getClearAlpha();
+    renderer.setRenderTarget(output);
+    renderer.setClearAlpha(0);
+    renderer.clear();
+    renderer.render(thumbScene, thumbCamera);
+    const pixels = new Uint8Array(width * height * 4);
+    renderer.readRenderTargetPixels(output, 0, 0, width, height, pixels);
+    renderer.setRenderTarget(null);
+    renderer.setClearAlpha(clear);
+    output.dispose();
+    // WebGL rows run bottom to top.
+    const image = brush.createImageData(width, height);
+    const row = width * 4;
+    for (let y = 0; y < height; y++)
+      image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+    brush.putImageData(image, 0, 0);
+    invalidate();
+    return true;
+  }
+
   moved();
   return {
     sync,
@@ -397,6 +447,7 @@ export function startScene3d(
     setPreview,
     /** The hearths' point lights, one per lit hearth, brightening from dusk. */
     hearthLights: effects.hearthLights,
-    camera: { sync() {}, reveal, reset },
+    thumbnail,
+    camera: { reveal, reset },
   };
 }

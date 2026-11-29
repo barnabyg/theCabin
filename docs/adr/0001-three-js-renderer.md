@@ -4,7 +4,7 @@ Date: 2026-11-29
 
 ## Status
 
-Accepted. The 3D view is opt-in with `?view=3d` until it replaces the canvas map (#71).
+Accepted. Since #78 the 3D view is the only map view; the canvas renderer is gone.
 
 ## Context
 
@@ -22,5 +22,7 @@ The map is a painted backdrop with sprites and `Mesh` models projected from one 
 
 - `main.js` grows from 87 kB to about 640 kB minified (34 kB to about 177 kB gzipped), for every scenario, because three.js is bundled statically.
 - WebGL is required for the 3D view. Headless Chromium provides it through software rendering, so Playwright covers the 3D view, but tests assert DOM and scene state rather than pixels.
-- Two renderers coexist until #78. Model changes land in `map-models.ts` once and show in both views; view-only features (placement ghost, effects, labels, seasons) are ported ticket by ticket.
+- Two renderers coexisted until #78, which deleted the canvas painter, its projection, the painted backdrop and sprite art. `Mesh` now only collects faces for `geometryOf`, and the building cards draw their pictures with the same renderer into an off-screen target.
+- With the canvas gone, `main.js` is about 673 kB minified (190 kB gzipped), and about 2 MB of WebP art no longer ships.
+- Every Playwright test now runs in the 3D view on software WebGL, so the suite is slower than it was with the canvas view. Tests reach the hidden tile buttons by keyboard and the pointer through `window.__cabin3d.screenOf`.
 - Upgrading three.js is a deliberate change: bump both pins together and check the release notes for breaking changes.

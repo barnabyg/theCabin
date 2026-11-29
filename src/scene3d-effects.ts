@@ -2,8 +2,7 @@ import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
 import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
-import type { Vertex } from "./map-camera";
-import type { Mesh } from "./map-mesh";
+import type { Mesh, Vertex } from "./map-mesh";
 import { chimneyTop, placeOnCabin } from "./map-models";
 import type { Outbuilding } from "./outbuilding";
 import { canvasTexture, geometryOf } from "./scene3d-common";
@@ -11,7 +10,7 @@ import { cabinModel3d, cabinPiles3d, pine3d, plotModel3d } from "./scene3d-model
 import type { startLabels } from "./scene3d-labels";
 import { COLS, type Homestead, type Labour, type Point } from "./world";
 
-// Labour feedback in the 3D view, matching the canvas view's effects.ts: a felled tree
+// Labour feedback in the 3D view: a felled tree
 // topples, splitting throws chips, a stage just built rises, a lit hearth smokes and, from
 // dusk, glows as a point light. Sounds play through the same labour sounds, so the sound
 // toggle mutes them; with reduced motion only the static glow remains. Effects read the
@@ -126,7 +125,7 @@ export function startEffects3d(
       kind: "fall",
       start: now,
       object: tree,
-      // The canvas view tips the pine to the east, easing in as it goes.
+      // The pine tips to the east, easing in as it goes.
       step(t) {
         const tipped = t * t;
         tree.rotation.z = -tipped * 1.45;
@@ -366,7 +365,7 @@ export function startEffects3d(
       shown.add(animation.kind);
     }
     const smoke = drawHearths(now, shown);
-    // Lets tests and tools see which effects are in the scene, as in the canvas view.
+    // Lets tests and tools see which effects are in the scene.
     const effects = [...shown].sort().join(" ");
     if (terrain.dataset.effects !== effects) terrain.dataset.effects = effects;
     const moving = animations.length > 0;

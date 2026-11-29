@@ -1,6 +1,5 @@
 import * as THREE from "three";
-import type { Vertex } from "./map-camera";
-import type { Mesh } from "./map-mesh";
+import type { Mesh, Vertex } from "./map-mesh";
 
 // Shared helpers for the 3D view: geometry from the game's Mesh models, textures and ground marks.
 

@@ -1,14 +1,19 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, reserveOpen, selectTile, walkTo, wholeMap } from "./controls";
+import {
+  action,
+  clickTile,
+  hoverTile,
+  objects,
+  pausedClock,
+  reserveOpen,
+  selectTile,
+  walkTo,
+} from "./controls";
 
 const terrain = (page: Page) => page.locator("#terrain");
+const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.startsWith("K4 cabin"));
 const progress = (page: Page, site: string) =>
-  page.locator(`#tiles .site-progress[data-site="${site}"]`);
-
-async function pausedClock(page: Page) {
-  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-}
+  page.locator(`.scene-labels .site-progress[data-site="${site}"]`);
 
 // Fell a tree at D4 into four logs and carry a packful, two, to the cabin.
 async function deliverLogs(page: Page, cabinTile = "K4") {
@@ -37,10 +42,11 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   const label = progress(page, "K4");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0/1 logs · 0/1 stone");
   // Hidden from assistive technology and never in the way of a click.
-  await expect(label).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator(".scene-labels")).toHaveAttribute("aria-hidden", "true");
   await expect(label).toHaveCSS("pointer-events", "none");
   await expect(page.getByText("Stage 1/5")).toHaveCount(0);
   await expect(terrain(page)).toHaveAttribute("data-piles", "");
+  expect(await cabinAtK4(page)).toBe("K4 cabin south stage 0");
 
   await deliverLogs(page);
   await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
@@ -49,6 +55,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   await deliverStone(page);
   await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 2 stone");
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 2 logs at L5, 2 stone at M5");
+  expect(await cabinAtK4(page)).toBe("K4 cabin south stage 0, logs piled 2, stone piled 2");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · ready to build");
   await expect(label).toHaveClass(/ready/);
   // Let the felled tree finish falling.
@@ -57,6 +64,10 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   await action(page, /^Set footings and sills/);
   await expect(terrain(page)).toHaveAttribute("data-effects", "rise");
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 1 log at L5, 1 stone at M5");
+  // The settler stands inside the sills, so the cabin shows its cutaway.
+  expect(await cabinAtK4(page)).toBe(
+    "K4 cabin south stage 1, cutaway, logs piled 1, stone piled 1",
+  );
   await expect(label).toHaveAttribute("data-text", "Stage 2/5 · 1/2 logs");
   await page.clock.runFor(1000);
   await expect(terrain(page)).toHaveAttribute("data-effects", "");
@@ -73,6 +84,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
     await action(page, stage);
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
   await expect(terrain(page)).toHaveAttribute("data-piles", "");
+  expect(await cabinAtK4(page)).toBe("K4 cabin south stage 5, cutaway");
   // A finished cabin needs no progress label.
   await expect(label).toHaveCount(0);
 });
@@ -92,13 +104,11 @@ test("reduced motion builds each stage without the rise", async ({ page }) => {
 
 test("an east-facing cabin keeps its piles at its east doorway side", async ({ page }) => {
   await page.goto("/");
-  await wholeMap(page);
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
-  const tile = page.getByRole("button", { name: "L5", exact: true });
-  await tile.hover();
+  await hoverTile(page, "L5");
   await expect(page.locator("#plan-menu")).toContainText("Footprint · K4 · 2 × 3 tiles");
-  await tile.click();
+  await clickTile(page, "L5");
   // Materials go to the delivery spot at K6.
   await deliverLogs(page, "K6");
   await deliverStone(page, "K6");
@@ -108,10 +118,9 @@ test("an east-facing cabin keeps its piles at its east doorway side", async ({ p
 
 test("a blueprint still to clear asks for clearing once its materials are in", async ({ page }) => {
   await page.goto("/");
-  await wholeMap(page);
   await action(page, /^Build menu/);
   // E3 covers raw rock at F3 and a tree, so it needs clearing.
-  await page.getByRole("button", { name: "F4", exact: true }).hover();
+  await hoverTile(page, "F4");
   await expect(page.locator("#plan-menu")).toContainText("Footprint · E3");
   await action(page, /^Reserve and clear/);
   await action(page, /^Pause clearing/);
