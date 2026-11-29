@@ -36,6 +36,7 @@ export function renderNight(
         render();
       },
       busy,
+      { reason: "Haul in progress" },
     );
     return;
   }
@@ -94,6 +95,7 @@ export function renderNight(
           render();
         },
         job.enabled === false,
+        { reason: job.reason },
       );
   } else paragraph(box, "Exposed to the cold. There is no finished cabin at this tile.");
   paragraph(box, "Each watch burns 1 firewood. A cold watch costs 2 warmth.");

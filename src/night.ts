@@ -18,6 +18,7 @@ export class Hearth {
         label: "Add firewood · 1 piece",
         minutes,
         enabled: !!source,
+        reason: "No firewood within reach",
         run: () => {
           if (source && source.firewood > 0) {
             source.firewood--;
@@ -31,6 +32,7 @@ export class Hearth {
         label: "Light hearth",
         minutes,
         enabled: this.fuel > 0,
+        reason: "Hearth has no fuel",
         run: () => {
           this.lit = this.fuel > 0;
         },

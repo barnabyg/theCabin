@@ -77,6 +77,7 @@ export class Market {
         label: "Collect 1 fur from the trapline",
         minutes: 15,
         enabled: quantity(game.load) < CAPACITY,
+        reason: "Pack full",
         run: () => {
           game.load.fur++;
         },
@@ -87,6 +88,7 @@ export class Market {
         label: "Withdraw 1 portion",
         minutes: 1,
         enabled: site.stored > 0 && quantity(game.load) < CAPACITY,
+        reason: site.stored > 0 ? "Pack full" : "Pantry empty",
         run: () => {
           site.stored--;
           game.load.food++;

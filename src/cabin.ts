@@ -11,6 +11,8 @@ import {
   type Point,
 } from "./world";
 import { Hearth } from "./night";
+const shortfall = (n: number, one: string, many: string) =>
+  n > 0 ? `${n} more ${n === 1 ? one : many}` : "";
 export const footprint = { width: 3, height: 2 };
 export const singleTile = { width: 1, height: 1 };
 export function planSize(kind: Homestead["planKind"]) {
@@ -120,6 +122,7 @@ export class Cabin {
       label: next.label,
       minutes: next.minutes,
       enabled: this.delivered.logs >= next.logs && this.delivered.stone >= next.stone,
+      reason: `Deliver ${shortfall(next.logs - this.delivered.logs, "log", "logs")}${next.logs > this.delivered.logs && next.stone > this.delivered.stone ? " and " : ""}${shortfall(next.stone - this.delivered.stone, "stone", "stone")} first`,
       run: () => {
         this.stage++;
       },

@@ -1,6 +1,6 @@
 import { storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
-import { button, element, paragraph } from "./ui";
+import { button, element, jobReason, needsTime, paragraph, setAction } from "./ui";
 import { gardenNotes, springJobs } from "./garden";
 import { buildingNotes, buildingJobs } from "./outbuilding";
 import { springBuildMenu } from "./spring-build";
@@ -55,9 +55,13 @@ const spring = campaign?.market.spring ?? session?.spring;
 const growingSeason = market?.spring ?? spring;
 const game = trader?.game ?? session?.game ?? new Homestead();
 const cabinControls = element("cabin-controls");
-const cabinNext = element("cabin-next");
-if (!(cabinControls instanceof HTMLFieldSetElement) || !(cabinNext instanceof HTMLButtonElement))
+const cabinNextElement = element("cabin-next");
+if (
+  !(cabinControls instanceof HTMLFieldSetElement) ||
+  !(cabinNextElement instanceof HTMLButtonElement)
+)
   throw new Error("Missing cabin construction controls");
+const cabinNext = cabinNextElement;
 let guidedCabin: Cabin | undefined;
 const mapCamera = startCamera(
   element("viewport"),
@@ -148,8 +152,10 @@ function renderHaul() {
   const load = element("haul-load");
   element("haul-controls").hidden = haul.finished;
   load.textContent = `Settler at ${coordinate(game.position)} · ${stockLabel(game.load)}`;
-  haulToggle.textContent = `${haul.paused ? "Resume" : "Pause"} ${clearing ? "clearing" : "haul"}`;
   haulToggle.disabled = game.planning || !!trader?.inTown;
+  setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${clearing ? "clearing" : "haul"}`, {
+    reason: game.planning ? "Close the build menu first" : "Return from town first",
+  });
 }
 const cells: HTMLButtonElement[] = [];
 const tiles = element("tiles");
@@ -337,6 +343,7 @@ function renderMenu() {
       if (!element("cabin-guide").hidden) cabinNext.focus();
     },
     blocked.length > 0 || clearingSite,
+    { reason: blocked.length ? "Footprint blocked" : "Clearing in progress" },
   );
   button(menu, "Return to clearing", () => {
     game.planning = false;
@@ -392,9 +399,10 @@ function renderCabinGuide() {
       "Fell the trees and break the rock on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
     if (!storage) return;
-    cabinNext.textContent = `Clear site · storage at ${coordinate(storage)}`;
-    cabinNext.setAttribute("aria-label", `Next step · ${cabinNext.textContent}`);
-    cabinNext.toggleAttribute("disabled", false);
+    const label = `Clear site · storage at ${coordinate(storage)}`;
+    cabinNext.disabled = false;
+    setAction(cabinNext, label);
+    cabinNext.setAttribute("aria-label", `Next step · ${label}`);
     cabinNext.onclick = () => {
       game.storage ??= { ...storage };
       game.preview = { ...cabin.origin };
@@ -412,9 +420,10 @@ function renderCabinGuide() {
     cabinNext.onclick = null;
     return;
   }
-  cabinNext.textContent = `${job.label} · ${job.minutes} min`;
-  cabinNext.setAttribute("aria-label", `Next step · ${cabinNext.textContent}`);
-  cabinNext.toggleAttribute("disabled", !!shortDay);
+  const label = `${job.label} · ${job.minutes} min`;
+  cabinNext.disabled = !!shortDay;
+  setAction(cabinNext, label, { reason: needsTime(job.minutes, game.daylight) });
+  cabinNext.setAttribute("aria-label", `Next step · ${label}`);
   cabinNext.onclick = () => {
     game.commit(job);
     game.selected = { ...game.position };
@@ -531,6 +540,7 @@ function render() {
         render();
       },
       job.enabled === false || job.minutes > game.daylight,
+      { reason: jobReason(job, game.daylight) },
     );
   if (!game.planning && (!haul || haul.finished || haul.paused) && !steps && !quantity(game.load)) {
     for (const cabin of game.cabins)
@@ -545,6 +555,12 @@ function render() {
             startHaul();
           },
           game.daylight < route.firstTripMinutes,
+          {
+            verb: `Repeat haul · ${material} → ${coordinate(cabin.origin)}`,
+            chip: `${route.firstTripMinutes} min`,
+            detail: `${route.firstTripMinutes} min first load, ${route.repeatTripMinutes} min per repeat`,
+            reason: needsTime(route.firstTripMinutes, game.daylight),
+          },
         );
       }
   }

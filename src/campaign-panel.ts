@@ -4,7 +4,7 @@ import type { WorkOrder } from "./haul";
 import { pantryReserves } from "./rations";
 import { marketRules, road } from "./market";
 import { renderMerchant } from "./market-panel";
-import { button, element, heading, paragraph } from "./ui";
+import { button, element, heading, needsTime, paragraph } from "./ui";
 import { coordinate, distance } from "./world";
 
 function restart() {
@@ -144,8 +144,17 @@ export function renderCampaign(
           render();
         },
         busy || game.planning || game.daylight < market.roadMinutes,
+        {
+          reason: busy
+            ? "Haul in progress"
+            : game.planning
+              ? "Close the build menu first"
+              : needsTime(market.roadMinutes, game.daylight),
+        },
       );
-    button(box, `Rest until tomorrow · ${game.daylight} min`, rest, busy || game.planning);
+    button(box, `Rest until tomorrow · ${game.daylight} min`, rest, busy || game.planning, {
+      reason: busy ? "Haul in progress" : "Close the build menu first",
+    });
   } else if (campaign.retreat) {
     heading(box, "Retreat to town");
     paragraph(

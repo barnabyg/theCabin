@@ -27,6 +27,7 @@ export function splitJobs(load: Stock, ground: Stock): Job[] {
     get enabled() {
       return load.logs + ground.logs >= logs;
     },
+    reason: `Needs ${logs} logs`,
     run() {
       const fromPack = Math.min(load.logs, logs);
       load.logs -= fromPack;

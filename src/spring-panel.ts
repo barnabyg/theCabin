@@ -85,6 +85,7 @@ export function renderSpring(
       `Rest until tomorrow · ${game.daylight} min`,
       rest,
       !!haul && !haul.finished && !haul.paused,
+      { reason: "Haul in progress" },
     );
   }
   button(box, "Save spring day", () => {

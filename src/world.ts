@@ -48,6 +48,8 @@ export interface Job {
   minutes: number;
   run: () => void;
   enabled?: boolean;
+  /** Why the job is unavailable while `enabled` is false. Presentation only. */
+  reason?: string;
 }
 export function timberJob(tile: Plot): Job | undefined {
   if (tile.timber === "Tree")
@@ -86,6 +88,7 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
     label: `Pick up ${material}`,
     minutes: minutes.transfer,
     enabled: amount > 0,
+    reason: pile[material] ? "Pack full" : `No ${material} here`,
     run: () => {
       pile[material] -= amount;
       load[material] += amount;
