@@ -108,6 +108,7 @@ export function startScene3d(
     if (yaw || pitch) rig.turn(yaw * 1.6 * dt, pitch * 0.9 * dt);
     return true;
   }
+  let drawn = 0;
   function tick(now: number) {
     frame = 0;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
@@ -121,8 +122,13 @@ export function startScene3d(
     if (river.animate(dt)) moving = true;
     if (effects.animate()) moving = true;
     if (weather.animate(dt)) moving = true;
-    renderer.render(scene, camera);
-    labels.place(camera, canvas.clientWidth, canvas.clientHeight);
+    // Without a GPU each frame costs tens of milliseconds, so while things move draw at
+    // most ten frames a second; the last frame of a movement is always drawn.
+    if (!(software && moving && now - drawn < 100)) {
+      renderer.render(scene, camera);
+      labels.place(camera, canvas.clientWidth, canvas.clientHeight);
+      drawn = now;
+    }
     if (moving) frame = requestAnimationFrame(tick);
     else last = 0;
   }
