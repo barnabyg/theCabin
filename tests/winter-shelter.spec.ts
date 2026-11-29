@@ -8,6 +8,8 @@ for (const site of ["Open site", "Wooded site"]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await page.getByRole("link", { name: "First winter" }).click();
+    // Wait for the new page so the next click does not land on the old one.
+    await expect(page.locator("#objective")).toContainText("thaw");
     await action(page, /^Build menu · Compare cabin sites/);
     const menu = page.locator("#plan-menu");
     await expect(menu).toContainText("Clear the wooded site at D4");

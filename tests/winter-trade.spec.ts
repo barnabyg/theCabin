@@ -14,6 +14,8 @@ test("trade furs and haul four purchased meals home to reach thaw without a crop
 }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "First winter" }).click();
+  // Wait for the new page so the next click does not land on the old one.
+  await expect(page.locator("#objective")).toContainText("thaw");
   await buildPantry(page);
   await walkTo(page, "I7");
   await spendDaylight(page, /^Collect 1 fur/, 15);
