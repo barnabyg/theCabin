@@ -41,11 +41,54 @@ const add = (a: Vertex, b: Vertex, s = 1): Vertex => [
 ];
 
 // --- Shared material -----------------------------------------------------------------------
+/** Season and weather on every model: snow settles on upward faces, rain darkens. */
+export const modelLook = {
+  modelSnow: { value: 0 },
+  modelWet: { value: 0 },
+  modelCold: { value: 0 },
+};
 /** Vertex-coloured models in the 3D view. Some faces are modelled for one side only. */
 export const detailMaterial = new THREE.MeshLambertMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
 });
+detailMaterial.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, modelLook);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec3 vSnowAt;`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vec4 snowAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+snowAt = instanceMatrix * snowAt;
+#endif
+vSnowAt = (modelMatrix * snowAt).xyz;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec3 vSnowAt;
+uniform float modelSnow, modelWet, modelCold;`,
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+if (modelSnow > 0.0) {
+  float facing = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  float grain = fract(sin(dot(floor(vSnowAt.xz * 18.0 + vSnowAt.y * 7.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float cover = smoothstep(0.25, 0.6, facing * modelSnow + (grain - 0.5) * 0.25 - (1.0 - modelSnow) * 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover);
+}
+diffuseColor.rgb *= 1.0 - modelWet * 0.28;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
+    );
+};
 export function detailed(
   geometry: THREE.BufferGeometry,
   material: THREE.Material = detailMaterial,
@@ -969,11 +1012,15 @@ export type Pose = "idle" | "walk" | "carry" | "chop" | "lift";
  * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
  * the figure can walk, carry a load and swing an axe. Faces +z.
  */
+const figureMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  side: THREE.DoubleSide,
+});
 export function settlerRig() {
   const part = (build: (mesh: Mesh) => void) => {
     const mesh = new Mesh();
     build(mesh);
-    const object = new THREE.Mesh(geometryOf([mesh]), detailMaterial);
+    const object = new THREE.Mesh(geometryOf([mesh]), figureMaterial);
     object.castShadow = true;
     object.userData.settler = true;
     return object;

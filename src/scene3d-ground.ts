@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { footprintTiles } from "./cabin";
 import { pileSpot } from "./map-models";
 import { canvasTexture, seeded } from "./scene3d-common";
+import type { LookParams } from "./scene3d-look";
 import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world";
 
 // The ground at the scale of a tile of about 2 m: grass and packed earth textures blended
@@ -276,7 +277,8 @@ if (speckAmount > 0.0) {
 }
 float cover = 0.0;
 if (snow > 0.0) {
-  cover = smoothstep(0.0, 0.12, snow - (n1.r * 0.65 + n2.g * 0.35) * (1.0 - snow) - worn * 0.25);
+  // Thin snow lies in the hollows of the noise first; full snow covers all but paths.
+  cover = smoothstep(-0.05, 0.05, snow * 1.2 - (n1.r * 0.65 + n2.g * 0.35) - worn * 0.2);
   vec3 snowColor = mix(vec3(0.93, 0.95, 0.97), vec3(0.8, 0.85, 0.9), worn * 0.6 + n2.b * 0.25);
   ground = mix(ground, snowColor, cover);
 }
@@ -526,10 +528,38 @@ diffuseColor.rgb *= ground;`,
     return true;
   }
 
+  /** Dress the ground for the season and weather. */
+  function setLook(params: LookParams) {
+    groundLook.grassTint.value.setRGB(...params.grass);
+    groundLook.dryColor.value.setHex(params.dry);
+    groundLook.dryness.value = params.dryness;
+    groundLook.speckColor.value.setHex(params.speck);
+    groundLook.speckAmount.value = params.speckAmount;
+    groundLook.snow.value = params.snow;
+    groundLook.wet.value = params.wet;
+    groundLook.cold.value = params.cold;
+    tuftMaterial.color.setHex(params.tuft);
+    tufts.visible = params.tuftHeight > 0;
+    tufts.scale.y = Math.max(0.01, params.tuftHeight);
+    pebbles.visible = twigs.visible = params.snow < 0.9;
+  }
+
   return {
     material,
     setForest,
     update,
+    setLook,
+    /** The look the ground shows now, for tests. */
+    look: () => ({
+      snow: groundLook.snow.value,
+      wet: groundLook.wet.value,
+      cold: groundLook.cold.value,
+      grass: `#${groundLook.grassTint.value.getHexString()}`,
+      specks: groundLook.speckAmount.value
+        ? `#${groundLook.speckColor.value.getHexString()}`
+        : null,
+      tufts: tufts.visible,
+    }),
     detail: () => ({
       level: full ? "full" : "low",
       groundMap: `${mapCanvas.width}x${mapCanvas.height}`,

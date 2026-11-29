@@ -2,11 +2,12 @@ import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
 import { blobTexture } from "./scene3d-ground";
-import type { SceneLook } from "./scene3d-look";
+import { lookParams, type SceneLook } from "./scene3d-look";
 import {
   cabinModel3d,
   cabinPiles3d,
   detailed,
+  modelLook,
   type Pose,
   pine3d,
   plotModel3d,
@@ -344,9 +345,12 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead, ground?: Groun
     return list.sort();
   }
 
-  /** Apply the season's look to objects; the seasons ticket fills in foliage and snow. */
+  /** Snow settles on roofs, logs, rocks and pines; rain and cold change their colour. */
   function setLook(look: SceneLook) {
-    void look;
+    const params = lookParams(look);
+    modelLook.modelSnow.value = params.snow;
+    modelLook.modelWet.value = params.wet;
+    modelLook.modelCold.value = params.cold;
   }
 
   return {

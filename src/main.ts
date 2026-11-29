@@ -36,6 +36,7 @@ import { syncSiteProgress } from "./site-progress";
 import { positionTile } from "./map-camera";
 import { startCamera } from "./camera-controls";
 import { startScene3d, wants3d } from "./scene3d";
+import { lookOf } from "./scene3d-look";
 import {
   CAPACITY,
   COLS,
@@ -722,6 +723,7 @@ function render() {
   showPointerTip();
   if (!scene3d) syncSiteProgress(game, tiles);
   landscape.paint();
+  scene3d?.setLook(lookOf(campaign));
   scene3d?.sync();
   effects?.sync();
 }

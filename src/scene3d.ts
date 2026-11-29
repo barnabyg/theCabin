@@ -6,9 +6,10 @@ import { startEffects3d } from "./scene3d-effects";
 import { startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
-import { plainLook, type SceneLook } from "./scene3d-look";
+import { plainLook, type SceneLook, sameLook } from "./scene3d-look";
 import { startRiver } from "./scene3d-river";
 import { buildTerrain } from "./scene3d-terrain";
+import { startWeather } from "./scene3d-weather";
 import { startWorld3d } from "./scene3d-world";
 import { type Homestead, land, type Point } from "./world";
 
@@ -87,6 +88,7 @@ export function startScene3d(
     invalidate,
     software ? 250 : 80,
   );
+  const weather = startWeather(scene, software);
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -116,6 +118,7 @@ export function startScene3d(
     if (world.animate(dt)) moving = true;
     if (river.animate(dt)) moving = true;
     if (effects.animate()) moving = true;
+    if (weather.animate(dt)) moving = true;
     renderer.render(scene, camera);
     labels.place(camera, canvas.clientWidth, canvas.clientHeight);
     if (moving) frame = requestAnimationFrame(tick);
@@ -317,10 +320,15 @@ export function startScene3d(
     invalidate();
   }
   /** Dress the scene for a season and weather. */
-  function setLook(look: SceneLook) {
+  let look = plainLook;
+  function setLook(next: SceneLook) {
+    if (sameLook(look, next)) return;
+    look = { ...next };
     terrain3d.setLook(look);
     river.setLook(look);
     world.setLook(look);
+    light.setLook(look);
+    weather.setLook(look);
     invalidate();
   }
   function setHover(tile?: Point) {
@@ -369,6 +377,8 @@ export function startScene3d(
       river: river.hook,
       ghost: ghost.describe,
       hearth: effects.hearthGlow,
+      /** The season and weather the scene shows, and how the ground, light and sky took it. */
+      look: () => ({ ...look, ...weather.look(), ground: terrain3d.look(), light: light.look() }),
       /** Surface detail and what the settler is doing. */
       detail: () => ({ ...terrain3d.detail(), pose: world.pose() }),
     },

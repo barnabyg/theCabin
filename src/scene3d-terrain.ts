@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { footprint } from "./cabin";
 import { geometryOf, groundMark, marks, plane, seeded } from "./scene3d-common";
 import { startGround } from "./scene3d-ground";
-import type { SceneLook } from "./scene3d-look";
+import { lookParams, type SceneLook } from "./scene3d-look";
 import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
@@ -10,7 +10,7 @@ import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 export function buildTerrain(
   scene: THREE.Scene,
   anisotropy: number,
-  _look: SceneLook,
+  look: SceneLook,
   detail: "full" | "low" = "full",
 ) {
   const random = seeded(7);
@@ -34,12 +34,12 @@ export function buildTerrain(
   for (let z = 0; z <= LAND_ROWS; z++) grid.push(0, 0.01, z, COLS, 0.01, z);
   const gridGeometry = new THREE.BufferGeometry();
   gridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grid, 3));
-  scene.add(
-    new THREE.LineSegments(
-      gridGeometry,
-      new THREE.LineBasicMaterial({ color: 0x2c2c18, transparent: true, opacity: 0.35 }),
-    ),
-  );
+  const gridMaterial = new THREE.LineBasicMaterial({
+    color: 0x2c2c18,
+    transparent: true,
+    opacity: 0.35,
+  });
+  scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
   for (const site of [wooded, openSite])
     scene.add(
       groundMark(
@@ -110,12 +110,24 @@ export function buildTerrain(
     if (material === leafMaterial) crowns.push(mesh);
   }
 
-  /** Apply the season's look; the seasons ticket fills in snow and colour. */
+  /** Dress the ground, hills and broadleaf crowns for the season and weather. */
   function setLook(look: SceneLook) {
-    void look;
+    const params = lookParams(look);
+    ground.setLook(params);
+    hillMaterial.color.setHex(params.hills);
+    // On snow the grid would stand out, so it fades.
+    gridMaterial.opacity = 0.35 - params.snow * 0.2;
+    for (const crown of crowns) crown.visible = params.leaves !== null;
+    if (params.leaves !== null) leafMaterial.color.setHex(params.leaves);
   }
+  setLook(look);
   return {
     setLook,
+    look: () => ({
+      ...ground.look(),
+      hills: `#${hillMaterial.color.getHexString()}`,
+      leaves: crowns[0]?.visible ? `#${leafMaterial.color.getHexString()}` : null,
+    }),
     ground,
     detail: () => ({
       ...ground.detail(),
