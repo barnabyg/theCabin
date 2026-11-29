@@ -46,7 +46,9 @@
           </div>
           <div class="board">
             <div id="terrain"></div>
-            <fieldset id="tiles" aria-label="Select a plot tile"></fieldset>
+            <div id="viewport" class="viewport">
+              <fieldset id="tiles" aria-label="Select a plot tile"></fieldset>
+            </div>
           </div>
           <div class="map-key">
             <span><i class="key settler"></i>Settler</span
@@ -56,7 +58,7 @@
           </div>
           <div class="controls" id="walk-controls">
             <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to walk
-            <span>·</span> Click a tile to inspect
+            <span>·</span> Click a tile to inspect <span>·</span> Scroll to zoom, drag to pan
           </div>
           <div class="controls" id="placement-controls" hidden>
             Click to place on green ground. Red marks a blocked site. Press <kbd>Esc</kbd> to

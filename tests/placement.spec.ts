@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { project, view } from "../src/map-camera";
-import { action, reserveOpen, walkTo } from "./controls";
+import { action, reserveOpen, walkTo, wholeMap } from "./controls";
 
 test("the cabin outline follows the pointer and one click reserves its footprint", async ({
   page,
 }) => {
   await page.goto("/");
+  await wholeMap(page);
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
   const tile = (name: string) => page.getByRole("button", { name, exact: true });

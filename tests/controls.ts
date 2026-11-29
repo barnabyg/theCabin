@@ -24,3 +24,9 @@ export async function reserveOpen(page: Page) {
   await action(page, /^Open site/);
   await action(page, /^Reserve footprint/);
 }
+
+// Zoom fully out so the whole painting fills the board and map pixels match `project`.
+export async function wholeMap(page: Page) {
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  while (await zoomOut.isEnabled()) await zoomOut.click();
+}

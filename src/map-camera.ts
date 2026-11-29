@@ -45,3 +45,14 @@ export function positionTile(button: HTMLButtonElement, tile: Point) {
     clipPath: `polygon(${corners.map((p) => `${(100 * (p.x - left)) / width}% ${(100 * (p.y - top)) / height}%`).join(",")})`,
   });
 }
+
+// The visible part of the view, in view units. Zoom 1 shows the whole painting.
+export const camera = { zoom: 1, left: 0, top: 0 };
+export const zoomLimits = { min: 1, max: 4 };
+
+// Map view units to canvas pixels for a canvas of the given pixel width and height.
+export function cameraMatrix(width: number, height: number) {
+  const sx = (width / view.width) * camera.zoom,
+    sy = (height / view.height) * camera.zoom;
+  return new DOMMatrix([sx, 0, 0, sy, -camera.left * sx, -camera.top * sy]);
+}
