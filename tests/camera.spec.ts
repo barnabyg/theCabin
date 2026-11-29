@@ -78,10 +78,10 @@ test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await action(page, /^Build menu/);
-  const k4 = tile(page, "K4");
-  await k4.hover();
+  const front = tile(page, "L5");
+  await front.hover();
   await expect(page.locator("#plan-menu")).toContainText("Footprint · K4");
-  await k4.click();
+  await front.click();
   await expect(page.locator("#plan-menu")).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
 });

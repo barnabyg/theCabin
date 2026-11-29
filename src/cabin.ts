@@ -3,6 +3,8 @@ import {
   coordinate,
   distance,
   land,
+  COLS,
+  LAND_ROWS,
   type Homestead,
   type Job,
   type Stock,
@@ -13,6 +15,17 @@ export const footprint = { width: 3, height: 2 };
 export const singleTile = { width: 1, height: 1 };
 export function planSize(kind: Homestead["planKind"]) {
   return kind === "Cabin" ? footprint : singleTile;
+}
+// The pointer holds the middle of a plan's front (south) row, where its door faces.
+// Clamp the origin so the whole footprint stays on buildable land.
+export function placementOrigin(kind: Homestead["planKind"], pointer: Point): Point {
+  const { width, height } = planSize(kind);
+  const clamp = (value: number, size: number, limit: number) =>
+    Math.min(Math.max(0, value), limit - size);
+  return {
+    x: clamp(pointer.x - Math.floor((width - 1) / 2), width, COLS),
+    y: clamp(pointer.y - (height - 1), height, LAND_ROWS),
+  };
 }
 export function withinFootprint(origin: Point, p: Point, size = footprint) {
   return (

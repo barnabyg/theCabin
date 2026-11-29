@@ -17,6 +17,7 @@ import {
   fixedObstruction,
   withinFootprint,
   planSize,
+  placementOrigin,
   buildingMaterials,
   recipe,
   obstructions,
@@ -162,7 +163,8 @@ function pointForTile(tile: EventTarget | null | undefined) {
 }
 let placeButton: HTMLButtonElement | undefined;
 let showingModel = false;
-function previewTile(point: Point) {
+function previewTile(pointer: Point) {
+  const point = placementOrigin(game.planKind, pointer);
   if (showingModel && !distance(point, game.preview)) return;
   game.preview = point;
   refreshPlan(true);
@@ -252,7 +254,7 @@ function renderMenu() {
       menu,
       "Clear the wooded site at D4 to gather timber and stone there, or make the longer haul to the open site at K4 and skip clearing.",
     );
-  paragraph(menu, "Point at the top-left tile of your cabin, or choose a site below.");
+  paragraph(menu, "Point where the cabin door should stand, or choose a site below.");
   for (const [name, site] of [
     ["Open site", openSite],
     ["Wooded site", wooded],

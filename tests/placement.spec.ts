@@ -30,17 +30,16 @@ test("the cabin outline follows the pointer and one click reserves its footprint
     );
   await tile("D4").click();
   await expect(menu).toContainText("D4 · Tree");
-  await tile("P7").click();
-  await expect(menu).toContainText("Outside buildable land");
-  await tile("K4").hover();
+  // The pointer holds the middle of the front row, so L5 places the cabin at K4.
+  await tile("L5").hover();
   await expect(menu).toContainText("Footprint · K4");
   const withRoof = await roofPixels();
-  await tile("H4").hover();
+  await tile("I5").hover();
   await expect(menu).toContainText("Footprint · H4");
   expect(await roofPixels()).not.toEqual(withRoof);
-  await tile("K4").hover();
+  await tile("L5").hover();
   expect(await roofPixels()).toEqual(withRoof);
-  await tile("K4").click();
+  await tile("L5").click();
   await expect(menu).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
   await expect(page.locator("#clock")).toHaveText("6h 00m");
@@ -99,4 +98,25 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await expect(menu).toContainText("Footprint clear");
   await action(page, /^Reserve footprint/);
   await expect(page.getByText("Blueprint · D4", { exact: true })).toBeVisible();
+});
+
+test("the cabin footprint stays on buildable land at every edge of the clearing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await wholeMap(page);
+  await action(page, /^Build menu/);
+  const menu = page.locator("#plan-menu");
+  for (const [pointer, origin] of [
+    ["A1", "A1"],
+    ["P1", "N1"],
+    ["A7", "A6"],
+    ["P7", "N6"],
+    ["H1", "G1"],
+    ["H7", "G6"],
+  ]) {
+    await page.getByRole("button", { name: pointer, exact: true }).hover();
+    await expect(menu).toContainText(`Footprint · ${origin}`);
+    await expect(menu).not.toContainText("Outside buildable land");
+  }
 });
