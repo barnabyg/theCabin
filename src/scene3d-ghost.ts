@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { Cabin, cabinStageCount, footprintTiles, obstructionAt, planSize } from "./cabin";
-import { cabinModel, siteModel } from "./map-models";
+import type { Mesh } from "./map-mesh";
 import { geometryOf, groundMark } from "./scene3d-common";
+import { cabinModel3d, siteModel3d } from "./scene3d-models";
 import { coordinate, type Homestead } from "./world";
 
 // The placement ghost: the finished building, translucent, where the plan would stand,
@@ -53,12 +54,12 @@ export function startGhost(scene: THREE.Scene, game: Homestead) {
     let geometry = models.get(key);
     if (!geometry) {
       const origin = { x: 0, y: 0 };
-      let mesh: ReturnType<typeof cabinModel>;
+      let mesh: Mesh;
       if (kind === "Cabin") {
         const cabin = new Cabin(origin, facing);
         cabin.stage = cabinStageCount;
-        mesh = cabinModel(cabin, false, true);
-      } else mesh = siteModel({ kind, complete: true, delivered: 0, stored: 0 }, 0.5, 0.5);
+        mesh = cabinModel3d(cabin, false);
+      } else mesh = siteModel3d({ kind, complete: true, delivered: 0, stored: 0 }, 0.5, 0.5, 1);
       geometry = geometryOf([mesh]);
       models.set(key, geometry);
     }

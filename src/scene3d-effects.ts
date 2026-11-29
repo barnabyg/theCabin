@@ -4,9 +4,10 @@ import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
 import type { Vertex } from "./map-camera";
 import type { Mesh } from "./map-mesh";
-import { cabinModel, cabinPiles, chimneyTop, pine, placeOnCabin, plotModel } from "./map-models";
+import { chimneyTop, placeOnCabin } from "./map-models";
 import type { Outbuilding } from "./outbuilding";
 import { canvasTexture, geometryOf } from "./scene3d-common";
+import { cabinModel3d, cabinPiles3d, pine3d, plotModel3d } from "./scene3d-models";
 import type { startLabels } from "./scene3d-labels";
 import { COLS, type Homestead, type Labour, type Point } from "./world";
 
@@ -116,7 +117,7 @@ export function startEffects3d(
   function fall(index: number, now: number) {
     const x = (index % COLS) + 0.5,
       z = Math.floor(index / COLS) + 0.72;
-    const geometry = geometryOf([pine(0, 0, index)]);
+    const geometry = geometryOf([pine3d(0, 0, index)]);
     const material = fading(modelLook);
     const tree = new THREE.Mesh(geometry, material);
     tree.castShadow = true;
@@ -181,10 +182,10 @@ export function startEffects3d(
       const before = new Cabin(target.origin, target.facing);
       before.stage = target.stage - 1;
       before.hearth = target.hearth;
-      const piles = target.unused("logs") || target.unused("stone") ? [cabinPiles(target)] : [];
+      const piles = target.unused("logs") || target.unused("stone") ? [cabinPiles3d(target)] : [];
       model = risingModel(
-        [cabinModel(target, inside, true), ...piles],
-        before.stage ? [cabinModel(before, inside, true), ...piles] : piles,
+        [cabinModel3d(target, inside), ...piles],
+        before.stage ? [cabinModel3d(before, inside), ...piles] : piles,
       );
       hides = () => targets.cabinObject(target);
     } else {
@@ -199,8 +200,16 @@ export function startEffects3d(
         ? 0.13
         : 0;
       model = risingModel(
-        [plotModel(plot, x, z, floor)],
-        [plotModel(plot, x, z, floor, { ...target, complete: false, delivered: 0 })],
+        [plotModel3d(plot, x, z, floor, index + 1)],
+        [
+          plotModel3d(
+            { ...plot, site: { ...target, complete: false, delivered: 0 } },
+            x,
+            z,
+            floor,
+            index + 1,
+          ),
+        ],
       );
       hides = () => targets.plotObject(index);
     }
