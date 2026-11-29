@@ -29,6 +29,16 @@ const parseTile = (code: string): Point => ({
   y: Number(code.slice(1)) - 1,
 });
 
+/** True when WebGL runs on the CPU, as in headless test browsers or machines without a GPU. */
+function softwareRendering() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return true;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|software/i.test(name);
+}
+
 export function startScene3d(
   game: Homestead,
   terrain: HTMLElement,
@@ -39,11 +49,13 @@ export function startScene3d(
   const canvas = document.createElement("canvas");
   canvas.className = "scene-3d";
   canvas.setAttribute("aria-hidden", "true");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // Without a GPU, antialiasing and the shadow pass make each frame take seconds.
+  const software = softwareRendering();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
   terrain.append(canvas);
   document.body.classList.add("view-3d");
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
