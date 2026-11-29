@@ -85,7 +85,8 @@ function postWall(
   mesh.box(0x735338, x, z, 0.12 + height, width, depth, 0.055, "log");
 }
 
-export function cabinModel(cabin: Cabin, inside: boolean) {
+/** With `allSides`, model the door and window even where the fixed canvas camera cannot see them. */
+export function cabinModel(cabin: Cabin, inside: boolean, allSides = false) {
   const mesh = new Mesh();
   const east = cabin.facing === "east";
   mesh.place = cabinPlace(cabin);
@@ -164,7 +165,7 @@ export function cabinModel(cabin: Cabin, inside: boolean) {
     if (cabin.complete) cabinInterior(mesh, x, z, chimneyX, chimneyZ, floor, cabin.hearth.lit);
   } else {
     // The door and window paint over the walls, so leave them out when the door faces away.
-    const doorSeen = !east || cabin.origin.x + footprint.height < eyeX;
+    const doorSeen = allSides || !east || cabin.origin.x + footprint.height < eyeX;
     if (cabin.sealed && doorSeen) cabinDoorAndWindow(mesh, x, front, w, floor);
     mesh.nextLayer();
     cabinRoof(mesh, x, z, w, d, chimneyX, chimneyZ, cabin.complete);

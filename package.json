@@ -27,8 +27,12 @@
     "@biomejs/biome": "2.6.9",
     "@playwright/test": "1.65.1",
     "@types/node": "24.19.2",
+    "@types/three": "0.187.0",
     "esbuild": "0.28.2",
     "secretlint": "14.1.0",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "three": "0.187.0"
   }
 }

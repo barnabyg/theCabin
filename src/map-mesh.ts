@@ -58,6 +58,8 @@ function litColor(color: number, light: number) {
 export class Mesh {
   private faces: Face[] = [];
   private layer = 0;
+  /** Unlit faces in world space, for renderers other than the canvas painter. */
+  readonly raw: { vertices: Vertex[]; color: number }[] = [];
   /** Moves every vertex into place, such as turning a model about the vertical axis. */
   place?: (vertex: Vertex) => Vertex;
 
@@ -69,6 +71,7 @@ export class Mesh {
 
   face(color: number, local: Vertex[], material?: Material) {
     const vertices = this.place ? local.map(this.place) : local;
+    this.raw.push({ vertices, color });
     const [a, b, c] = vertices;
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];

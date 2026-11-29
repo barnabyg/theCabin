@@ -1,0 +1,321 @@
+import * as THREE from "three";
+import { cameraButtons } from "./camera-controls";
+import { currentLight } from "./daylight";
+import { CameraRig } from "./scene3d-rig";
+import { startLight, startWorld3d } from "./scene3d-world";
+import { type Homestead, land, type Point } from "./world";
+
+// The 3D map view, opt-in with ?view=3d. It draws the game in WebGL and turns pointer
+// input into the same tile choices the canvas view makes. The tile buttons stay in the
+// DOM, visually hidden, as the keyboard and screen-reader path.
+
+export const wants3d = () => new URLSearchParams(location.search).get("view") === "3d";
+
+export interface Scene3dInput {
+  /** The pointer is over this tile (or no tile) at the given client position. */
+  hover(tile: Point | undefined, clientX: number, clientY: number): void;
+  leave(): void;
+  /** A click without a drag chose this tile. */
+  select(tile: Point): void;
+  /** Keys the game has already claimed, such as R to rotate a plan. */
+  claimed(event: KeyboardEvent): boolean;
+}
+
+const dragThreshold = 5;
+const zoomStep = 1.25;
+const panKeys = new Set(["w", "a", "s", "d", "q", "e", "r", "f"]);
+const parseTile = (code: string): Point => ({
+  x: code.toUpperCase().charCodeAt(0) - 65,
+  y: Number(code.slice(1)) - 1,
+});
+
+export function startScene3d(
+  game: Homestead,
+  terrain: HTMLElement,
+  viewport: HTMLElement,
+  panels: HTMLElement,
+  input: Scene3dInput,
+) {
+  const canvas = document.createElement("canvas");
+  canvas.className = "scene-3d";
+  canvas.setAttribute("aria-hidden", "true");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  terrain.append(canvas);
+  document.body.classList.add("view-3d");
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  const rig = new CameraRig(camera);
+  const light = startLight(scene);
+  const world = startWorld3d(scene, game, renderer.capabilities.getMaxAnisotropy());
+
+  // --- Rendering on demand ---------------------------------------------------------------
+  let frame = 0;
+  let last = 0;
+  const held = new Set<string>();
+  function invalidate() {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+  const axis = (plus: string, minus: string) => Number(held.has(plus)) - Number(held.has(minus));
+  function applyHeld(dt: number) {
+    if (!held.size) return false;
+    const speed = rig.goal.distance * 0.9 * dt;
+    const right = axis("d", "a"),
+      forward = axis("w", "s");
+    if (right || forward) rig.pan(right * speed, forward * speed);
+    const yaw = axis("q", "e"),
+      pitch = axis("r", "f");
+    if (yaw || pitch) rig.turn(yaw * 1.6 * dt, pitch * 0.9 * dt);
+    return true;
+  }
+  function tick(now: number) {
+    frame = 0;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    last = now;
+    let moving = applyHeld(dt);
+    if (rig.step(dt)) moving = true;
+    if (world.animate(dt)) moving = true;
+    renderer.render(scene, camera);
+    if (moving) frame = requestAnimationFrame(tick);
+    else last = 0;
+  }
+
+  // Panels float over the board's east edge. Shift the picture so the camera's target
+  // sits in the middle of the uncovered part.
+  function resize() {
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight;
+    if (!width || !height) return;
+    const board = canvas.getBoundingClientRect(),
+      over = panels.getBoundingClientRect();
+    const covered =
+      over.width && over.top < board.bottom && over.bottom > board.top
+        ? Math.min(width / 2, Math.max(0, board.right - over.left))
+        : 0;
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.setViewOffset(width, height, covered / 2, 0, width, height);
+    camera.updateProjectionMatrix();
+    invalidate();
+  }
+  const resizer = new ResizeObserver(resize);
+  resizer.observe(canvas);
+  resizer.observe(panels);
+
+  // --- Camera buttons and keys -----------------------------------------------------------
+  const buttons = cameraButtons(viewport, {
+    zoomIn: () => zoom(1 / zoomStep),
+    zoomOut: () => zoom(zoomStep),
+    reset,
+  });
+  function moved() {
+    buttons.zoomIn.disabled = !rig.canZoomIn;
+    buttons.zoomOut.disabled = !rig.canZoomOut;
+    invalidate();
+  }
+  function zoom(factor: number, toward?: { x: number; z: number }) {
+    rig.zoom(factor, toward);
+    moved();
+  }
+  function reset() {
+    rig.reset();
+    moved();
+  }
+  window.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey || input.claimed(event)) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement
+    )
+      return;
+    const key = event.key.toLowerCase();
+    if (panKeys.has(key)) {
+      // A tap nudges the camera; holding the key keeps it moving.
+      if (!event.repeat && !held.has(key)) {
+        held.add(key);
+        applyHeld(0.1);
+      }
+    } else if (key === "home" || key === "0") reset();
+    else if (key === "+" || key === "=") zoom(1 / zoomStep);
+    else if (key === "-" || key === "_") zoom(zoomStep);
+    else return;
+    event.preventDefault();
+    moved();
+  });
+  window.addEventListener("keyup", (event) => {
+    held.delete(event.key.toLowerCase());
+  });
+  window.addEventListener("blur", () => held.clear());
+
+  // --- Picking ---------------------------------------------------------------------------
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const hits: THREE.Intersection[] = [];
+  const groundPoint = new THREE.Vector3();
+  function aim(clientX: number, clientY: number) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(ndc, camera);
+  }
+  function groundAt(clientX: number, clientY: number, target = groundPoint) {
+    aim(clientX, clientY);
+    return raycaster.ray.intersectPlane(ground, target) ?? undefined;
+  }
+  // As the canvas view's pickObject: the object under the pointer selects its tile (a tree
+  // its own, the settler where it stands, anything else the tile it covers). During
+  // placement only the ground counts.
+  function tileAt(clientX: number, clientY: number): Point | undefined {
+    aim(clientX, clientY);
+    if (!game.planning) {
+      hits.length = 0;
+      raycaster.intersectObject(world.pickables, true, hits);
+      const hit = hits[0];
+      if (hit) {
+        if (hit.object.userData.settler) return { ...game.position };
+        const own = hit.object.userData.tile as Point | undefined;
+        if (own) return { ...own };
+        const tile = { x: Math.floor(hit.point.x), y: Math.floor(hit.point.z) };
+        if (land(tile)) return tile;
+      }
+    }
+    const p = raycaster.ray.intersectPlane(ground, groundPoint);
+    if (!p) return;
+    const tile = { x: Math.floor(p.x), y: Math.floor(p.z) };
+    return land(tile) ? tile : undefined;
+  }
+
+  // --- Pointer -----------------------------------------------------------------------------
+  const anchor = new THREE.Vector3();
+  let drag:
+    | { id: number; button: number; x: number; y: number; moved: number; grip: boolean }
+    | undefined;
+  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  canvas.addEventListener("pointerdown", (event) => {
+    if (drag) return;
+    canvas.setPointerCapture(event.pointerId);
+    rig.settle();
+    drag = {
+      id: event.pointerId,
+      button: event.button,
+      x: event.clientX,
+      y: event.clientY,
+      moved: 0,
+      grip: !!groundAt(event.clientX, event.clientY, anchor),
+    };
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!drag || drag.id !== event.pointerId) {
+      input.hover(tileAt(event.clientX, event.clientY), event.clientX, event.clientY);
+      return;
+    }
+    const dx = event.clientX - drag.x,
+      dy = event.clientY - drag.y;
+    drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    if (drag.moved < dragThreshold) return;
+    if (!canvas.classList.contains("dragging")) {
+      canvas.classList.add("dragging");
+      input.leave();
+    }
+    if (drag.button === 0 && drag.grip) {
+      // Keep the grabbed ground point under the pointer.
+      const now = groundAt(event.clientX, event.clientY);
+      if (now) rig.drag(anchor, now);
+      rig.settle();
+    } else if (drag.button === 1 || drag.button === 2) rig.turn(-dx * 0.006, dy * 0.005);
+    invalidate();
+  });
+  const endDrag = (event: PointerEvent) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const click = drag.button === 0 && drag.moved < dragThreshold && event.type === "pointerup";
+    drag = undefined;
+    canvas.classList.remove("dragging");
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (!click) return;
+    const tile = tileAt(event.clientX, event.clientY);
+    if (tile) input.select(tile);
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", () => {
+    if (!drag) input.leave();
+  });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const delta = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
+      const point = groundAt(event.clientX, event.clientY);
+      zoom(Math.exp(delta * 0.0015), point && { x: point.x, z: point.z });
+    },
+    { passive: false },
+  );
+
+  // --- Map interface for the game ----------------------------------------------------------
+  const projected = new THREE.Vector3();
+  // Keep a ground point (the settler, a focused tile) within the middle of the picture.
+  function reveal(p: Point) {
+    projected.set(p.x + 0.5, 0, p.y + 0.5).project(camera);
+    if (Math.abs(projected.x) < 0.7 && Math.abs(projected.y) < 0.7 && projected.z < 1) return;
+    rig.lookAt(p.x + 0.5, p.y + 0.5);
+    moved();
+  }
+  function sync() {
+    world.sync();
+    light.set(currentLight());
+    invalidate();
+  }
+  function setHover(tile?: Point) {
+    world.setHover(tile);
+    invalidate();
+  }
+  function setFocus(tile?: Point) {
+    world.setFocus(tile);
+    if (tile) reveal(tile);
+    invalidate();
+  }
+
+  /** Client coordinates of a point in the world, with the camera settled. */
+  function screenAt(x: number, height: number, z: number) {
+    rig.settle();
+    projected.set(x, height, z).project(camera);
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: rect.left + ((projected.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - projected.y) / 2) * rect.height,
+    };
+  }
+  // A small hook for browser tests, present only in the 3D view.
+  Object.assign(window, {
+    __cabin3d: {
+      screenAt,
+      /** Client coordinates of a tile's centre, such as "D4". */
+      screenOf(code: string) {
+        const tile = parseTile(code);
+        return screenAt(tile.x + 0.5, 0, tile.y + 0.5);
+      },
+      camera: () => ({ ...rig.goal }),
+      objects: world.objects,
+      route: world.routeVisible,
+    },
+  });
+
+  moved();
+  return {
+    sync,
+    setHover,
+    setFocus,
+    camera: { sync() {}, reveal, reset },
+  };
+}

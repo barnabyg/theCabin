@@ -35,6 +35,7 @@ import { startEffects } from "./effects";
 import { syncSiteProgress } from "./site-progress";
 import { positionTile } from "./map-camera";
 import { startCamera } from "./camera-controls";
+import { startScene3d, wants3d } from "./scene3d";
 import {
   CAPACITY,
   COLS,
@@ -67,13 +68,25 @@ if (
   throw new Error("Missing cabin construction controls");
 const cabinNext = cabinNextElement;
 let guidedCabin: Cabin | undefined;
-const mapCamera = startCamera(
-  element("viewport"),
-  element("tiles"),
-  element("panel-stack"),
-  () => game.position,
-  () => landscape.paint(),
-);
+// The 3D view is opt-in while it reaches parity with the canvas map.
+const scene3d = wants3d()
+  ? startScene3d(game, element("terrain"), element("viewport"), element("panel-stack"), {
+      hover: (point, x, y) => pointerOver(cellAt(point), x, y),
+      leave: pointerLeft,
+      select: selectFromScene,
+      claimed: (event) =>
+        game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
+    })
+  : undefined;
+const mapCamera =
+  scene3d?.camera ??
+  startCamera(
+    element("viewport"),
+    element("tiles"),
+    element("panel-stack"),
+    () => game.position,
+    () => landscape.paint(),
+  );
 const effects = startEffects(game, element("tiles"), element("terrain"), () => landscape.paint());
 const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync, effects);
 const buildKinds = buildChoices(!!spring, !!campaign);
@@ -196,6 +209,13 @@ for (let y = 0; y < 7; y++)
     tiles.append(cell);
     cells.push(cell);
   }
+const cellAt = (p?: Point) => (p ? cells[p.y * COLS + p.x] : undefined);
+// A click in the 3D view goes through the tile button, as a keyboard press would.
+function selectFromScene(p: Point) {
+  const cell = cellAt(p);
+  cell?.focus({ preventScroll: true });
+  cell?.click();
+}
 function pointerTile(event: MouseEvent) {
   const object = game.planning ? undefined : landscape.pickObject(event);
   if (object) return cells[object.y * COLS + object.x];
@@ -265,6 +285,7 @@ function hoverTile(point?: Point) {
   if (next === hoveredPoint || (next && hoveredPoint && !distance(next, hoveredPoint))) return;
   hoveredPoint = next;
   landscape.setHover(next);
+  scene3d?.setHover(next);
   landscape.paint();
 }
 function walkTip(point: Point): [string, boolean] {
@@ -294,9 +315,8 @@ function showPointerTip() {
   planTip.style.left = `${pointer.x - bounds.left + 16}px`;
   planTip.style.top = `${pointer.y - bounds.top + 18}px`;
 }
-tiles.addEventListener("pointermove", (event) => {
-  pointer = { x: event.clientX, y: event.clientY };
-  const tile = pointerTile(event);
+function pointerOver(tile: HTMLButtonElement | undefined, clientX: number, clientY: number) {
+  pointer = { x: clientX, y: clientY };
   if (game.planning) {
     highlight();
     const point = pointForTile(tile);
@@ -307,18 +327,26 @@ tiles.addEventListener("pointermove", (event) => {
     hoverTile(pointForTile(tile));
   }
   showPointerTip();
-});
+}
+tiles.addEventListener("pointermove", (event) =>
+  pointerOver(pointerTile(event), event.clientX, event.clientY),
+);
 tiles.addEventListener("focusin", (event) => {
   const point = pointForTile(event.target);
+  // The 3D view draws its own ring for keyboard focus on the hidden tile buttons.
+  if (event.target instanceof HTMLElement && event.target.matches(":focus-visible"))
+    scene3d?.setFocus(point);
   if (game.planning && point) previewTile(point);
 });
-tiles.addEventListener("pointerleave", () => {
+tiles.addEventListener("focusout", () => scene3d?.setFocus());
+function pointerLeft() {
   pointer = undefined;
   highlight();
   hidePointerModel();
   hoverTile();
   showPointerTip();
-});
+}
+tiles.addEventListener("pointerleave", pointerLeft);
 function siteName(p: Point) {
   for (const [site, name] of [
     [wooded, "Wooded site"],
@@ -682,10 +710,12 @@ function render() {
   if (!walkPreviewAllowed()) {
     hoveredPoint = undefined;
     landscape.setHover();
+    scene3d?.setHover();
   }
   showPointerTip();
   syncSiteProgress(game, tiles);
   landscape.paint();
+  scene3d?.sync();
   effects.sync();
 }
 const panelToggle = element("panel-toggle");
@@ -726,6 +756,8 @@ window.addEventListener("keydown", (event) => {
   if (game.night || scenarioEnded() || game.planning || (haul && !haul.paused && !haul.finished))
     return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
+  // In the 3D view WASD pans the camera, so only the arrow keys walk.
+  if (scene3d && !event.key.startsWith("Arrow")) return;
   const delta = directions[event.key.toLowerCase()];
   if (!delta) return;
   event.preventDefault();
@@ -736,5 +768,17 @@ window.addEventListener("keydown", (event) => {
     render();
   }
 });
+if (scene3d) {
+  element("walk-controls").innerHTML =
+    "Arrow keys to walk <span>·</span> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to pan, " +
+    "<kbd>Q</kbd><kbd>E</kbd> to turn, <kbd>R</kbd><kbd>F</kbd> to tilt, <kbd>Home</kbd> to reset " +
+    "<span>·</span> Click a tile to inspect <span>·</span> Scroll to zoom, drag to pan, right-drag to turn";
+  // Scenario links keep the player in the 3D view.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>("header nav a")) {
+    const url = new URL(link.href);
+    url.searchParams.set("view", "3d");
+    link.href = url.href;
+  }
+}
 mapCamera.reset();
 render();
