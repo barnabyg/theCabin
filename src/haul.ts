@@ -6,6 +6,7 @@ import {
   distance,
   quantity,
   pickup,
+  stepFrom,
   pickaxeJob,
   timberJob,
   type Homestead,
@@ -15,15 +16,12 @@ import {
 
 function stepToward(game: Homestead, target: Point): Job | undefined {
   if (!distance(game.position, target)) return;
-  const { x, y } = game.position;
+  const next = stepFrom(game.position, target);
   return {
     label: `Walking toward ${coordinate(target)}`,
     minutes: game.pace,
     run: () => {
-      game.position = {
-        x: x + Math.sign(target.x - x),
-        y: y + (target.x === x ? Math.sign(target.y - y) : 0),
-      };
+      game.position = next;
     },
   };
 }

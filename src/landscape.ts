@@ -11,7 +11,7 @@ import { camera, cameraMatrix, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
 import { cabinModel, pine, plotModel, settler, siteModel } from "./map-models";
 import { loadMapArt, type MapArt } from "./map-art";
-import { COLS, type Homestead, type Point } from "./world";
+import { COLS, type Homestead, type Point, walkRoute } from "./world";
 
 function groundDisc(
   ctx: CanvasRenderingContext2D,
@@ -68,6 +68,7 @@ export function startLandscape(
   if (!ctx || !ground) throw new Error("Canvas drawing is unavailable");
   const ghost = document.createElement("canvas");
   let preview: { allowed: boolean; showModel: boolean } | undefined;
+  let hover: Point | undefined;
   const hitRegions: { outline: Path2D; tile?: Point }[] = [];
   let art: MapArt | undefined;
   let paintedArt: MapArt | undefined;
@@ -188,6 +189,7 @@ export function startLandscape(
       );
       ctx.setLineDash([]);
     }
+    if (hover && !game.planning) paintHover(ctx, hover);
     const x = game.position.x + 0.5,
       z = game.position.y + 0.57;
     // A stable sort draws the settler immediately before a nearer cabin, after intervening pines.
@@ -228,6 +230,31 @@ export function startLandscape(
 
     paintMapCoordinates(ctx);
     hitRegions.reverse();
+  }
+  // Outline the hovered tile and, when the day allows it, the route the settler would walk.
+  function paintHover(ctx: CanvasRenderingContext2D, tile: Point) {
+    const { minutes } = game.walkJob(tile);
+    if (minutes && minutes <= game.daylight) {
+      groundPath(
+        ctx,
+        walkRoute(game.position, tile).map(({ x, y }): [number, number, number] => [
+          x + 0.5,
+          0,
+          y + 0.5,
+        ]),
+      );
+      ctx.setLineDash([2, 7]);
+      ctx.lineCap = "round";
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#fff8dc";
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineCap = "butt";
+    }
+    markGround(ctx, tile.x, tile.y, 1, 1, "rgba(255,244,196,.18)", "#fff8dc", 3);
+  }
+  function setHover(tile?: Point) {
+    hover = tile && { ...tile };
   }
   function setPreview(allowed: boolean | undefined, showModel: boolean) {
     preview = allowed === undefined ? undefined : { allowed, showModel };
@@ -293,5 +320,5 @@ export function startLandscape(
     ctx.restore();
     return tile;
   }
-  return { paint, pickObject, setPreview, redraw: paint };
+  return { paint, pickObject, setPreview, setHover, redraw: paint };
 }
