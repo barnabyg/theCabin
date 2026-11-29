@@ -117,6 +117,8 @@ test("an east-facing cabin keeps its piles at its east doorway side", async ({ p
 });
 
 test("a blueprint still to clear asks for clearing once its materials are in", async ({ page }) => {
+  // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
+  await pausedClock(page);
   await page.goto("/");
   await action(page, /^Build menu/);
   // E3 covers raw rock at F3 and a tree, so it needs clearing.

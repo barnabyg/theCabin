@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { action, clickTile, hoverTile, selectTile, tile, walkTo } from "./controls";
+import { action, clickTile, hoverTile, pausedClock, selectTile, tile, walkTo } from "./controls";
 
 test("R turns the cabin footprint about its doorway before reserving", async ({ page }) => {
   await page.goto("/");
@@ -73,6 +73,8 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   page,
   context,
 }) => {
+  // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
+  await pausedClock(page);
   await page.goto("/?scenario=harvest");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
