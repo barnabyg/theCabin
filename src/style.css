@@ -286,6 +286,10 @@ kbd {
   padding: 9px 11px;
   margin-top: 7px;
 }
+/* Block buttons in cards must still honour the hidden attribute. */
+.card button[hidden] {
+  display: none;
+}
 .card button:hover,
 .command:hover {
   background: #47644e;
