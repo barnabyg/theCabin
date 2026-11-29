@@ -97,6 +97,12 @@ test("a distant cabin leaves the settler visible under the P1 pine with a clear 
   async function sample(url: string) {
     await openPaintedMap(page, url);
     await walkTo(page, "P1");
+    // P1 sits under the floating panels, and clicking it may pan into their room.
+    // Hide them and re-frame the whole painting so only the map is sampled.
+    await page.getByRole("button", { name: "Hide panels" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await wholeMap(page);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
     const board = await page.locator("canvas").boundingBox();
     if (!board) throw new Error("Map is hidden");
     const centre = project([15.5, 0.35, 0.57]);
