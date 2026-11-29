@@ -337,10 +337,6 @@ dl {
   right: calc(var(--panel-width) + 2 * var(--gap));
   pointer-events: none;
 }
-/* While choosing a building, its card counts the pack, so the pack card steps aside. */
-.map-hud:has(> .build-bar:not([hidden])) .inventory {
-  display: none;
-}
 .map-key,
 .controls {
   display: flex;
@@ -368,6 +364,10 @@ dl {
   padding: 8px 12px;
   margin: 0;
   background: rgba(252, 250, 240, 0.92);
+}
+/* While choosing a building, its card counts the pack, so the pack card steps aside. */
+.map-hud:has(> .build-bar:not([hidden])) .inventory {
+  display: none;
 }
 .inventory h2 {
   font-size: 15px;
