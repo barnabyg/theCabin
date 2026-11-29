@@ -7,7 +7,7 @@ import {
   planSize,
   type Facing,
 } from "./cabin";
-import { camera, cameraMatrix, project, view } from "./map-camera";
+import { camera, cameraMatrix, eyeX, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
 import { cabinModel, pine, plotModel, settler, siteModel } from "./map-models";
 import { loadMapArt, type MapArt } from "./map-art";
@@ -345,5 +345,52 @@ export function startLandscape(
     ctx.restore();
     return tile;
   }
-  return { paint, pickObject, setPreview, setHover, redraw: paint };
+  // Draw a finished building, fitted to a small card canvas, with the map's own camera.
+  // Returns whether the textured materials were available.
+  function thumbnail(target: HTMLCanvasElement, kind: Homestead["planKind"]) {
+    const brush = target.getContext("2d");
+    if (!brush) return true;
+    const size = planSize(kind);
+    const origin = { x: Math.round(eyeX - size.width / 2), y: 3 };
+    // Rough model heights and insets in tiles, so each building fills its card.
+    const height = { Cabin: 1.9, Garden: 0.3, Well: 0.8, Pantry: 0.72, "Covered woodpile": 0.66 }[
+      kind
+    ];
+    const inset = kind === "Cabin" ? 0 : 0.08;
+    const corners = [0, height].flatMap((h) =>
+      [inset, size.width - inset].flatMap((dx) =>
+        [inset, size.height - inset].map((dz) => project([origin.x + dx, h, origin.y + dz])),
+      ),
+    );
+    const left = Math.min(...corners.map((p) => p.x)),
+      right = Math.max(...corners.map((p) => p.x)),
+      top = Math.min(...corners.map((p) => p.y)),
+      bottom = Math.max(...corners.map((p) => p.y));
+    const pad = 4 * (target.width / 120);
+    const scale = Math.min(
+      (target.width - 2 * pad) / (right - left),
+      (target.height - 2 * pad) / (bottom - top),
+    );
+    brush.setTransform(1, 0, 0, 1, 0, 0);
+    brush.clearRect(0, 0, target.width, target.height);
+    brush.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      (target.width - scale * (left + right)) / 2,
+      (target.height - scale * (top + bottom)) / 2,
+    );
+    const mesh =
+      kind === "Cabin"
+        ? finishedCabinModel(origin, "south")
+        : siteModel(
+            { kind, complete: true, delivered: 0, stored: 0 },
+            origin.x + 0.5,
+            origin.y + 0.5,
+          );
+    mesh.draw(brush, art?.materials);
+    return !!art;
+  }
+  return { paint, pickObject, setPreview, setHover, redraw: paint, thumbnail };
 }

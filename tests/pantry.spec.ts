@@ -1,10 +1,17 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
-import { finishDeliveredCabin, action, reserveOpen, selectTile, walkTo } from "./controls";
+import {
+  finishDeliveredCabin,
+  action,
+  reserveOpen,
+  selectTile,
+  walkTo,
+  chooseBuilding,
+} from "./controls";
 
 async function plan(page: Page, kind: "Well" | "Garden" | "Pantry", tile: string) {
   await action(page, /^Build menu/);
   await expect(page.getByRole("button", { name: kind, exact: true })).toBeVisible();
-  await action(page, new RegExp(`^${kind}$`));
+  await chooseBuilding(page, kind);
   await selectTile(page, tile);
 }
 

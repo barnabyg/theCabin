@@ -9,7 +9,7 @@ const hoverTile = (page: Page, code: string) =>
 const sample = (page: Page, x: number, z: number) => {
   const p = project([x, 0, z]);
   const point = { x: p.x / view.width, y: p.y / view.height };
-  return page.locator("canvas").evaluate((node, point) => {
+  return page.locator("#terrain canvas").evaluate((node, point) => {
     if (!(node instanceof HTMLCanvasElement)) return [];
     const ctx = node.getContext("2d");
     if (!ctx) return [];

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { project, view } from "../src/map-camera";
-import { action, reserveOpen, walkTo, wholeMap } from "./controls";
+import { action, reserveOpen, walkTo, wholeMap, chooseBuilding } from "./controls";
 
 test("the cabin outline follows the pointer and one click reserves its footprint", async ({
   page,
@@ -12,7 +12,7 @@ test("the cabin outline follows the pointer and one click reserves its footprint
   const tile = (name: string) => page.getByRole("button", { name, exact: true });
   const roof = project([11.5, 1.46, 3.3]);
   const roofPixels = () =>
-    page.locator("canvas").evaluate(
+    page.locator("#terrain canvas").evaluate(
       (canvas, { roof, view }) => {
         if (!(canvas instanceof HTMLCanvasElement)) throw Error("Missing canvas");
         const ctx = canvas.getContext("2d");
@@ -49,13 +49,13 @@ test("escape cancels a preview and keyboard placement uses the focused tile", as
   await page.goto("/?scenario=harvest");
   const tile = page.getByRole("button", { name: "H6", exact: true });
   await action(page, /^Build menu/);
-  await action(page, /^Pantry$/);
+  await chooseBuilding(page, "Pantry");
   await tile.hover();
   await page.keyboard.press("Escape");
   await tile.click();
   await expect(page.locator("#inspect")).not.toContainText("Blueprint");
   await action(page, /^Build menu/);
-  await action(page, /^Well$/);
+  await chooseBuilding(page, "Well");
   await tile.focus();
   await expect(page.locator("#plan-menu")).toContainText("Well · H6");
   await page.keyboard.press("Enter");
