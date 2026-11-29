@@ -16,7 +16,7 @@ Open the local address printed by the launcher in a desktop browser. The first s
 
 The game uses port 43187 and Playwright uses 43188. Set `CABIN_PORT` or `CABIN_TEST_PORT` before launching to choose a different port. Browser saves belong to the address where you played. To resume a save from the previous default, set `$env:CABIN_PORT = "5173"` and launch the game in the same browser profile.
 
-At 2560 × 1440, the clearing expands beside Field Notes. The map key and movement controls fit below the clearing.
+The clearing fills the window below a slim top bar that shows the scenario, its objective and the daylight clock. Field Notes, the cabin guide, the build menu and the scenario panel float over the east edge of the map, and **Hide panels** folds them away. Drag or scroll the map to bring the eastern tiles out from under the panels. The settler's pack, the map key and the movement hints sit in the lower left corner, and status messages appear briefly at the top of the map. The window needs no scrolling at 1280 × 720 or larger. Windows narrower than 820 px stack the panels below the map.
 
 To see the finished cabin immediately, choose **Market day**. Select K4 and choose **Walk here** to look inside. The roof and upper chimney lift away, exposing the bench, stone hearth and walking space between the low front walls. Press the up arrow to step outside onto K3 and see the full roof again.
 

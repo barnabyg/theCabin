@@ -1,7 +1,7 @@
 import { dailyMinutes, harvestProgress, Spring, springDays } from "./spring";
 import { growGardens } from "./garden";
 import { saveKey, resumeSpring, saveSpring } from "./spring-save";
-import { button, element, heading, paragraph } from "./ui";
+import { button, element, heading, paragraph, showMessage } from "./ui";
 import type { Homestead } from "./world";
 import type { WorkOrder } from "./haul";
 
@@ -29,7 +29,7 @@ export function openScenario() {
     try {
       return resumeSpring(saved);
     } catch {
-      element("message").textContent = "This spring save could not be opened.";
+      showMessage("This spring save could not be opened.");
       const box = element("night");
       paragraph(box, "Your spring save could not be opened in this build.");
       button(box, "Discard save and start a fresh spring", restart);
@@ -45,7 +45,7 @@ function restart() {
     localStorage.removeItem(saveKey);
   } catch (error) {
     if (!(error instanceof DOMException && error.name === "SecurityError")) {
-      element("message").textContent = "The browser could not remove the save.";
+      showMessage("The browser could not remove the save.");
       return;
     }
   }
@@ -91,9 +91,9 @@ export function renderSpring(
   button(box, "Save spring day", () => {
     try {
       saveSpring(game, spring, haul);
-      element("message").textContent = "Spring day saved in this browser.";
+      showMessage("Spring day saved in this browser.");
     } catch {
-      element("message").textContent = "The browser could not save this spring day.";
+      showMessage("The browser could not save this spring day.");
     }
   });
   button(box, "Start a fresh spring", () => {
