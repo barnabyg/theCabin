@@ -25,9 +25,19 @@
           <h1 id="scenario-title">One cold night</h1>
           <p id="objective">Raise a cabin and keep warm until dawn.</p>
         </div>
-        <div class="clock">
+        <div class="clock" id="daylight">
           <div class="overline" id="clock-label">DAYLIGHT REMAINING</div>
-          <strong id="clock"></strong>
+          <div class="clock-face">
+            <svg id="sun-arc" class="sun-arc" viewBox="0 0 64 34" aria-hidden="true">
+              <path class="sun-path" d="M6 30 A26 26 0 0 1 58 30" />
+              <line class="horizon" x1="2" y1="30" x2="62" y2="30" />
+              <circle id="sun" class="sun" r="4.5" cx="6" cy="30" />
+            </svg>
+            <strong id="clock"></strong>
+          </div>
+          <p id="daylight-warning" class="daylight-warning" role="status" hidden>
+            Under an hour of daylight left
+          </p>
           <button
             type="button"
             id="season-sounds"

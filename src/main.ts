@@ -7,6 +7,7 @@ import { springBuildMenu } from "./spring-build";
 import { openScenario, renderSpring, nextSpringDay } from "./spring-panel";
 import { harvestProgress, springDays } from "./spring";
 import { renderNight } from "./night-panel";
+import { renderDaylight } from "./daylight";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { nextCabinStep } from "./cabin-guide";
 import {
@@ -550,6 +551,10 @@ function render() {
   element("load").textContent = `${stockLabel(game.load)} (${quantity(game.load)}/${CAPACITY})`;
   element("clock").textContent =
     `${Math.floor(game.daylight / 60)}h ${String(game.daylight % 60).padStart(2, "0")}m`;
+  renderDaylight(
+    game.daylight,
+    game.night?.outcome ? "dawn" : game.night || !game.daylight ? "dark" : "day",
+  );
   if (campaign)
     renderCampaign(campaign, haul, render, () => {
       restFromWork();
