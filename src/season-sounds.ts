@@ -17,6 +17,16 @@ const cueClips = {
   "Cold spell": cold,
 };
 
+const preference = "the-cabin.muted";
+let muted = false;
+try {
+  muted = localStorage.getItem(preference) === "true";
+} catch {
+  // A browser without storage can still mute the current session.
+}
+/** The one mute setting for season cues and labour sounds. */
+export const soundMuted = () => muted;
+
 export function seasonSounds() {
   const toggle = element("season-sounds");
   const player = new Audio();
@@ -24,12 +34,7 @@ export function seasonSounds() {
   player.volume = 0.5;
   toggle.after(player);
   toggle.hidden = false;
-  const preference = "the-cabin.muted";
-  try {
-    player.muted = localStorage.getItem(preference) === "true";
-  } catch {
-    // A browser without storage can still mute the current session.
-  }
+  player.muted = muted;
   let clip = "";
   let played = "";
   function play() {
@@ -53,12 +58,12 @@ export function seasonSounds() {
   }
   showToggle();
   toggle.onclick = () => {
-    player.muted = !player.muted;
+    muted = player.muted = !player.muted;
     player.pause();
     played = "";
     showToggle();
     try {
-      localStorage.setItem(preference, String(player.muted));
+      localStorage.setItem(preference, String(muted));
     } catch {
       // The in-memory preference still applies.
     }

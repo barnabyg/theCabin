@@ -18,6 +18,7 @@ function stepToward(game: Homestead, target: Point): Job | undefined {
   const { x, y } = game.position;
   return {
     label: `Walking toward ${coordinate(target)}`,
+    kind: "walk",
     minutes: game.pace,
     run: () => {
       game.position = {
@@ -108,6 +109,7 @@ export class ClearArea extends Order {
       return (
         stepToward(game, this.storage) ?? {
           label: "Store building materials",
+          kind: "set-down",
           minutes: minutes.transfer,
           run: () => {
             const pile = game.plot(this.storage).stock;

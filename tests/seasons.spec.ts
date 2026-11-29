@@ -6,7 +6,7 @@ for (const muted of [false, true]) {
     page,
   }) => {
     await page.goto("/?scenario=winter");
-    const sounds = page.getByRole("button", { name: "Season and weather sounds" });
+    const sounds = page.getByRole("button", { name: "Game sounds" });
     await expect(sounds).toHaveAttribute("aria-pressed", "true");
     const played = await page.evaluateHandle(() => {
       const clips: string[] = [];
