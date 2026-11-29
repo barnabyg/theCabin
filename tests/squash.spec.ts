@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, selectTile, walkTo } from "./controls";
+import { action, selectTile, walkTo, chooseBuilding } from "./controls";
 
 async function sow(page: Page, tile: string, variety: "turnip" | "squash") {
   await action(page, /^Build menu/);
-  await action(page, /^Garden$/);
+  await chooseBuilding(page, "Garden");
   await selectTile(page, tile);
   await expect(page.locator("#inspect")).toContainText("Squash · 2 seeds · 4 watered days");
   await action(page, new RegExp(`^Sow ${variety}`));

@@ -1,5 +1,10 @@
 import type { Page } from "@playwright/test";
 export const action = (page: Page, name: RegExp) => page.getByRole("button", { name }).click();
+// Building cards toggle, so choose one only when it is not already placing.
+export async function chooseBuilding(page: Page, kind: string) {
+  const card = page.locator("#build-bar").getByRole("button", { name: kind, exact: true });
+  if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
+}
 export const selectTile = (page: Page, code: string) =>
   page.getByRole("button", { name: code, exact: true }).click();
 export async function walkTo(page: Page, code: string) {

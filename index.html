@@ -54,8 +54,15 @@
         </div>
         <div class="panel-head">
           <h2 class="visually-hidden">Your homestead</h2>
-          <button type="button" id="build" class="build-button">Build menu</button
-          ><span class="compass" aria-hidden="true">↑ N</span>
+          <button
+            type="button"
+            id="build"
+            class="build-button"
+            aria-expanded="false"
+            aria-controls="build-bar"
+          >
+            Build menu
+          </button><span class="compass" aria-hidden="true">↑ N</span>
         </div>
         <div class="map-hud">
           <section class="card inventory" aria-labelledby="pack-heading">
@@ -85,6 +92,7 @@
             Click to place on green ground. Red marks a blocked site. Press <kbd>R</kbd> to rotate a
             cabin or <kbd>Esc</kbd> to cancel.
           </div>
+          <fieldset id="build-bar" class="build-bar" aria-label="Buildings" hidden></fieldset>
         </div>
       </section>
       <aside id="panels" aria-label="Panels">

@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, selectTile, walkTo } from "./controls";
+import { action, selectTile, walkTo, chooseBuilding } from "./controls";
 
 test("carry stream water, resume a growing turnip bed and gather its yield once", async ({
   baseURL,
@@ -11,7 +11,7 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
     const page = context.pages()[0];
     await page.goto("/?scenario=harvest");
     await action(page, /^Build menu/);
-    await action(page, /^Garden$/);
+    await chooseBuilding(page, "Garden");
     await selectTile(page, "D4");
     await expect(page.getByRole("button", { name: "Prepare garden" })).toBeDisabled();
     await selectTile(page, "G6");

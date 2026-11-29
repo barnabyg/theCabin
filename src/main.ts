@@ -4,6 +4,7 @@ import { button, element, jobReason, needsTime, paragraph, setAction, showMessag
 import { gardenNotes, springJobs } from "./garden";
 import { buildingNotes, buildingJobs } from "./outbuilding";
 import { springBuildMenu } from "./spring-build";
+import { buildChoices, cardReason, startBuildBar, type PlanKind } from "./build-bar";
 import { openScenario, renderSpring, nextSpringDay } from "./spring-panel";
 import { harvestProgress, springDays } from "./spring";
 import { renderNight } from "./night-panel";
@@ -75,6 +76,24 @@ const mapCamera = startCamera(
 );
 const effects = startEffects(game, element("tiles"), element("terrain"), () => landscape.paint());
 const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync, effects);
+const buildKinds = buildChoices(!!spring, !!campaign);
+const renderBuildBar = startBuildBar(element("build-bar"), landscape.thumbnail, chooseBuilding);
+// Choosing a card enters placement for that building; choosing it again leaves.
+function chooseBuilding(kind: PlanKind) {
+  if (game.planning && game.planKind === kind) {
+    leavePlacement();
+    return;
+  }
+  game.planKind = kind;
+  game.preview = placementOrigin(kind, game.position, game.planFacing);
+  game.planning = true;
+  render();
+}
+function leavePlacement() {
+  game.planning = false;
+  render();
+  element("build").focus();
+}
 let revealed = { ...game.position };
 // The sound toggle also mutes labour sounds, so every scenario shows it.
 const sound = seasonSounds();
@@ -314,6 +333,9 @@ element("build").onclick = () => {
     stopTimer();
   }
   game.planning = !game.planning;
+  // Reopen on the last building chosen, unless this scenario or the hour rules it out.
+  if (game.planning && (!buildKinds.includes(game.planKind) || cardReason(game.planKind, game)))
+    game.planKind = "Cabin";
   render();
 };
 function renderMenu() {
@@ -326,7 +348,7 @@ function renderMenu() {
   menu.replaceChildren();
   if (!game.planning) return;
   if (spring) {
-    const place = springBuildMenu(menu, game, render, !!campaign);
+    const place = springBuildMenu(menu, game, render);
     if (place) return place;
   }
   const h = document.createElement("h2");
@@ -401,10 +423,7 @@ function renderMenu() {
     blocked.length > 0 || clearingSite,
     { reason: blocked.length ? "Footprint blocked" : "Clearing in progress" },
   );
-  button(menu, "Return to clearing", () => {
-    game.planning = false;
-    render();
-  });
+  button(menu, "Return to clearing", leavePlacement);
   return reserve;
 }
 // Turn the cabin about its doorway tile, keeping the footprint on buildable land.
@@ -525,6 +544,8 @@ function render() {
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
   element("placement-controls").hidden = !game.planning;
+  element("build").setAttribute("aria-expanded", String(game.planning));
+  renderBuildBar(game, buildKinds);
   refreshPlan(game.planning);
   renderHaul();
   renderCabinGuide();
@@ -686,9 +707,7 @@ const directions: Record<string, Point> = {
 };
 window.addEventListener("keydown", (event) => {
   if (game.planning && event.key === "Escape") {
-    game.planning = false;
-    render();
-    element("build").focus();
+    leavePlacement();
     return;
   }
   if (

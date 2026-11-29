@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, selectTile, walkTo } from "./controls";
+import { action, selectTile, walkTo, chooseBuilding } from "./controls";
 import { buildCabin, buildPantry } from "./winter-route";
 
 async function restToWinter(page: Page, fromDay: number) {
@@ -13,7 +13,7 @@ async function growTurnips(page: Page) {
   await action(page, /^Buy 1 turnip seed/);
   await action(page, /^Walk home/);
   await action(page, /^Build menu/);
-  await action(page, /^Garden$/);
+  await chooseBuilding(page, "Garden");
   await selectTile(page, "G6");
   await action(page, /^Sow turnip/);
   for (let day = 1; day <= 2; day++) {

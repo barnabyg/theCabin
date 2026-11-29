@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, selectTile, walkTo } from "./controls";
+import { action, selectTile, walkTo, chooseBuilding } from "./controls";
 import { buildPantry, rest } from "./winter-route";
 
 test("compare two pantry meals with a shorter and then a longer covered fuel reserve before winter", async ({
@@ -17,7 +17,7 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
   await expect(page.locator("#inspect")).toContainText("2 portions · 2 winter meals");
   await rest(page);
   await action(page, /^Build menu/);
-  await action(page, /^Covered woodpile$/);
+  await chooseBuilding(page, "Covered woodpile");
   await selectTile(page, "H6");
   await walkTo(page, "C4");
   await action(page, /^Pick up logs/);
