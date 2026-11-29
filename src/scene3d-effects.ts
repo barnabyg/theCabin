@@ -1,0 +1,392 @@
+import * as THREE from "three";
+import { Cabin, footprint } from "./cabin";
+import { currentDusk } from "./daylight";
+import { playLabourSound } from "./labour-sounds";
+import type { Vertex } from "./map-camera";
+import type { Mesh } from "./map-mesh";
+import { chimneyTop, placeOnCabin } from "./map-models";
+import type { Outbuilding } from "./outbuilding";
+import { canvasTexture, geometryOf } from "./scene3d-common";
+import { cabinModel3d, cabinPiles3d, pine3d, plotModel3d } from "./scene3d-models";
+import type { startLabels } from "./scene3d-labels";
+import { COLS, type Homestead, type Labour, type Point } from "./world";
+
+// Labour feedback in the 3D view, matching the canvas view's effects.ts: a felled tree
+// topples, splitting throws chips, a stage just built rises, a lit hearth smokes and, from
+// dusk, glows as a point light. Sounds play through the same labour sounds, so the sound
+// toggle mutes them; with reduced motion only the static glow remains. Effects read the
+// game but never change it.
+
+const fallMs = 650;
+const chipsMs = 700;
+const riseMs = 600;
+const smokePuffs = 7;
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Where the world keeps the objects an effect briefly stands in for. */
+export interface EffectTargets {
+  plotObject(index: number): THREE.Object3D | undefined;
+  cabinObject(cabin: Cabin): THREE.Object3D | undefined;
+}
+
+interface Animation {
+  kind: "fall" | "chips" | "rise";
+  start: number;
+  object: THREE.Object3D;
+  /** Draw the animation `t` of the way through, from 0 to 1. */
+  step(t: number): void;
+  /** The world object hidden while this plays. */
+  hides?: () => THREE.Object3D | undefined;
+  dispose(): void;
+}
+const durations = { fall: fallMs, chips: chipsMs, rise: riseMs };
+
+function fading(base: THREE.MeshLambertMaterial) {
+  const material = base.clone();
+  material.transparent = true;
+  return material;
+}
+const modelLook = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+const chipGeometry = new THREE.BoxGeometry(0.11, 0.035, 0.045);
+const chipLook = new THREE.MeshLambertMaterial({ color: 0xf0d39c });
+
+// A soft round puff, white so the material colour can shade it for the hour.
+let puff: THREE.Texture | undefined;
+function puffTexture() {
+  puff ??= canvasTexture(64, 1, (ctx) => {
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, "rgba(255,255,255,1)");
+    gradient.addColorStop(0.55, "rgba(255,255,255,.7)");
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  });
+  return puff;
+}
+
+// The faces a model gains over `before`, keyed like Mesh.rise.
+const faceKey = ({ color, vertices }: Mesh["raw"][number]) =>
+  `${color}${vertices.map((v) => v.map((n) => n.toFixed(3)).join()).join()}`;
+/** The model as it was plus the part just built, which grows up from its lowest point. */
+function risingModel(after: Mesh[], before: Mesh[]) {
+  const old = new Set(before.flatMap((mesh) => mesh.raw.map(faceKey)));
+  const kept: Mesh["raw"] = [],
+    fresh: Mesh["raw"] = [];
+  for (const mesh of after)
+    for (const face of mesh.raw) (old.has(faceKey(face)) ? kept : fresh).push(face);
+  const base = fresh.length
+    ? Math.min(...fresh.flatMap((face) => face.vertices.map(([, height]) => height)))
+    : 0;
+  const group = new THREE.Group();
+  const geometries = [kept, fresh].map((faces) =>
+    geometryOf([{ raw: faces } as Mesh], ([x, height, z]) => [x, height - base, z]),
+  );
+  const [still, growing] = geometries.map((geometry) => new THREE.Mesh(geometry, modelLook));
+  still.position.y = growing.position.y = base;
+  group.add(still, growing);
+  return {
+    group,
+    grow(t: number) {
+      growing.scale.y = Math.max(0.001, t);
+    },
+    dispose() {
+      for (const geometry of geometries) geometry.dispose();
+    },
+  };
+}
+
+export function startEffects3d(
+  scene: THREE.Scene,
+  game: Homestead,
+  targets: EffectTargets,
+  labels: ReturnType<typeof startLabels>,
+  terrain: HTMLElement,
+  invalidate: () => void,
+  /** How often drifting smoke redraws, in milliseconds. */
+  smokeFrameMs = 80,
+) {
+  const animations: Animation[] = [];
+  const group = new THREE.Group();
+  scene.add(group);
+
+  function start(animation: Animation) {
+    animations.push(animation);
+    group.add(animation.object);
+  }
+
+  function fall(index: number, now: number) {
+    const x = (index % COLS) + 0.5,
+      z = Math.floor(index / COLS) + 0.72;
+    const geometry = geometryOf([pine3d(0, 0, index)]);
+    const material = fading(modelLook);
+    const tree = new THREE.Mesh(geometry, material);
+    tree.castShadow = true;
+    tree.position.set(x, 0, z);
+    start({
+      kind: "fall",
+      start: now,
+      object: tree,
+      // The canvas view tips the pine to the east, easing in as it goes.
+      step(t) {
+        const tipped = t * t;
+        tree.rotation.z = -tipped * 1.45;
+        material.opacity = Math.min(1, (1 - tipped) * 6);
+      },
+      hides: () => targets.plotObject(index),
+      dispose() {
+        geometry.dispose();
+        material.dispose();
+      },
+    });
+  }
+
+  function chips(tile: Point, now: number) {
+    const material = fading(chipLook);
+    const pile = new THREE.Group();
+    const pieces = Array.from({ length: 12 }, (_, i) => {
+      const angle = (i / 12) * Math.PI * 2 + Math.random() * 0.4;
+      const reach = 0.35 + Math.random() * 0.35;
+      const chip = new THREE.Mesh(chipGeometry, material);
+      chip.rotation.y = angle;
+      pile.add(chip);
+      return {
+        chip,
+        dx: Math.cos(angle) * reach,
+        dz: Math.sin(angle) * reach,
+        rise: 0.5 + Math.random() * 0.5,
+        spin: (Math.random() - 0.5) * 12,
+      };
+    });
+    start({
+      kind: "chips",
+      start: now,
+      object: pile,
+      step(t) {
+        const seconds = (t * chipsMs) / 1000;
+        material.opacity = 1 - t * t;
+        for (const { chip, dx, dz, rise, spin } of pieces) {
+          const height = 0.15 + rise * seconds * 3 - 9 * seconds * seconds;
+          chip.position.set(tile.x + 0.5 + dx * t, Math.max(0.02, height), tile.y + 0.55 + dz * t);
+          chip.rotation.x = spin * t;
+        }
+      },
+      dispose: () => material.dispose(),
+    });
+  }
+
+  function rise(target: Cabin | Outbuilding, now: number) {
+    let model: ReturnType<typeof risingModel>;
+    let hides: () => THREE.Object3D | undefined;
+    if (target instanceof Cabin) {
+      const inside = target.stage > 0 && target.contains(game.position);
+      const before = new Cabin(target.origin, target.facing);
+      before.stage = target.stage - 1;
+      before.hearth = target.hearth;
+      const piles = target.unused("logs") || target.unused("stone") ? [cabinPiles3d(target)] : [];
+      model = risingModel(
+        [cabinModel3d(target, inside), ...piles],
+        before.stage ? [cabinModel3d(before, inside), ...piles] : piles,
+      );
+      hides = () => targets.cabinObject(target);
+    } else {
+      const index = game.plots.findIndex((plot) => plot.site === target);
+      if (index < 0) return;
+      const plot = game.plots[index];
+      const x = (index % COLS) + 0.5,
+        z = Math.floor(index / COLS) + 0.5;
+      const floor = game.cabins.some(
+        (c) => c.stage && c.contains({ x: index % COLS, y: Math.floor(index / COLS) }),
+      )
+        ? 0.13
+        : 0;
+      model = risingModel(
+        [plotModel3d(plot, x, z, floor, index + 1)],
+        [
+          plotModel3d(
+            { ...plot, site: { ...target, complete: false, delivered: 0 } },
+            x,
+            z,
+            floor,
+            index + 1,
+          ),
+        ],
+      );
+      hides = () => targets.plotObject(index);
+    }
+    start({
+      kind: "rise",
+      start: now,
+      object: model.group,
+      step: (t) => model.grow(1 - (1 - t) ** 3),
+      hides,
+      dispose: model.dispose,
+    });
+  }
+
+  // How far each cabin and outbuilding stood when last seen, to spot a stage just built.
+  const built = new WeakMap<object, number>();
+  function sites() {
+    const found: [Cabin | Outbuilding, number][] = game.cabins.map((cabin) => [cabin, cabin.stage]);
+    for (const { site } of game.plots)
+      if (site && site.kind !== "Garden") found.push([site, Number(site.complete)]);
+    return found;
+  }
+  function record() {
+    for (const [target, stage] of sites()) built.set(target, stage);
+  }
+
+  game.onLabour = (labour: Labour) => {
+    playLabourSound(labour.kind);
+    labels.float(labour);
+    const now = performance.now();
+    if (!reducedMotion()) {
+      const { x, y } = labour.tile;
+      if (labour.kind === "fell") fall(y * COLS + x, now);
+      if (labour.kind === "split") chips(labour.tile, now);
+      for (const [target, stage] of sites()) {
+        const before = built.get(target);
+        if (before !== undefined && stage > before) rise(target, now);
+      }
+    }
+    record();
+    invalidate();
+  };
+
+  // --- Hearths: smoke from the chimney and a warm light at the door ---------------------
+  interface Hearth {
+    light: THREE.PointLight;
+    smoke: THREE.Sprite[];
+  }
+  /** One point light per lit hearth. Their intensity follows the dusk. */
+  const hearthLights = new THREE.Group();
+  scene.add(hearthLights);
+  const hearths = new Map<Cabin, Hearth>();
+  const litCabins = () => game.cabins.filter((cabin) => cabin.complete && cabin.hearth.lit);
+  // The roof and upper chimney lift away while the settler is inside, so that flue has no smoke.
+  const smoking = (cabin: Cabin) => !reducedMotion() && !cabin.contains(game.position);
+
+  function hearthOf(cabin: Cabin) {
+    let hearth = hearths.get(cabin);
+    if (hearth) return hearth;
+    const light = new THREE.PointLight(0xffa452, 0, 7, 1.6);
+    // The glow sits at the door side, so it follows a turned cabin.
+    const { origin } = cabin;
+    const door: Vertex = placeOnCabin(cabin, [
+      origin.x + footprint.width / 2,
+      0.55,
+      origin.y + footprint.height + 0.25,
+    ]);
+    light.position.set(...door);
+    light.userData.cabin = cabin;
+    hearthLights.add(light);
+    const smoke = Array.from({ length: smokePuffs }, () => {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: puffTexture(),
+          color: 0xe8e6df,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      group.add(sprite);
+      return sprite;
+    });
+    hearth = { light, smoke };
+    hearths.set(cabin, hearth);
+    return hearth;
+  }
+  function dropHearth(cabin: Cabin, hearth: Hearth) {
+    hearthLights.remove(hearth.light);
+    hearth.light.dispose();
+    for (const sprite of hearth.smoke) {
+      group.remove(sprite);
+      sprite.material.dispose();
+    }
+    hearths.delete(cabin);
+  }
+
+  function drawHearths(now: number, shown: Set<string>) {
+    const lit = litCabins();
+    for (const [cabin, hearth] of hearths) if (!lit.includes(cabin)) dropHearth(cabin, hearth);
+    const still = reducedMotion();
+    const dusk = currentDusk();
+    for (const cabin of lit) {
+      const { light, smoke } = hearthOf(cabin);
+      // A gentle flicker, held steady when motion is reduced.
+      const flicker = still ? 1 : 0.9 + 0.1 * Math.sin(now / 90) * Math.sin(now / 237);
+      light.intensity = dusk * flicker * 4;
+      if (dusk > 0) shown.add("glow");
+      const puffing = smoking(cabin);
+      if (puffing) shown.add("smoke");
+      const top = chimneyTop(cabin);
+      for (const [i, sprite] of smoke.entries()) {
+        sprite.visible = puffing;
+        if (!puffing) continue;
+        const phase = (now / 3200 + i / smokePuffs) % 1;
+        sprite.position.set(
+          top[0] + 0.45 * phase + 0.05 * Math.sin(phase * 9 + i),
+          top[1] + 0.1 + 1.1 * phase,
+          top[2],
+        );
+        sprite.scale.setScalar(2.4 * (0.08 + 0.26 * phase));
+        sprite.material.opacity = 0.5 * (1 - phase) * Math.min(1, phase * 6);
+        sprite.material.color.setHex(0xe8e6df).multiplyScalar(1 - 0.6 * dusk);
+      }
+    }
+    return lit.some(smoking);
+  }
+
+  // Smoke drifts slowly, so alone it wakes the renderer at a low rate.
+  let wake: number | undefined;
+  function scheduleSmoke(on: boolean) {
+    if (!on || wake !== undefined) return;
+    wake = window.setTimeout(() => {
+      wake = undefined;
+      invalidate();
+    }, smokeFrameMs);
+  }
+
+  /** Advance every effect. Returns whether something needs the next frame. */
+  function animate() {
+    const now = performance.now();
+    const shown = new Set<string>();
+    for (let i = animations.length - 1; i >= 0; i--) {
+      const animation = animations[i];
+      const t = Math.min(1, (now - animation.start) / durations[animation.kind]);
+      const hidden = animation.hides?.();
+      if (t >= 1) {
+        animations.splice(i, 1);
+        group.remove(animation.object);
+        animation.dispose();
+        if (hidden) hidden.visible = true;
+        continue;
+      }
+      if (hidden) hidden.visible = false;
+      animation.step(t);
+      shown.add(animation.kind);
+    }
+    const smoke = drawHearths(now, shown);
+    // Lets tests and tools see which effects are in the scene, as in the canvas view.
+    const effects = [...shown].sort().join(" ");
+    if (terrain.dataset.effects !== effects) terrain.dataset.effects = effects;
+    const moving = animations.length > 0;
+    scheduleSmoke(smoke && !moving);
+    return moving;
+  }
+
+  /** Bring the effects in line with the game after a render. */
+  function sync() {
+    // Sites reserved or loaded since the last labour start from where they stand.
+    record();
+    // Step at once too, so the scene's state is current even before the next frame.
+    animate();
+    invalidate();
+  }
+
+  /** The hearth lights' current strengths, for tests. */
+  const hearthGlow = () =>
+    hearthLights.children.map((light) => (light as THREE.PointLight).intensity);
+
+  return { animate, sync, hearthLights, hearthGlow };
+}
+export type Effects3d = ReturnType<typeof startEffects3d>;

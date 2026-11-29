@@ -913,3 +913,31 @@ header nav a {
 .scene-3d.dragging {
   cursor: grabbing;
 }
+/* Words pinned to places in the 3D scene. The scene moves them each frame and hides any
+   behind the camera. */
+.scene-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.map-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font: bold 13px monospace;
+}
+.map-label::before {
+  content: attr(data-text);
+}
+.map-label.site {
+  padding: 1px 6px;
+  background: rgba(47, 66, 52, 0.88);
+  color: #ffefd0;
+}
+.map-label.coordinate {
+  color: #fff3ce;
+  -webkit-text-stroke: 3px #475239;
+  paint-order: stroke fill;
+}

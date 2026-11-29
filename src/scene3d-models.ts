@@ -1,0 +1,1148 @@
+import * as THREE from "three";
+import { type Cabin, footprint } from "./cabin";
+import type { Vertex } from "./map-camera";
+import { Mesh } from "./map-mesh";
+import { cabinPlace, pileSpot } from "./map-models";
+import { geometryOf } from "./scene3d-common";
+import { plans } from "./outbuilding";
+import type { Plot } from "./world";
+
+// Detailed models for the 3D view only. The canvas view keeps its own models in
+// map-models.ts; these follow the same footprints and heights so picking, marks and the
+// camera framing line up, but carry the surface detail a free camera can get close to.
+
+// --- Colour and randomness -------------------------------------------------------------------
+export function shade(color: number, f: number) {
+  const c = (shift: number) => Math.max(0, Math.min(255, Math.round(((color >> shift) & 255) * f)));
+  return (c(16) << 16) | (c(8) << 8) | c(0);
+}
+export function blend(a: number, b: number, t: number) {
+  const c = (shift: number) =>
+    Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
+  return (c(16) << 16) | (c(8) << 8) | c(0);
+}
+/** A repeatable generator from any number, so each object keeps its shape between rebuilds. */
+export function rng(seed: number) {
+  let s = (Math.abs(Math.floor(seed * 9973 + 17)) % 2147483646) + 1;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+const lerp = (a: Vertex, b: Vertex, t: number): Vertex => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const add = (a: Vertex, b: Vertex, s = 1): Vertex => [
+  a[0] + b[0] * s,
+  a[1] + b[1] * s,
+  a[2] + b[2] * s,
+];
+
+// --- Shared material -----------------------------------------------------------------------
+/** Season and weather on every model: snow settles on upward faces, rain darkens. */
+export const modelLook = {
+  modelSnow: { value: 0 },
+  modelWet: { value: 0 },
+  modelCold: { value: 0 },
+};
+/** Vertex-coloured models in the 3D view. Some faces are modelled for one side only. */
+export const detailMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  side: THREE.DoubleSide,
+});
+detailMaterial.onBeforeCompile = (shader) => {
+  Object.assign(shader.uniforms, modelLook);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec3 vSnowAt;`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+vec4 snowAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+snowAt = instanceMatrix * snowAt;
+#endif
+vSnowAt = (modelMatrix * snowAt).xyz;`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec3 vSnowAt;
+uniform float modelSnow, modelWet, modelCold;`,
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+if (modelSnow > 0.0) {
+  float facing = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  float grain = fract(sin(dot(floor(vSnowAt.xz * 18.0 + vSnowAt.y * 7.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float cover = smoothstep(0.25, 0.6, facing * modelSnow + (grain - 0.5) * 0.25 - (1.0 - modelSnow) * 0.4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover);
+}
+diffuseColor.rgb *= 1.0 - modelWet * 0.28;
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
+    );
+};
+export function detailed(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material = detailMaterial,
+) {
+  const object = new THREE.Mesh(geometry, material);
+  object.castShadow = object.receiveShadow = true;
+  return object;
+}
+
+// --- Timber -----------------------------------------------------------------------------------
+function endCap(mesh: Mesh, ring: Vertex[], centre: Vertex, out: Vertex) {
+  mesh.face(0x6a4b32, ring);
+  const disc = (t: number, lift: number) => ring.map((p) => add(lerp(centre, p, t), out, lift));
+  mesh.face(0xcf9f66, disc(0.82, 0.002));
+  mesh.face(0xb98a55, disc(0.55, 0.004));
+  mesh.face(0xcb9a60, disc(0.32, 0.006));
+  mesh.face(0x8f653c, disc(0.1, 0.008));
+}
+
+/** A round log with bark and ringed ends, lying along x or z from (x, z). */
+export function log3d(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  base: number,
+  length: number,
+  radius: number,
+  alongX: boolean,
+  seed: number,
+  ends: [boolean, boolean] = [true, true],
+  bark = 0x7f5d3f,
+) {
+  const sides = 9;
+  const random = rng(seed);
+  const wobble = Array.from({ length: sides }, () => 0.9 + 0.18 * random());
+  const ring = (offset: number, scale: number) =>
+    Array.from({ length: sides }, (_, i): Vertex => {
+      const a = (i * 2 * Math.PI) / sides,
+        r = radius * wobble[i] * scale;
+      const u = r * Math.cos(a),
+        v = r * Math.sin(a);
+      return alongX
+        ? [x + offset, base + radius - u, z + v]
+        : [x + u, base + radius - v, z + offset];
+    });
+  const start = ring(0, 1),
+    end = ring(length, 0.93);
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    mesh.face(shade(bark, 0.74 + 0.42 * random()), [start[i], start[j], end[j], end[i]]);
+  }
+  const axis: Vertex = alongX ? [1, 0, 0] : [0, 0, 1];
+  const centre = (offset: number): Vertex =>
+    alongX ? [x + offset, base + radius, z] : [x, base + radius, z + offset];
+  if (ends[0]) endCap(mesh, start, centre(0), [-axis[0], 0, -axis[2]]);
+  if (ends[1]) endCap(mesh, end, centre(length), axis);
+}
+
+/** Up to four logs laid in pairs, as the canvas view's log pile. */
+export function logPile3d(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  floor: number,
+  count: number,
+  seed: number,
+  alongX = false,
+) {
+  for (let j = 0; j < Math.min(4, count); j++) {
+    const across = 0.09 + (j % 2) * 0.13,
+      along = 0.05 + Math.floor(j / 2) * 0.18;
+    if (alongX) log3d(mesh, x + along - 0.16, z + across - 0.15, floor, 0.32, 0.06, true, seed + j);
+    else log3d(mesh, x + across, z + along, floor, 0.32, 0.06, false, seed + j);
+  }
+}
+
+/** Split firewood: quarter rounds with pale split faces and a bark back. */
+function firewood3d(mesh: Mesh, x: number, z: number, floor: number, count: number, seed: number) {
+  const random = rng(seed);
+  for (let j = 0; j < Math.min(6, count); j++) {
+    const cx = x - 0.3 + (j % 3) * 0.078,
+      base = floor + Math.floor(j / 3) * 0.062,
+      z0 = z + 0.12 + (random() - 0.5) * 0.03,
+      length = 0.24 + random() * 0.04;
+    const r = 0.06;
+    const turn = j % 2 ? Math.PI : 0;
+    const section: [number, number][] = [[0, 0]];
+    for (let k = 0; k <= 4; k++) {
+      const a = turn + Math.PI * 0.25 + (k * Math.PI * 0.5) / 4;
+      section.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    const at = (p: [number, number], dz: number): Vertex => [
+      cx + p[0],
+      base + (turn ? r : 0) + p[1],
+      z0 + dz,
+    ];
+    const front = section.map((p) => at(p, 0)),
+      back = section.map((p) => at(p, length));
+    for (let k = 0; k < section.length; k++) {
+      const l = (k + 1) % section.length;
+      const split = k === 0 || l === 0;
+      mesh.face(
+        split ? shade(0xd8ab72, 0.92 + random() * 0.12) : shade(0x6b4c33, 0.8 + random() * 0.3),
+        [front[k], front[l], back[l], back[k]],
+      );
+    }
+    mesh.face(0xc49563, front);
+    mesh.face(0xc49563, back);
+  }
+}
+
+// --- Stone ------------------------------------------------------------------------------------
+const icosahedron = (() => {
+  const geometry = new THREE.IcosahedronGeometry(1, 1);
+  const p = geometry.getAttribute("position");
+  const triangles: Vertex[][] = [];
+  for (let i = 0; i < p.count; i += 3)
+    triangles.push([0, 1, 2].map((k): Vertex => [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]));
+  geometry.dispose();
+  return triangles;
+})();
+
+/** An irregular boulder with weathered faces and the odd patch of lichen. */
+export function rock3d(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  base: number,
+  width: number,
+  height: number,
+  depth: number,
+  seed: number,
+  color = 0x7a8076,
+) {
+  const random = rng(seed);
+  const turn = random() * Math.PI * 2;
+  const cos = Math.cos(turn),
+    sin = Math.sin(turn);
+  // Displace shared vertices alike, keyed by their position.
+  const bumps = new Map<string, number>();
+  const bump = (v: Vertex) => {
+    const key = v.map((n) => n.toFixed(3)).join();
+    let b = bumps.get(key);
+    if (b === undefined) {
+      b = 0.78 + random() * 0.4;
+      bumps.set(key, b);
+    }
+    return b;
+  };
+  const place = (v: Vertex): Vertex => {
+    const b = bump(v);
+    const lx = v[0] * b * width,
+      lz = v[2] * b * depth;
+    const ly = Math.max(-0.25, v[1] * b) * height;
+    return [x + lx * cos - lz * sin, base + ly + 0.25 * height * 0.6, z + lx * sin + lz * cos];
+  };
+  for (const triangle of icosahedron) {
+    const vs = triangle.map(place);
+    const up = triangle.reduce((sum, v) => sum + v[1], 0) / 3;
+    let c = shade(color, 0.82 + random() * 0.3 + up * 0.08);
+    if (up > 0.35 && random() < 0.22) c = blend(c, 0x7b8a4e, 0.55);
+    else if (random() < 0.08) c = blend(c, 0xb9b8a6, 0.5);
+    mesh.face(c, vs);
+  }
+}
+
+function stonePile3d(mesh: Mesh, x: number, z: number, floor: number, count: number, seed: number) {
+  for (const [i, [dx, dz, r]] of [
+    [-0.14, 0.05, 0.19],
+    [0.13, 0.09, 0.15],
+    [0.04, -0.16, 0.12],
+  ]
+    .slice(0, count)
+    .entries())
+    rock3d(mesh, x + dx, z + dz, floor, r * 0.8, r * 0.42, r * 0.62, seed + i * 7, 0x8d9387);
+}
+
+// --- Trees --------------------------------------------------------------------------------------
+/** A tapered, ridged trunk from the ground to `top`. */
+function trunk(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  radius: number,
+  top: number,
+  seed: number,
+  bark: number,
+) {
+  const random = rng(seed);
+  const sides = 7;
+  const ring = (y: number, r: number) =>
+    Array.from({ length: sides }, (_, i): Vertex => {
+      const a = (i * 2 * Math.PI) / sides + seed;
+      return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    });
+  const rings = [ring(0, radius * 1.35), ring(top * 0.12, radius), ring(top, radius * 0.35)];
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      mesh.face(shade(bark, 0.72 + 0.45 * random()), [
+        rings[k][i],
+        rings[k][j],
+        rings[k + 1][j],
+        rings[k + 1][i],
+      ]);
+    }
+}
+
+const pineGreens = [
+  [0x2d5245, 0x386150, 0x44705a, 0x538064, 0x648f6b],
+  [0x2f5a4d, 0x3c6957, 0x497961, 0x5a896a, 0x6e9a72],
+  [0x31533f, 0x3d6249, 0x4a7153, 0x5b805d, 0x6c8f66],
+];
+/**
+ * A pine as tall as the canvas view's: drooping tiers of branches, each branch a ridged
+ * spray. Height and spread follow `pine()` in map-models.ts.
+ */
+export function pine3d(x: number, z: number, variation: number, tiers = 5) {
+  const mesh = new Mesh();
+  const size = 0.93 + (variation % 5) * 0.045;
+  const random = rng(variation + 1);
+  trunk(mesh, x, z, 0.07, 1.1 * size, variation, 0x6f4f37);
+  const greens = pineGreens[variation % pineGreens.length];
+  const turn = variation * 0.7;
+  // Fewer tiers keep the same outline: lowest skirt, spread and tip.
+  const k = 4 / (tiers - 1);
+  for (let tier = 0; tier < tiers; tier++) {
+    const base = (0.22 + tier * k * 0.2) * size;
+    const apex: Vertex = [x, base + (0.46 - tier * k * 0.04) * size, z];
+    const radius = (0.47 - tier * k * 0.085) * size;
+    const n = Math.round((14 - tier * k) * (tiers < 5 ? 0.8 : 1));
+    for (let i = 0; i < n; i++) {
+      const a = turn + tier * 0.4 + (i * 2 * Math.PI) / n + (random() - 0.5) * 0.25;
+      const reach = radius * (0.82 + random() * 0.32);
+      const tip: Vertex = [
+        x + Math.cos(a) * reach,
+        base - (0.03 + random() * 0.04) * size,
+        z + Math.sin(a) * reach,
+      ];
+      const side = (da: number): Vertex => [
+        x + Math.cos(a + da) * radius * 0.55,
+        base + 0.07 * size,
+        z + Math.sin(a + da) * radius * 0.55,
+      ];
+      const left = side(-Math.PI / n),
+        right = side(Math.PI / n);
+      const green = greens[Math.min(4, Math.round(tier * k) + (random() < 0.4 ? 1 : 0))];
+      mesh.face(shade(green, 0.92 + random() * 0.16), [apex, left, tip]);
+      mesh.face(shade(green, 1.04 + random() * 0.14), [apex, tip, right]);
+      if (tiers === 5) mesh.face(shade(greens[0], 0.75), [left, right, tip]);
+    }
+  }
+  return mesh;
+}
+
+/** A broadleaf tree for the surrounding forest: trunk and branches, with the crown apart. */
+export function broadleaf(seed: number) {
+  const random = rng(seed);
+  const wood = new Mesh();
+  const height = 0.95 + random() * 0.3;
+  trunk(wood, 0, 0, 0.06, height, seed, 0x857a6c);
+  const crown = new Mesh();
+  for (let b = 0; b < 3; b++) {
+    const a = (b * 2 * Math.PI) / 3 + random();
+    const from: Vertex = [0, height * (0.45 + b * 0.12), 0];
+    const to: Vertex = [Math.cos(a) * 0.28, height * (0.75 + random() * 0.15), Math.sin(a) * 0.28];
+    const w = 0.018;
+    wood.face(0x6f665a, [add(from, [w, 0, 0]), add(from, [-w, 0, 0]), to]);
+    wood.face(0x6f665a, [add(from, [0, 0, w]), add(from, [0, 0, -w]), to]);
+    rock3d(crown, to[0], to[2], to[1] - 0.12, 0.26, 0.42, 0.26, seed * 3 + b, 0xffffff);
+  }
+  rock3d(crown, 0, 0, height * 0.72, 0.3, 0.5, 0.3, seed * 5, 0xffffff);
+  return { wood, crown };
+}
+
+// --- Stumps and plots -------------------------------------------------------------------------
+function stump3d(mesh: Mesh, x: number, z: number, seed: number) {
+  const random = rng(seed);
+  const sides = 12,
+    height = 0.21;
+  const ring = (y: number, r: number, wobble: number[]) =>
+    Array.from({ length: sides }, (_, i): Vertex => {
+      const a = (i * 2 * Math.PI) / sides;
+      return [x + Math.cos(a) * r * wobble[i], y, z + Math.sin(a) * r * wobble[i]];
+    });
+  const wobble = Array.from({ length: sides }, () => 0.92 + random() * 0.14);
+  // The cut is a little slanted, as an axe leaves it.
+  const slant = (v: Vertex): Vertex => [v[0], v[1] + (v[0] - x) * 0.08, v[2]];
+  const rings = [
+    ring(0, 0.21, wobble),
+    ring(0.05, 0.165, wobble),
+    ring(height, 0.15, wobble).map(slant),
+  ];
+  for (let k = 0; k + 1 < rings.length; k++)
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      mesh.face(shade(0x7a5a3d, i % 2 ? 0.78 + random() * 0.15 : 1 + random() * 0.15), [
+        rings[k][i],
+        rings[k][j],
+        rings[k + 1][j],
+        rings[k + 1][i],
+      ]);
+    }
+  const top = rings[2];
+  endCap(mesh, top, slant([x, height, z]), [0, 1, 0]);
+  // Roots reach out into the ground.
+  for (let r = 0; r < 4; r++) {
+    const a = (r * Math.PI) / 2 + random() * 0.8;
+    const out: Vertex = [x + Math.cos(a) * 0.32, 0, z + Math.sin(a) * 0.32];
+    const l: Vertex = [x + Math.cos(a - 0.35) * 0.17, 0, z + Math.sin(a - 0.35) * 0.17];
+    const rr: Vertex = [x + Math.cos(a + 0.35) * 0.17, 0, z + Math.sin(a + 0.35) * 0.17];
+    const up: Vertex = [x + Math.cos(a) * 0.17, 0.08, z + Math.sin(a) * 0.17];
+    mesh.face(0x6b4e35, [l, up, out]);
+    mesh.face(0x76573a, [up, rr, out]);
+  }
+}
+
+/** The ground objects of one plot, as `plotModel` in map-models.ts shows them. */
+export function plotModel3d(plot: Plot, x: number, z: number, floor: number, seed: number) {
+  const mesh = new Mesh();
+  if (plot.timber === "Stump") stump3d(mesh, x, z, seed);
+  logPile3d(mesh, x, z, floor, plot.stock.logs, seed * 13);
+  firewood3d(mesh, x, z, floor, plot.stock.firewood, seed * 17);
+  if (plot.rawStone) {
+    const size = plot.rawStone > 2 ? 0.41 : 0.31;
+    rock3d(mesh, x, z, floor - 0.02, size * 0.85, size * 0.75, size * 0.7, seed * 19);
+  }
+  if (plot.stock.stone) stonePile3d(mesh, x, z, floor, 3, seed * 23);
+  return siteModel3d(plot.site, x, z, seed, mesh);
+}
+
+// --- Roofs ------------------------------------------------------------------------------------
+/**
+ * A gabled roof of overlapping shingles, its ridge along z at the middle of `width`.
+ * Each shingle lifts at its butt, so the courses cast a line of shade.
+ */
+export function shingleRoof(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  eaves: number,
+  rise: number,
+  color: number,
+  seed: number,
+  shingle = 0.1,
+) {
+  const random = rng(seed);
+  const half = width / 2;
+  const slope = Math.hypot(half, rise);
+  const courses = Math.max(2, Math.round(slope / shingle));
+  const exposure = slope / courses;
+  for (const side of [-1, 1]) {
+    // From the eave (s = 0) up to the ridge (s = slope).
+    const eave = side < 0 ? x : x + width;
+    const inward = (half / slope) * -side,
+      upward = rise / slope;
+    // The outward normal of this slope.
+    const normal: Vertex = [(rise / slope) * side, half / slope, 0];
+    const at = (s: number, along: number, lift: number): Vertex => [
+      eave + inward * s + normal[0] * lift,
+      eaves + upward * s + normal[1] * lift,
+      z + along,
+    ];
+    for (let c = 0; c < courses; c++) {
+      const s0 = c * exposure,
+        s1 = Math.min(slope, s0 + exposure * 1.45);
+      let along = c % 2 ? -0.04 * random() - 0.02 : 0;
+      while (along < depth) {
+        const w = Math.min(depth - Math.max(0, along), 0.07 + random() * 0.06);
+        const a0 = Math.max(0, along),
+          a1 = Math.max(0, along) + w;
+        along = a1 + 0.004;
+        if (a1 - a0 < 0.015) continue;
+        const thick = 0.014;
+        const tone = shade(color, 0.78 + random() * 0.38);
+        const lowLeft = at(s0, a0, thick),
+          lowRight = at(s0, a1, thick);
+        mesh.face(tone, [lowLeft, lowRight, at(s1, a1, 0), at(s1, a0, 0)]);
+        mesh.face(shade(tone, 0.6), [at(s0, a0, 0), at(s0, a1, 0), lowRight, lowLeft]);
+      }
+    }
+  }
+  // A split-board ridge cap.
+  const peak = eaves + rise;
+  for (const side of [-1, 1])
+    mesh.face(shade(color, 0.7), [
+      [x + half, peak + 0.035, z - 0.02],
+      [x + half, peak + 0.035, z + depth + 0.02],
+      [x + half + side * 0.08, peak - 0.01, z + depth + 0.02],
+      [x + half + side * 0.08, peak - 0.01, z - 0.02],
+    ]);
+}
+
+/** Horizontal boards closing a gable triangle at depth `z`, inset from the roof edge. */
+function gable(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  width: number,
+  eaves: number,
+  rise: number,
+  seed: number,
+) {
+  const random = rng(seed);
+  const rows = 6;
+  for (let i = 0; i < rows; i++) {
+    const y0 = eaves + (rise * i) / rows,
+      y1 = eaves + (rise * (i + 1)) / rows - 0.008;
+    const w0 = (width / 2) * (1 - i / rows),
+      w1 = (width / 2) * (1 - (i + 1) / rows);
+    const mid = x + width / 2;
+    mesh.face(shade(0x8f6a46, 0.8 + random() * 0.3), [
+      [mid - w0, y0, z],
+      [mid + w0, y0, z],
+      [mid + w1, y1, z],
+      [mid - w1, y1, z],
+    ]);
+  }
+}
+
+// --- Outbuildings and gardens ---------------------------------------------------------------
+function gardenBed(
+  mesh: Mesh,
+  site: Extract<Plot["site"], { kind: "Garden" }>,
+  x: number,
+  z: number,
+  seed: number,
+) {
+  const random = rng(seed);
+  const soil = site.crop?.watered ? 0x4b3524 : 0x6d4f33;
+  // A raised bed of planks around tilled soil.
+  mesh.box(soil, x - 0.4, z - 0.36, 0, 0.8, 0.72, 0.06);
+  for (const [bx, bz, bw, bd] of [
+    [-0.44, -0.4, 0.88, 0.04],
+    [-0.44, 0.36, 0.88, 0.04],
+    [-0.44, -0.36, 0.04, 0.72],
+    [0.4, -0.36, 0.04, 0.72],
+  ])
+    mesh.box(shade(0x9a744c, 0.85 + random() * 0.25), x + bx, z + bz, 0, bw, bd, 0.085, "plank");
+  for (const row of [-0.24, 0, 0.24]) {
+    // A ridged furrow.
+    mesh.face(shade(soil, 1.15), [
+      [x - 0.38, 0.06, z + row - 0.07],
+      [x + 0.38, 0.06, z + row - 0.07],
+      [x + 0.38, 0.095, z + row],
+      [x - 0.38, 0.095, z + row],
+    ]);
+    mesh.face(shade(soil, 0.85), [
+      [x - 0.38, 0.095, z + row],
+      [x + 0.38, 0.095, z + row],
+      [x + 0.38, 0.06, z + row + 0.07],
+      [x - 0.38, 0.06, z + row + 0.07],
+    ]);
+    if (!site.crop) continue;
+    const squash = site.crop.variety === "squash";
+    for (const col of [-0.24, 0, 0.24]) {
+      const size = 0.045 + site.crop.days * (squash ? 0.012 : 0.017);
+      const cx = x + col + (random() - 0.5) * 0.03,
+        cz = z + row + (random() - 0.5) * 0.03;
+      const leaves = squash ? 5 : 7;
+      for (let leaf = 0; leaf < leaves; leaf++) {
+        const a = (leaf * 2 * Math.PI) / leaves + random() * 0.5,
+          reach = size * (squash ? 1.9 : 1.5) * (0.8 + random() * 0.4);
+        const dx = Math.cos(a) * reach,
+          dz = Math.sin(a) * reach;
+        const lift = squash ? 0.04 + size * 0.4 : 0.06 + size * 1.2;
+        const green = leaf % 2 ? 0x6f9444 : 0x527a39;
+        mesh.face(shade(green, 0.9 + random() * 0.25), [
+          [cx, 0.1, cz],
+          [cx + dx * 0.5 + dz * 0.35, 0.1 + lift, cz + dz * 0.5 - dx * 0.35],
+          [cx + dx, 0.1 + lift * 0.7, cz + dz],
+          [cx + dx * 0.5 - dz * 0.35, 0.1 + lift, cz + dz * 0.5 + dx * 0.35],
+        ]);
+      }
+      if (squash && site.crop.days >= 2) {
+        const r = 0.02 + site.crop.days * 0.012;
+        mesh.round(0xd88a2c, cx + 0.05, cz + 0.04, 0.09, r, r * 0.8, r * 1.1, 8, 0);
+      } else if (!squash && site.crop.days >= 1)
+        mesh.round(0xe6d8c6, cx, cz, 0.085, 0.025, 0.02, 0.03, 6, 0);
+    }
+  }
+}
+
+function stoneRing(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  radius: number,
+  courses: number,
+  seed: number,
+) {
+  const random = rng(seed);
+  const n = 12;
+  for (let c = 0; c < courses; c++)
+    for (let i = 0; i < n; i++) {
+      const a0 = ((i + (c % 2) * 0.5) * 2 * Math.PI) / n,
+        a1 = a0 + (2 * Math.PI) / n - 0.05;
+      const y0 = c * 0.1,
+        y1 = y0 + 0.095;
+      const ring = (a: number, r: number, y: number): Vertex => [
+        x + Math.cos(a) * r,
+        y,
+        z + Math.sin(a) * r,
+      ];
+      const out = radius,
+        inner = radius - 0.09;
+      const tone = shade(0x8f9284, 0.78 + random() * 0.35);
+      mesh.face(tone, [ring(a0, out, y0), ring(a1, out, y0), ring(a1, out, y1), ring(a0, out, y1)]);
+      mesh.face(shade(tone, 1.08), [
+        ring(a0, out, y1),
+        ring(a1, out, y1),
+        ring(a1, inner, y1),
+        ring(a0, inner, y1),
+      ]);
+      mesh.face(shade(tone, 0.7), [
+        ring(a0, inner, y0),
+        ring(a1, inner, y0),
+        ring(a1, inner, y1),
+        ring(a0, inner, y1),
+      ]);
+    }
+}
+
+function plankWalls(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  height: number,
+  seed: number,
+) {
+  const random = rng(seed);
+  const board = 0.07;
+  const run = (x0: number, z0: number, length: number, alongX: boolean) => {
+    for (let at = 0; at < length - 0.005; at += board) {
+      const bw = Math.min(board - 0.006, length - at);
+      mesh.box(
+        shade(0xae8558, 0.78 + random() * 0.34),
+        alongX ? x0 + at : x0,
+        alongX ? z0 : z0 + at,
+        0,
+        alongX ? bw : 0.03,
+        alongX ? 0.03 : bw,
+        height + (random() - 0.5) * 0.02,
+        "plank",
+      );
+    }
+  };
+  run(x, z, w, true);
+  run(x, z + d - 0.03, w, true);
+  run(x, z + 0.03, d - 0.06, false);
+  run(x + w - 0.03, z + 0.03, d - 0.06, false);
+}
+
+export function siteModel3d(
+  site: Plot["site"],
+  x: number,
+  z: number,
+  seed: number,
+  mesh = new Mesh(),
+) {
+  if (site && site.kind !== "Garden" && !site.complete && site.delivered) {
+    if (plans[site.kind].material === "logs")
+      logPile3d(mesh, x - 0.04, z - 0.12, 0, site.delivered, seed);
+    else stonePile3d(mesh, x, z + 0.1, 0, Math.min(3, site.delivered), seed);
+  }
+  if (site?.kind === "Garden") gardenBed(mesh, site, x, z, seed);
+  if (site?.kind === "Well" && site.complete) {
+    stoneRing(mesh, x, z, 0.33, 3, seed);
+    mesh.round(0x2f4a4b, x, z, 0.2, 0.25, 0.25, 0.005, 12);
+    for (const dx of [-0.29, 0.22])
+      mesh.box(0x795839, x + dx, z - 0.04, 0.29, 0.07, 0.08, 0.5, "log");
+    log3d(mesh, x - 0.33, z - 0.03, 0.56, 0.73, 0.05, true, seed);
+    mesh.box(0xc6aa76, x + 0.03, z + 0.0, 0.27, 0.012, 0.012, 0.32);
+    mesh.round(0x86613f, x + 0.03, z + 0.01, 0.2, 0.07, 0.085, 0.1, 10, 0, "plank");
+    mesh.round(0x504a3e, x + 0.03, z + 0.01, 0.3, 0.085, 0.085, 0.015, 10);
+    mesh.box(0x6c4e34, x + 0.4, z, 0.58, 0.045, 0.05, 0.14);
+    shingleRoof(mesh, x - 0.42, z - 0.3, 0.84, 0.6, 0.78, 0.2, 0x7f5f45, seed, 0.06);
+  }
+  if (site?.kind === "Covered woodpile" && site.complete) {
+    mesh.box(0x805b40, x - 0.36, z - 0.24, 0, 0.72, 0.48, 0.05, "plank");
+    for (const dx of [-0.34, 0.28])
+      for (const dz of [-0.22, 0.16])
+        mesh.box(0x816347, x + dx, z + dz, 0.05, 0.06, 0.06, 0.45, "log");
+    for (let i = 0; i < Math.min(12, site.stored); i++)
+      log3d(
+        mesh,
+        x - 0.24 + (i % 4) * 0.135,
+        z - 0.2,
+        0.05 + Math.floor(i / 4) * 0.1,
+        0.4,
+        0.055,
+        false,
+        seed + i,
+      );
+    shingleRoof(mesh, x - 0.43, z - 0.31, 0.86, 0.63, 0.48, 0.15, 0x86634a, seed, 0.07);
+  }
+  if (site?.kind === "Pantry" && site.complete) {
+    plankWalls(mesh, x - 0.31, z - 0.29, 0.62, 0.58, 0.43, seed);
+    mesh.box(0x5c4938, x - 0.09, z + 0.29, 0, 0.18, 0.02, 0.34, "plank");
+    mesh.box(0x2f2a24, x + 0.05, z + 0.312, 0.17, 0.02, 0.01, 0.02);
+    gable(mesh, x - 0.31, z - 0.29, 0.62, 0.43, 0.24, seed);
+    gable(mesh, x - 0.31, z + 0.29, 0.62, 0.43, 0.24, seed + 1);
+    shingleRoof(mesh, x - 0.38, z - 0.36, 0.76, 0.72, 0.42, 0.26, 0x79604d, seed, 0.07);
+    if (site.stored) mesh.round(0xc5a46c, x - 0.22, z + 0.37, 0, 0.09, 0.06, 0.12, 7);
+  }
+  return mesh;
+}
+
+// --- The cabin --------------------------------------------------------------------------------
+/** Materials delivered to a cabin but not yet built into a stage, beside its door. */
+export function cabinPiles3d(cabin: Cabin) {
+  const mesh = new Mesh();
+  const seed = cabin.origin.x * 31 + cabin.origin.y * 7;
+  const [lx, , lz] = pileSpot(cabin, "logs");
+  const [sx, , sz] = pileSpot(cabin, "stone");
+  const south = cabin.facing === "south";
+  if (south) logPile3d(mesh, lx, lz, 0, cabin.unused("logs"), seed, true);
+  else logPile3d(mesh, lx - 0.15, lz - 0.16, 0, cabin.unused("logs"), seed, false);
+  stonePile3d(mesh, sx, sz, 0, cabin.unused("stone"), seed);
+  return mesh;
+}
+
+/**
+ * The cabin as built so far: footings, sills and floor, notched log walls with daubed
+ * joints, a shingled roof with log gables, a plank door, a paned window and a stone
+ * chimney. With `inside`, the walls drop away so the room shows, as in the canvas view.
+ */
+export function cabinModel3d(cabin: Cabin, inside: boolean) {
+  const mesh = new Mesh();
+  mesh.place = cabinPlace(cabin);
+  const seed = cabin.origin.x * 37 + cabin.origin.y * 11;
+  const random = rng(seed);
+  const x = cabin.origin.x + 0.12,
+    z = cabin.origin.y + 0.13;
+  const w = footprint.width - 0.24,
+    d = footprint.height - 0.26;
+  const floor = 0.12;
+  if (!cabin.stage) return mesh;
+  for (const dx of [0, w / 2 - 0.12, w - 0.24])
+    for (const dz of [0, d - 0.24])
+      rock3d(
+        mesh,
+        x + dx + 0.12,
+        z + dz + 0.12,
+        -0.03,
+        0.15,
+        0.1,
+        0.14,
+        seed + dx * 10 + dz * 3,
+        0x9d9888,
+      );
+  log3d(mesh, x - 0.04, z + 0.07, 0.04, w + 0.08, 0.04, true, seed + 1);
+  log3d(mesh, x - 0.04, z + d - 0.07, 0.04, w + 0.08, 0.04, true, seed + 2);
+  log3d(mesh, x + 0.075, z, 0.04, d, 0.04, false, seed + 3);
+  log3d(mesh, x + w - 0.075, z, 0.04, d, 0.04, false, seed + 4);
+  const planks = 14;
+  for (let i = 0; i < planks; i++)
+    mesh.box(
+      shade(0xb88755, 0.84 + random() * 0.3),
+      x + (i * w) / planks,
+      z + 0.05,
+      0.08,
+      w / planks - 0.01,
+      d - 0.1,
+      floor - 0.08 + random() * 0.006,
+      "plank",
+    );
+  if (!cabin.walled) return mesh;
+
+  // Logs on the long walls and the short walls sit half a log apart, crossing at the
+  // corners in notches with their ends standing proud.
+  const r = 0.054,
+    step = 0.108,
+    proud = 0.07;
+  const doorFrom = x + w * 0.39,
+    doorTo = x + w * 0.61,
+    windowFrom = x + 0.28,
+    windowTo = x + 0.65;
+  const door = { from: doorFrom, to: doorTo, low: floor, high: floor + 7 * step };
+  const pane = { from: windowFrom, to: windowTo, low: floor + 2 * step, high: floor + 6 * step };
+  const openings = [door, pane];
+  // In cutaway the wall nearest the camera drops to the sill and the side walls to knee height.
+  const limit = { rear: 0.805, side: inside ? 0.29 : 0.805, front: inside ? 0.085 : 0.805 };
+  const below = (base: number, height: number) => base + r < floor + height;
+  const bark = 0x86623f;
+  const longWall = (zc: number, height: number, front: boolean) => {
+    for (let k = 0; k < 8; k++) {
+      const base = floor + k * step;
+      if (!below(base, height)) break;
+      let start = x - proud;
+      const cuts = front
+        ? openings.filter((o) => base + 2 * r - o.low > 0.02 && o.high - base > 0.02)
+        : [];
+      for (const cut of [...cuts.sort((a, b) => a.from - b.from), { from: x + w + proud, to: 0 }]) {
+        const length = cut.from - start;
+        if (length > 0.04)
+          log3d(
+            mesh,
+            start,
+            zc,
+            base,
+            length,
+            r,
+            true,
+            seed + k * 5 + start * 3,
+            [true, true],
+            bark,
+          );
+        start = Math.max(start, cut.to);
+      }
+    }
+  };
+  const shortWall = (xc: number, height: number) => {
+    for (let k = 0; k < 7; k++) {
+      const base = floor + step / 2 + k * step;
+      if (!below(base, height)) break;
+      log3d(
+        mesh,
+        xc,
+        z - proud,
+        base,
+        d + 2 * proud,
+        r,
+        false,
+        seed + k * 7 + xc,
+        [true, true],
+        bark,
+      );
+    }
+  };
+  const rearZ = z + 0.075,
+    frontZ = z + d - 0.075;
+  longWall(rearZ, limit.rear, false);
+  longWall(frontZ, limit.front, true);
+  shortWall(x + 0.075, limit.side);
+  shortWall(x + w - 0.075, limit.side);
+  if (cabin.sealed) {
+    // Pale daub fills the joints behind the logs.
+    const daub = 0xcdb894;
+    const top = (height: number) => Math.min(0.805, height + 0.03);
+    mesh.box(daub, x, rearZ - 0.03, floor, w, 0.06, top(limit.rear));
+    for (const xc of [x + 0.075, x + w - 0.075])
+      mesh.box(daub, xc - 0.03, z + 0.075, floor, 0.06, d - 0.15, top(limit.side));
+    const frontTop = top(limit.front);
+    let start = x;
+    for (const cut of [pane, door, { from: x + w, to: x + w, low: 0, high: 0 }]) {
+      if (cut.from > start)
+        mesh.box(daub, start, frontZ - 0.03, floor, cut.from - start, 0.06, frontTop);
+      if (cut.high > cut.low) {
+        if (cut.low > floor)
+          mesh.box(
+            daub,
+            cut.from,
+            frontZ - 0.03,
+            floor,
+            cut.to - cut.from,
+            0.06,
+            Math.min(frontTop, cut.low - floor),
+          );
+        if (floor + frontTop > cut.high)
+          mesh.box(
+            daub,
+            cut.from,
+            frontZ - 0.03,
+            cut.high,
+            cut.to - cut.from,
+            0.06,
+            floor + frontTop - cut.high,
+          );
+      }
+      start = cut.to;
+    }
+    // A flat stone step before the door.
+    rock3d(mesh, x + w * 0.5, z + d + 0.1, -0.03, 0.2, 0.08, 0.11, seed + 9, 0x918672);
+  }
+  const front = z + d;
+  if (cabin.sealed && !inside) {
+    // A board-and-batten door with a Z brace and iron strap hinges.
+    const boards = 5;
+    for (let b = 0; b < boards; b++)
+      mesh.box(
+        shade(0x775436, 0.86 + random() * 0.25),
+        doorFrom + 0.01 + ((doorTo - doorFrom - 0.02) * b) / boards,
+        front - 0.07,
+        floor,
+        (doorTo - doorFrom - 0.02) / boards - 0.006,
+        0.04,
+        0.74,
+        "plank",
+      );
+    for (const y of [floor + 0.12, floor + 0.6]) {
+      mesh.box(
+        0x6a4a30,
+        doorFrom + 0.02,
+        front - 0.035,
+        y,
+        doorTo - doorFrom - 0.04,
+        0.02,
+        0.05,
+        "plank",
+      );
+      mesh.box(0x2d2a26, doorFrom - 0.005, front - 0.03, y + 0.01, 0.16, 0.012, 0.03);
+    }
+    const brace: Vertex[] = [
+      [doorFrom + 0.03, floor + 0.17, front - 0.022],
+      [doorFrom + 0.08, floor + 0.17, front - 0.022],
+      [doorTo - 0.03, floor + 0.6, front - 0.022],
+      [doorTo - 0.08, floor + 0.6, front - 0.022],
+    ];
+    mesh.face(0x6a4a30, brace);
+    mesh.box(0x3a332b, doorTo - 0.07, front - 0.025, floor + 0.38, 0.03, 0.02, 0.05);
+    // A four-pane window in a plank frame, with a sill board.
+    const { low, high } = pane;
+    mesh.box(0x2f3a3e, windowFrom, front - 0.08, low, windowTo - windowFrom, 0.02, high - low);
+    for (const [fx, fy, fw, fh] of [
+      [windowFrom, low, windowTo - windowFrom, 0.035],
+      [windowFrom, high - 0.035, windowTo - windowFrom, 0.035],
+      [windowFrom, low, 0.035, high - low],
+      [windowTo - 0.035, low, 0.035, high - low],
+      [(windowFrom + windowTo) / 2 - 0.012, low, 0.024, high - low],
+      [windowFrom, (low + high) / 2 - 0.012, windowTo - windowFrom, 0.024],
+    ])
+      mesh.box(0x6e5438, fx, front - 0.09, fy, fw, 0.05, fh, "plank");
+    mesh.box(
+      0x8d6947,
+      windowFrom - 0.04,
+      front - 0.1,
+      low - 0.03,
+      windowTo - windowFrom + 0.08,
+      0.1,
+      0.03,
+      "plank",
+    );
+  }
+  if (!cabin.roofed) return mesh;
+  const eaves = 0.98,
+    rise = 0.59,
+    roofX = x - 0.12,
+    roofWidth = w + 0.24;
+  const chimneyX = cabin.origin.x + 0.12 + footprint.width - 0.24 - 0.6,
+    chimneyZ = cabin.origin.y + 0.13 + 0.2;
+  if (inside) {
+    // A single rear truss marks the roof stage without covering the room.
+    const ridge = x + w / 2;
+    for (const edge of [x, x + w])
+      mesh.face(0x805d3c, [
+        [ridge, 1.48 - 0.06, rearZ],
+        [edge, 0.98 - 0.06, rearZ],
+        [edge, 0.98, rearZ],
+        [ridge, 1.48, rearZ],
+      ]);
+    if (cabin.complete)
+      cabinInterior(mesh, x, z, chimneyX, chimneyZ, floor, cabin.hearth.lit, seed);
+    return mesh;
+  }
+  gable(mesh, x, z + 0.02, w, eaves - 0.04, rise - 0.06, seed + 5);
+  gable(mesh, x, z + d - 0.02, w, eaves - 0.04, rise - 0.06, seed + 6);
+  shingleRoof(mesh, roofX, z - 0.1, roofWidth, d + 0.2, eaves, rise, 0x8d6447, seed);
+  if (!cabin.complete) return mesh;
+  // A dry-stone chimney stack rising through the east slope.
+  for (let y = 1.12, course = 0; y < 1.92; y += 0.08, course++) {
+    const j = (random() - 0.5) * 0.02;
+    mesh.box(
+      shade(0x9a9888, 0.8 + random() * 0.3),
+      chimneyX - j,
+      chimneyZ + j,
+      y,
+      0.38 + (course % 2) * 0.02,
+      0.35 - (course % 2) * 0.02,
+      0.078,
+      "stone",
+    );
+  }
+  mesh.box(0xaaa792, chimneyX - 0.04, chimneyZ - 0.04, 1.92, 0.46, 0.43, 0.07, "stone");
+  mesh.box(0x2a2a27, chimneyX + 0.05, chimneyZ + 0.05, 1.99, 0.28, 0.25, 0.004);
+  return mesh;
+}
+
+function cabinInterior(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  chimneyX: number,
+  chimneyZ: number,
+  floor: number,
+  lit: boolean,
+  seed: number,
+) {
+  for (const dx of [0.24, 0.94])
+    mesh.box(0x70533a, x + dx, z + 0.22, floor, 0.1, 0.25, 0.22, "log");
+  mesh.box(0xab845d, x + 0.18, z + 0.19, floor + 0.22, 0.94, 0.31, 0.065, "plank");
+  const random = rng(seed + 3);
+  for (let y = floor, course = 0; y < floor + 0.6; y += 0.1, course++)
+    mesh.box(
+      shade(0x909081, 0.82 + random() * 0.3),
+      chimneyX + (course % 2) * 0.01,
+      chimneyZ,
+      y,
+      0.37,
+      0.35,
+      0.098,
+      "stone",
+    );
+  mesh.box(0x77766a, chimneyX - 0.1, chimneyZ + 0.23, floor, 0.57, 0.38, 0.22, "stone");
+  mesh.box(0x989486, chimneyX - 0.07, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24, "stone");
+  mesh.box(0x989486, chimneyX + 0.35, chimneyZ + 0.32, 0.34, 0.1, 0.18, 0.24, "stone");
+  mesh.box(0xa39c89, chimneyX - 0.09, chimneyZ + 0.29, 0.58, 0.56, 0.22, 0.1, "stone");
+  mesh.box(0x3d3930, chimneyX + 0.03, chimneyZ + 0.35, 0.34, 0.32, 0.04, 0.21);
+  log3d(mesh, chimneyX + 0.04, chimneyZ + 0.45, 0.34, 0.28, 0.035, true, seed);
+  if (lit) mesh.round(0xffaf49, chimneyX + 0.18, chimneyZ + 0.43, 0.37, 0.12, 0.01, 0.2, 5);
+}
+
+// --- The settler -------------------------------------------------------------------------------
+export type Pose = "idle" | "walk" | "carry" | "chop" | "lift";
+
+/**
+ * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
+ * the figure can walk, carry a load and swing an axe. Faces +z.
+ */
+const figureMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  side: THREE.DoubleSide,
+});
+export function settlerRig() {
+  const part = (build: (mesh: Mesh) => void) => {
+    const mesh = new Mesh();
+    build(mesh);
+    const object = new THREE.Mesh(geometryOf([mesh]), figureMaterial);
+    object.castShadow = true;
+    object.userData.settler = true;
+    return object;
+  };
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  const hipY = 0.16;
+  const legs = [-0.042, 0.042].map((dx) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(dx, hipY, 0);
+    pivot.add(
+      part((m) => {
+        m.box(0x4a4236, -0.032, -0.032, -hipY + 0.035, 0.064, 0.064, hipY - 0.035);
+        m.box(0x2e261e, -0.036, -0.04, -hipY, 0.072, 0.1, 0.045);
+      }),
+    );
+    body.add(pivot);
+    return pivot;
+  });
+  const torso = new THREE.Group();
+  torso.position.y = hipY;
+  body.add(torso);
+  torso.add(
+    part((m) => {
+      m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
+      m.round(0x3b3027, 0, 0, 0.0, 0.103, 0.104, 0.03, 8);
+      m.box(0x5b4a38, -0.07, 0.085, 0.04, 0.02, 0.015, 0.16);
+      m.box(0x5b4a38, 0.05, 0.085, 0.04, 0.02, 0.015, 0.16);
+      m.round(0xd6a36f, 0, 0, 0.2, 0.05, 0.045, 0.035, 7);
+    }),
+  );
+  const head = part((m) => {
+    m.round(0xe0ae7c, 0, 0, 0.235, 0.075, 0.07, 0.1, 8);
+    m.round(0x6b4a2e, 0, 0.012, 0.225, 0.07, 0.066, 0.04, 8);
+    for (const dx of [-0.025, 0.025]) m.box(0x2a2018, dx - 0.007, 0.066, 0.3, 0.014, 0.01, 0.012);
+    m.round(0x684e34, 0, 0, 0.32, 0.15, 0.15, 0.018, 12);
+    m.round(0x7d5e3c, 0, 0, 0.338, 0.085, 0.07, 0.07, 10);
+    m.round(0x3f3025, 0, 0, 0.338, 0.086, 0.084, 0.015, 10);
+  });
+  torso.add(head);
+  const arms = [-1, 1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.125, 0.18, 0);
+    pivot.add(
+      part((m) => {
+        m.box(0xa84a2c, -0.025, -0.025, -0.15, 0.05, 0.05, 0.155);
+        m.round(0xe0ae7c, 0, 0, -0.19, 0.026, 0.03, 0.04, 6);
+      }),
+    );
+    torso.add(pivot);
+    return pivot;
+  });
+  // The axe sits in the right hand and swings with the arm.
+  const axe = part((m) => {
+    m.box(0x9c7a4e, -0.01, -0.01, -0.33, 0.02, 0.02, 0.32);
+    m.face(0x8a8f92, [
+      [0, -0.34, -0.035],
+      [0, -0.34, 0.05],
+      [0, -0.26, 0.07],
+      [0, -0.27, -0.01],
+    ]);
+  });
+  axe.position.set(0, -0.16, 0.02);
+  axe.rotation.x = -Math.PI / 2;
+  arms[1].add(axe);
+  const carried = {
+    logs: part((m) => {
+      log3d(m, -0.15, 0.06, 0.1, 0.3, 0.04, true, 3);
+      log3d(m, -0.14, 0.08, 0.17, 0.28, 0.035, true, 5);
+    }),
+    stone: part((m) => rock3d(m, 0, 0.11, 0.1, 0.08, 0.06, 0.07, 9)),
+    firewood: part((m) => {
+      for (let i = 0; i < 3; i++)
+        log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
+    }),
+    sack: part((m) => m.round(0xb59a6a, 0, 0.11, 0.07, 0.075, 0.05, 0.13, 8)),
+    water: part((m) => {
+      m.round(0x86613f, 0, 0.12, 0.08, 0.06, 0.07, 0.1, 10, 0, "plank");
+      m.round(0x355e66, 0, 0.12, 0.18, 0.068, 0.068, 0.004, 10);
+    }),
+  };
+  for (const item of Object.values(carried)) {
+    item.visible = false;
+    torso.add(item);
+  }
+  let phase = 0;
+  /** Set the joints for a pose. `t` runs through a timed pose; `stride` is the walk's swing. */
+  function pose(name: Pose, t: number, stride: number, distance: number) {
+    phase += distance * 22;
+    const swing = Math.sin(phase) * stride;
+    body.position.y = Math.abs(Math.cos(phase)) * 0.012 * stride;
+    legs[0].rotation.x = swing * 0.7;
+    legs[1].rotation.x = -swing * 0.7;
+    arms[0].rotation.set(-swing * 0.6, 0, -0.08);
+    arms[1].rotation.set(swing * 0.6, 0, 0.08);
+    torso.rotation.x = 0;
+    body.position.z = 0;
+    axe.visible = false;
+    if (name === "carry") {
+      arms[0].rotation.set(-1.15, 0, 0.25);
+      arms[1].rotation.set(-1.15, 0, -0.25);
+    } else if (name === "chop") {
+      // Two swings: raise over the shoulder, then strike down and forward.
+      axe.visible = true;
+      const swingT = (t * 2) % 1;
+      const raise = swingT < 0.55 ? swingT / 0.55 : 1 - (swingT - 0.55) / 0.45;
+      const arm = -0.5 - raise * 2.3;
+      arms[0].rotation.set(arm, 0, 0.3);
+      arms[1].rotation.set(arm, 0, -0.3);
+      torso.rotation.x = 0.35 - raise * 0.45;
+    } else if (name === "lift") {
+      const bend = Math.sin(Math.min(1, t) * Math.PI);
+      torso.rotation.x = bend * 0.7;
+      body.position.y = -bend * 0.04;
+      legs[0].rotation.x = legs[1].rotation.x = -bend * 0.35;
+      arms[0].rotation.set(-bend * 0.9, 0, -0.1);
+      arms[1].rotation.set(-bend * 0.9, 0, 0.1);
+    }
+  }
+  function carry(material: keyof typeof carried | undefined) {
+    for (const [name, item] of Object.entries(carried)) item.visible = name === material;
+  }
+  return { root, pose, carry };
+}

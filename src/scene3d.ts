@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import { cameraButtons } from "./camera-controls";
 import { currentLight } from "./daylight";
-import { CameraRig } from "./scene3d-rig";
-import { startLight, startWorld3d } from "./scene3d-world";
+import { CameraRig, type Framing } from "./scene3d-rig";
+import { startEffects3d } from "./scene3d-effects";
+import { startGhost } from "./scene3d-ghost";
+import { startLabels } from "./scene3d-labels";
+import { startLight } from "./scene3d-light";
+import { plainLook, type SceneLook, sameLook } from "./scene3d-look";
+import { startRiver } from "./scene3d-river";
+import { buildTerrain } from "./scene3d-terrain";
+import { startWeather } from "./scene3d-weather";
+import { startWorld3d } from "./scene3d-world";
 import { type Homestead, land, type Point } from "./world";
 
 // The 3D map view, opt-in with ?view=3d. It draws the game in WebGL and turns pointer
@@ -54,7 +62,8 @@ export function startScene3d(
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
   terrain.append(canvas);
   document.body.classList.add("view-3d");
-  renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio, 2));
+  // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
+  renderer.setPixelRatio(software ? 0.5 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -62,8 +71,25 @@ export function startScene3d(
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
   const rig = new CameraRig(camera);
-  const light = startLight(scene);
-  const world = startWorld3d(scene, game, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
+  const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
+  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
+  const light = startLight(scene, plainLook);
+  const world = startWorld3d(scene, game, terrain3d.ground);
+  const ghost = startGhost(scene, game);
+  const labels = startLabels(terrain);
+  // Smoke alone redraws slowly, and slower still without a GPU.
+  const effects = startEffects3d(
+    scene,
+    game,
+    world,
+    labels,
+    terrain,
+    invalidate,
+    software ? 250 : 80,
+  );
+  const weather = startWeather(scene, software);
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -87,11 +113,18 @@ export function startScene3d(
   function tick(now: number) {
     frame = 0;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    // The settler's walk and work poses keep to the clock even when frames are slow
+    // (software WebGL), so they finish in real time rather than per frame.
+    const elapsed = last ? Math.min(1, (now - last) / 1000) : 1 / 60;
     last = now;
     let moving = applyHeld(dt);
     if (rig.step(dt)) moving = true;
-    if (world.animate(dt)) moving = true;
+    if (world.animate(elapsed)) moving = true;
+    if (river.animate(dt)) moving = true;
+    if (effects.animate()) moving = true;
+    if (weather.animate(dt)) moving = true;
     renderer.render(scene, camera);
+    labels.place(camera, canvas.clientWidth, canvas.clientHeight);
     if (moving) frame = requestAnimationFrame(tick);
     else last = 0;
   }
@@ -286,10 +319,29 @@ export function startScene3d(
   function sync() {
     world.sync();
     light.set(currentLight());
+    labels.sync(game);
+    effects.sync();
+    invalidate();
+  }
+  /** Dress the scene for a season and weather. */
+  let look = plainLook;
+  function setLook(next: SceneLook) {
+    if (sameLook(look, next)) return;
+    look = { ...next };
+    terrain3d.setLook(look);
+    river.setLook(look);
+    world.setLook(look);
+    light.setLook(look);
+    weather.setLook(look);
     invalidate();
   }
   function setHover(tile?: Point) {
     world.setHover(tile);
+    invalidate();
+  }
+  /** Show the placement plan, as the canvas view's setPreview. */
+  function setPreview(allowed: boolean | undefined, showModel: boolean) {
+    ghost.set(allowed, showModel);
     invalidate();
   }
   function setFocus(tile?: Point) {
@@ -318,16 +370,33 @@ export function startScene3d(
         return screenAt(tile.x + 0.5, 0, tile.y + 0.5);
       },
       camera: () => ({ ...rig.goal }),
+      /** Move the camera at once, such as to look away from a label. */
+      setCamera(framing: Partial<Framing>) {
+        Object.assign(rig.goal, framing);
+        rig.settle();
+        moved();
+      },
       objects: world.objects,
       route: world.routeVisible,
+      river: river.hook,
+      ghost: ghost.describe,
+      hearth: effects.hearthGlow,
+      /** The season and weather the scene shows, and how the ground, light and sky took it. */
+      look: () => ({ ...look, ...weather.look(), ground: terrain3d.look(), light: light.look() }),
+      /** Surface detail and what the settler is doing. */
+      detail: () => ({ ...terrain3d.detail(), pose: world.pose() }),
     },
   });
 
   moved();
   return {
     sync,
+    setLook,
     setHover,
     setFocus,
+    setPreview,
+    /** The hearths' point lights, one per lit hearth, brightening from dusk. */
+    hearthLights: effects.hearthLights,
     camera: { sync() {}, reveal, reset },
   };
 }

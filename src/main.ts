@@ -36,6 +36,7 @@ import { syncSiteProgress } from "./site-progress";
 import { positionTile } from "./map-camera";
 import { startCamera } from "./camera-controls";
 import { startScene3d, wants3d } from "./scene3d";
+import { lookOf } from "./scene3d-look";
 import {
   CAPACITY,
   COLS,
@@ -87,7 +88,10 @@ const mapCamera =
     () => game.position,
     () => landscape.paint(),
   );
-const effects = startEffects(game, element("tiles"), element("terrain"), () => landscape.paint());
+// The 3D view draws its own effects and labels.
+const effects = scene3d
+  ? undefined
+  : startEffects(game, element("tiles"), element("terrain"), () => landscape.paint());
 const landscape = startLandscape(game, () => campaign?.season, mapCamera.sync, effects);
 const buildKinds = buildChoices(!!spring, !!campaign);
 const renderBuildBar = startBuildBar(element("build-bar"), landscape.thumbnail, chooseBuilding);
@@ -261,7 +265,7 @@ tiles.addEventListener("click", (event) => {
 function hidePointerModel() {
   if (game.planning && showingModel) {
     showingModel = false;
-    landscape.setPreview(placeButton && !placeButton.disabled, false);
+    setPreview(placeButton && !placeButton.disabled, false);
     landscape.redraw();
   }
 }
@@ -462,10 +466,14 @@ function rotatePlan() {
   game.preview = placementOrigin("Cabin", pointer, game.planFacing);
   render();
 }
+function setPreview(allowed: boolean | undefined, showModel: boolean) {
+  landscape.setPreview(allowed, showModel);
+  scene3d?.setPreview(allowed, showModel);
+}
 function refreshPlan(showModel: boolean) {
   placeButton = renderMenu();
   showingModel = !!placeButton && showModel;
-  landscape.setPreview(placeButton && !placeButton.disabled, showingModel);
+  setPreview(placeButton && !placeButton.disabled, showingModel);
   for (const [i, cell] of cells.entries()) {
     const tile = { x: i % COLS, y: Math.floor(i / COLS) };
     const reason =
@@ -713,10 +721,11 @@ function render() {
     scene3d?.setHover();
   }
   showPointerTip();
-  syncSiteProgress(game, tiles);
+  if (!scene3d) syncSiteProgress(game, tiles);
   landscape.paint();
+  scene3d?.setLook(lookOf(campaign));
   scene3d?.sync();
-  effects.sync();
+  effects?.sync();
 }
 const panelToggle = element("panel-toggle");
 panelToggle.onclick = () => {
