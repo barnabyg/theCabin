@@ -58,6 +58,8 @@ function litColor(color: number, light: number) {
 export class Mesh {
   private faces: Face[] = [];
   private layer = 0;
+  /** Moves every vertex into place, such as turning a model about the vertical axis. */
+  place?: (vertex: Vertex) => Vertex;
 
   // Long intersecting solids can overlap even when their centre depths sort correctly.
   // Finish a surface before drawing components known to cover it from this camera.
@@ -65,7 +67,8 @@ export class Mesh {
     this.layer++;
   }
 
-  face(color: number, vertices: Vertex[], material?: Material) {
+  face(color: number, local: Vertex[], material?: Material) {
+    const vertices = this.place ? local.map(this.place) : local;
     const [a, b, c] = vertices;
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];

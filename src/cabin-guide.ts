@@ -21,7 +21,7 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const build = cabin.buildJob();
   if (!stage || !build) return { note: "Your cabin is built and the stone hearth is ready." };
 
-  const site = cabin.contains(game.position) ? game.position : cabin.origin;
+  const site = cabin.contains(game.position) ? game.position : cabin.deliverySpot;
   const at = (target: Point, walkLabel: string, job: Job, note: string): CabinStep => ({
     note,
     job: distance(game.position, target) ? { ...game.walkJob(target), label: walkLabel } : job,

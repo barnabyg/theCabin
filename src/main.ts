@@ -13,12 +13,13 @@ import { nextCabinStep } from "./cabin-guide";
 import {
   type Cabin,
   cabinStageCount,
-  footprint,
+  doorwayOffset,
   footprintTiles,
   fixedObstruction,
   withinFootprint,
   planSize,
   placementOrigin,
+  type Facing,
   clearable,
   nearestStorage,
   siteCleared,
@@ -86,7 +87,7 @@ function advanceHaul() {
   haul.advance(game);
   if (haul.finished || haul.paused) stopTimer();
   if (haul instanceof ClearArea && haul.finished) {
-    const own = blueprintAt(haul.origin);
+    const own = blueprintAt(haul.origin, haul.facing);
     if (own) {
       // The blueprint was reserved first, so hand straight over to the cabin guide.
       guidedCabin = own;
@@ -95,16 +96,17 @@ function advanceHaul() {
     } else {
       game.preview = { ...haul.origin };
       game.planKind = "Cabin";
+      game.planFacing = haul.facing;
     }
   }
   render();
 }
-function blueprintAt(origin: Point) {
-  return game.cabins.find((cabin) => !distance(cabin.origin, origin));
+function blueprintAt(origin: Point, facing: Facing) {
+  return game.cabins.find((cabin) => !distance(cabin.origin, origin) && cabin.facing === facing);
 }
 // Clear a reserved or previewed footprint, stacking its timber and stone at `storage`.
 function clearSite(storage: Point) {
-  haul = new ClearArea({ ...game.preview }, storage);
+  haul = new ClearArea({ ...game.preview }, storage, game.planFacing);
   game.planning = false;
   startHaul();
 }
@@ -191,7 +193,7 @@ function pointForTile(tile: EventTarget | null | undefined) {
 let placeButton: HTMLButtonElement | undefined;
 let showingModel = false;
 function previewTile(pointer: Point) {
-  const point = placementOrigin(game.planKind, pointer);
+  const point = placementOrigin(game.planKind, pointer, game.planFacing);
   if (showingModel && !distance(point, game.preview)) return;
   game.preview = point;
   refreshPlan(true);
@@ -225,7 +227,7 @@ const planTip = element("plan-tip");
 function showPlanTip(event?: MouseEvent) {
   planTip.hidden = !event || !game.planning || !showingModel;
   if (!event || planTip.hidden) return;
-  const blocked = obstructions(game, game.preview, planSize(game.planKind));
+  const blocked = obstructions(game, game.preview, planSize(game.planKind, game.planFacing));
   const reason = blocked[0] ?? (placeButton?.disabled ? "Not available now" : "Click to place");
   planTip.textContent = blocked.length > 1 ? `${reason} · +${blocked.length - 1} more` : reason;
   planTip.classList.toggle("blocked", !!placeButton?.disabled);
@@ -303,21 +305,29 @@ function renderMenu() {
   ] as const)
     button(menu, name, () => {
       game.preview = { ...site };
+      game.planFacing = "south";
       render();
     });
+  const size = planSize("Cabin", game.planFacing);
   paragraph(
     menu,
-    `Footprint · ${coordinate(game.preview)} · ${footprint.width} × ${footprint.height} tiles`,
+    `Footprint · ${coordinate(game.preview)} · ${size.width} × ${size.height} tiles · Door faces ${game.planFacing}`,
   );
-  const blocked = obstructions(game, game.preview);
+  button(menu, "Rotate", rotatePlan, false, {
+    detail: `Turn the door to face ${game.planFacing === "south" ? "east" : "south"} · R`,
+  });
+  const blocked = obstructions(game, game.preview, size);
   const clearingSite =
-    haul instanceof ClearArea && !haul.finished && !distance(game.preview, haul.origin);
+    haul instanceof ClearArea &&
+    !haul.finished &&
+    !distance(game.preview, haul.origin) &&
+    haul.facing === game.planFacing;
   paragraph(
     menu,
     blocked.join(" / ") || (clearingSite ? "Clearing order in progress" : "Footprint clear"),
   );
-  if (!clearingSite && clearable(game, game.preview)) {
-    const storage = game.storage ?? nearestStorage(game, game.preview);
+  if (!clearingSite && clearable(game, game.preview, size)) {
+    const storage = game.storage ?? nearestStorage(game, game.preview, size);
     if (storage) {
       paragraph(
         menu,
@@ -351,6 +361,14 @@ function renderMenu() {
   });
   return reserve;
 }
+// Turn the cabin about its doorway tile, keeping the footprint on buildable land.
+function rotatePlan() {
+  const door = doorwayOffset("Cabin", game.planFacing);
+  const pointer = { x: game.preview.x + door.x, y: game.preview.y + door.y };
+  game.planFacing = game.planFacing === "south" ? "east" : "south";
+  game.preview = placementOrigin("Cabin", pointer, game.planFacing);
+  render();
+}
 function refreshPlan(showModel: boolean) {
   placeButton = renderMenu();
   showingModel = !!placeButton && showModel;
@@ -358,7 +376,7 @@ function refreshPlan(showModel: boolean) {
   for (const [i, cell] of cells.entries()) {
     const tile = { x: i % COLS, y: Math.floor(i / COLS) };
     const reason =
-      game.planning && withinFootprint(game.preview, tile, planSize(game.planKind))
+      game.planning && withinFootprint(game.preview, tile, planSize(game.planKind, game.planFacing))
         ? obstructionAt(game, tile)
         : undefined;
     if (reason) cell.setAttribute("aria-description", `${reason} blocks this footprint`);
@@ -394,7 +412,7 @@ function renderCabinGuide() {
   element("cabin-heading").textContent = cabin.nextStage?.label ?? "Cabin complete";
   if (!siteCleared(game, cabin)) {
     // A blueprint reserved over trees or rock waits for its clearing order.
-    const storage = game.storage ?? nearestStorage(game, cabin.origin);
+    const storage = game.storage ?? nearestStorage(game, cabin.origin, cabin.size);
     element("cabin-instruction").textContent =
       "Fell the trees and break the rock on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
@@ -406,6 +424,7 @@ function renderCabinGuide() {
     cabinNext.onclick = () => {
       game.storage ??= { ...storage };
       game.preview = { ...cabin.origin };
+      game.planFacing = cabin.facing;
       clearSite(storage);
     };
     return;
@@ -432,13 +451,14 @@ function renderCabinGuide() {
 }
 function render() {
   if (haul instanceof ClearArea) {
-    const own = blueprintAt(haul.origin);
+    const own = blueprintAt(haul.origin, haul.facing);
+    const tiles = footprintTiles(haul.origin, haul.size);
     if (
       own
-        ? footprintTiles(haul.origin).some((tile) => fixedObstruction(game, tile, own))
+        ? tiles.some((tile) => fixedObstruction(game, tile, own))
         : haul.finished
-          ? obstructions(game, haul.origin).length > 0
-          : footprintTiles(haul.origin).some((tile) => fixedObstruction(game, tile))
+          ? obstructions(game, haul.origin, haul.size).length > 0
+          : tiles.some((tile) => fixedObstruction(game, tile))
     )
       haltHaul();
   }
@@ -610,6 +630,18 @@ window.addEventListener("keydown", (event) => {
     game.planning = false;
     render();
     element("build").focus();
+    return;
+  }
+  if (
+    game.planning &&
+    game.planKind === "Cabin" &&
+    event.key.toLowerCase() === "r" &&
+    !event.ctrlKey &&
+    !event.altKey &&
+    !event.metaKey
+  ) {
+    event.preventDefault();
+    rotatePlan();
     return;
   }
   if (trader?.inTown || (market && !game.daylight)) return;
