@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
 import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
-import type { Mesh, Vertex } from "./map-mesh";
-import { chimneyTop, placeOnCabin } from "./map-models";
+import type { Mesh, Vertex } from "./mesh";
+import { chimneyTop, placeOnCabin } from "./cabin-layout";
 import type { Outbuilding } from "./outbuilding";
 import { canvasTexture, geometryOf } from "./scene3d-common";
 import { cabinModel3d, cabinPiles3d, pine3d, plotModel3d } from "./scene3d-models";
@@ -388,4 +388,3 @@ export function startEffects3d(
 
   return { animate, sync, hearthLights, hearthGlow };
 }
-export type Effects3d = ReturnType<typeof startEffects3d>;

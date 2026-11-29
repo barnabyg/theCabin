@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { type Cabin, footprint } from "./cabin";
-import { Mesh, type Vertex } from "./map-mesh";
-import { cabinPlace, pileSpot } from "./map-models";
+import { Mesh, type Vertex } from "./mesh";
+import { cabinPlace, pileSpot } from "./cabin-layout";
 import { geometryOf } from "./scene3d-common";
 import { plans } from "./outbuilding";
 import type { Plot } from "./world";

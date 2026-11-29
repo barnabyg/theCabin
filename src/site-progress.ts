@@ -1,5 +1,5 @@
 import { buildingMaterials, cabinStageCount, siteCleared, type Cabin } from "./cabin";
-import type { Vertex } from "./map-mesh";
+import type { Vertex } from "./mesh";
 import { plans, type Outbuilding } from "./outbuilding";
 import { COLS, coordinate, type Homestead } from "./world";
 

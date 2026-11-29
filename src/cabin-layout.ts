@@ -1,5 +1,5 @@
 import { buildingMaterials, type Cabin, footprint } from "./cabin";
-import type { Vertex } from "./map-mesh";
+import type { Vertex } from "./mesh";
 import { coordinate, type Point } from "./world";
 
 // Where things stand on a cabin, shared by the 3D models, effects and ground marks.

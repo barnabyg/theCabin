@@ -27,7 +27,9 @@ test("the homestead fills a 1280 × 720 window under a slim top bar", async ({ p
   const board = await bounds(page, ".board");
   expect(board.y).toBeCloseTo(bar.y + bar.height, 0);
   expect(board.y + board.height).toBeGreaterThan(715);
-  expect(board.width / board.height).toBeCloseTo(16 / 9, 2);
+  // The scene fills the whole width; it no longer keeps a 16:9 shape.
+  expect(board.x).toBeCloseTo(0, 0);
+  expect(board.width).toBeCloseTo(1280, 0);
   // The panels float over the map rather than beside it.
   const notes = await bounds(page, "#field-notes");
   expect(overlaps(notes, board)).toBe(true);

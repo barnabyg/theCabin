@@ -213,8 +213,6 @@ main > #town {
 .map-panel {
   position: relative;
   min-height: 0;
-  /* Size the board from the space left in the window. */
-  container-type: size;
 }
 .card {
   background: #fcfaf0;
@@ -257,28 +255,23 @@ main > #town {
   background: rgba(35, 56, 46, 0.75);
   color: #fbf5df;
 }
-/* The board takes the largest 16:9 area that fits. */
+/* The scene fills the map area; the camera adapts to its shape. */
 .board {
-  position: relative;
-  width: min(100cqw, 100cqh * 16 / 9);
-  aspect-ratio: 16 / 9;
+  position: absolute;
+  inset: 0;
   background: #93a477;
   isolation: isolate;
   overflow: hidden;
 }
-#terrain,
-.viewport {
+#terrain {
   position: absolute;
   inset: 0;
 }
 /* The tile buttons stay in the DOM for keyboard and screen-reader use but are visually
    hidden and take no pointer input. The scene picks tiles for the pointer. */
-.viewport {
-  overflow: hidden;
-  pointer-events: none;
-}
 #tiles {
   position: absolute;
+  pointer-events: none;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -302,7 +295,7 @@ dl {
   font-size: 14px;
   margin-bottom: 0;
 }
-/* Read-only map overlays let pointer clicks through to the tiles beneath. */
+/* Read-only map overlays let pointer input through to the scene beneath. */
 .map-hud {
   position: absolute;
   left: var(--gap);
@@ -660,13 +653,14 @@ aside {
     margin: 0 0 var(--gap);
   }
   .map-panel {
-    container-type: normal;
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
   .board {
+    position: relative;
     width: 100%;
+    aspect-ratio: 16 / 9;
     border-radius: 7px;
   }
   .panel-head {

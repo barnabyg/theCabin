@@ -26,3 +26,4 @@ The map is a painted backdrop with sprites and `Mesh` models projected from one 
 - With the canvas gone, `main.js` is about 673 kB minified (190 kB gzipped), and about 2 MB of WebP art no longer ships.
 - Every Playwright test now runs in the 3D view on software WebGL, so the suite is slower than it was with the canvas view. Tests reach the hidden tile buttons by keyboard and the pointer through `window.__cabin3d.screenOf`.
 - Upgrading three.js is a deliberate change: bump both pins together and check the release notes for breaking changes.
+- The map area no longer keeps the painted backdrop's 16:9 shape: the scene fills whatever space the window leaves, and on boards narrower than 16:9 the camera widens its vertical field of view so the clearing's full width stays in view. Modules named after the canvas era were renamed: `map-mesh.ts` to `mesh.ts`, `map-models.ts` to `cabin-layout.ts` and `camera-controls.ts` to `camera-buttons.ts`.

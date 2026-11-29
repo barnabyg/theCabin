@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
-import { pileSpot } from "./map-models";
+import { pileSpot } from "./cabin-layout";
 import { canvasTexture, seeded } from "./scene3d-common";
 import type { LookParams } from "./scene3d-look";
 import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world";
