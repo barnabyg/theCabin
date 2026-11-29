@@ -1,6 +1,6 @@
-import type { Cabin } from "./cabin";
-import { footprint } from "./cabin";
+import { Cabin, footprint } from "./cabin";
 import { Mesh } from "./map-mesh";
+import { plans } from "./outbuilding";
 import { eyeX, type Vertex } from "./map-camera";
 import type { Plot, Point } from "./world";
 
@@ -251,18 +251,14 @@ function cabinInterior(
   if (lit) mesh.round(0xffaf49, chimneyX + 0.18, chimneyZ + 0.43, 0.34, 0.13, 0.01, 0.27, 5);
 }
 
-export function plotModel(plot: Plot, x: number, z: number, floor: number) {
+export function plotModel(plot: Plot, x: number, z: number, floor: number, site = plot.site) {
   const mesh = new Mesh();
   if (plot.timber === "Stump") {
     mesh.round(0x836242, x, z, 0, 0.2, 0.15, 0.21, 9);
     mesh.round(0xd2a775, x, z, 0.21, 0.15, 0.145, 0.025, 9);
     mesh.round(0xb28656, x, z, 0.235, 0.08, 0.08, 0.007, 9);
   }
-  for (let j = 0; j < Math.min(4, plot.stock.logs); j++) {
-    const dx = x + 0.04 + (j % 2) * 0.13,
-      dz = z + 0.05 + Math.floor(j / 2) * 0.18;
-    mesh.log(dx + 0.05, dz, floor, 0.32, 0.06, false);
-  }
+  logPile(mesh, x, z, floor, plot.stock.logs);
   for (let j = 0; j < Math.min(6, plot.stock.firewood); j++) {
     mesh.box(
       0xcb995e,
@@ -278,19 +274,73 @@ export function plotModel(plot: Plot, x: number, z: number, floor: number) {
     const size = plot.rawStone > 2 ? 0.41 : 0.31;
     mesh.round(0x747b71, x, z, floor, size, size * 0.73, size * 0.85, 7, 0.3, "stone");
   }
-  if (plot.stock.stone) {
-    for (const [dx, dz, r] of [
-      [-0.14, 0.05, 0.19],
-      [0.13, 0.09, 0.15],
-      [0.04, -0.16, 0.12],
-    ])
-      mesh.round(0x93998c, x + dx, z + dz, floor, r, r * 0.38, r * 0.7, 9, dx * 5, "stone");
-  }
+  if (plot.stock.stone) stonePile(mesh, x, z, floor, 3);
+  return siteModel(site, x, z, mesh);
+}
 
-  return siteModel(plot.site, x, z, mesh);
+/** Up to four logs laid in pairs, along the z axis unless `alongX`. */
+export function logPile(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  floor: number,
+  count: number,
+  alongX = false,
+) {
+  for (let j = 0; j < Math.min(4, count); j++) {
+    const across = 0.09 + (j % 2) * 0.13,
+      along = 0.05 + Math.floor(j / 2) * 0.18;
+    if (alongX) mesh.log(x + along - 0.16, z + across - 0.15, floor, 0.32, 0.06, true);
+    else mesh.log(x + across, z + along, floor, 0.32, 0.06, false);
+  }
+}
+/** Up to three stones heaped about a point. */
+export function stonePile(mesh: Mesh, x: number, z: number, floor: number, count: number) {
+  for (const [dx, dz, r] of [
+    [-0.14, 0.05, 0.19],
+    [0.13, 0.09, 0.15],
+    [0.04, -0.16, 0.12],
+  ].slice(0, count))
+    mesh.round(0x93998c, x + dx, z + dz, floor, r, r * 0.38, r * 0.7, 9, dx * 5, "stone");
+}
+
+// Delivered materials wait in front of the cabin, right of the doorway as seen from outside.
+// Points are in the south-facing model and turn with the cabin.
+const pileSpots = { logs: { dx: 1.95, dz: 1.97 }, stone: { dx: 2.62, dz: 1.98 } } as const;
+export function pileSpot(cabin: Cabin, material: keyof typeof pileSpots): Vertex {
+  const { dx, dz } = pileSpots[material];
+  return placeOnCabin(cabin, [cabin.origin.x + dx, 0, cabin.origin.y + dz]);
+}
+/** Materials delivered to a cabin but not yet built into a stage. */
+export function cabinPiles(cabin: Cabin) {
+  const mesh = new Mesh();
+  mesh.place = cabinPlace(cabin);
+  const { x, y } = cabin.origin;
+  const logs = pileSpots.logs,
+    stone = pileSpots.stone;
+  logPile(mesh, x + logs.dx, y + logs.dz, 0, cabin.unused("logs"), true);
+  stonePile(mesh, x + stone.dx, y + stone.dz, 0, cabin.unused("stone"));
+  return mesh;
+}
+
+/** The cabin as built, with the part its latest stage added grown to `t` of its height. */
+export function risingCabinModel(cabin: Cabin, inside: boolean, t: number) {
+  const mesh = cabinModel(cabin, inside);
+  if (t >= 1 || !cabin.stage) return mesh;
+  // Below the first stage the cabin is only ground marks, so every face is new.
+  const before = new Cabin(cabin.origin, cabin.facing);
+  before.stage = cabin.stage - 1;
+  before.hearth = cabin.hearth;
+  mesh.rise(before.stage ? cabinModel(before, inside) : new Mesh(), t);
+  return mesh;
 }
 
 export function siteModel(site: Plot["site"], x: number, z: number, mesh = new Mesh()) {
+  // Delivered materials heap on the front of an unfinished outbuilding's ground mark.
+  if (site && site.kind !== "Garden" && !site.complete && site.delivered) {
+    if (plans[site.kind].material === "logs") logPile(mesh, x - 0.04, z - 0.12, 0, site.delivered);
+    else stonePile(mesh, x, z + 0.1, 0, Math.min(3, site.delivered));
+  }
   if (site?.kind === "Garden") {
     mesh.box(site.crop?.watered ? 0x573f2b : 0x795939, x - 0.42, z - 0.38, 0, 0.84, 0.76, 0.045);
     for (const row of [-0.24, 0, 0.24]) {

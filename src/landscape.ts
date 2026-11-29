@@ -1,5 +1,6 @@
 import type { Campaign } from "./campaign";
 import {
+  buildingMaterials,
   Cabin,
   cabinStageCount,
   footprintTiles,
@@ -9,10 +10,19 @@ import {
 } from "./cabin";
 import { camera, cameraMatrix, eyeX, project, view } from "./map-camera";
 import { groundPath, markGround, paintMapCoordinates, paintTerrain } from "./map-terrain";
-import { cabinModel, pine, plotModel, settler, siteModel } from "./map-models";
+import {
+  cabinModel,
+  cabinPiles,
+  pileSpot,
+  pine,
+  plotModel,
+  risingCabinModel,
+  settler,
+  siteModel,
+} from "./map-models";
 import { loadMapArt, type MapArt } from "./map-art";
 import type { Effects } from "./effects";
-import { COLS, type Homestead, type Point, walkRoute } from "./world";
+import { COLS, coordinate, type Homestead, type Point, walkRoute } from "./world";
 
 function groundDisc(
   ctx: CanvasRenderingContext2D,
@@ -53,14 +63,28 @@ function finishedCabinModel(origin: Point, facing: Facing) {
   return cabinModel(cabin, false);
 }
 
+// Lets tests and tools read where unused materials lie, such as "K4 · 2 logs at L5".
+function pileLabel(cabin: Cabin) {
+  const parts = buildingMaterials
+    .filter((material) => cabin.unused(material))
+    .map((material) => {
+      const [x, , z] = pileSpot(cabin, material);
+      const tile = coordinate({ x: Math.floor(x), y: Math.floor(z) });
+      const count = cabin.unused(material);
+      return `${count} ${material === "logs" && count === 1 ? "log" : material} at ${tile}`;
+    });
+  return parts.length ? `${coordinate(cabin.origin)} · ${parts.join(", ")}` : "";
+}
+
 export function startLandscape(
   game: Homestead,
   currentSeason: () => Campaign["season"] | undefined,
   syncCamera: () => void,
-  effects?: Pick<Effects, "draw" | "falling">,
+  effects?: Pick<Effects, "draw" | "falling" | "rising">,
 ) {
-  const terrain = document.getElementById("terrain");
-  if (!terrain) throw new Error("Missing terrain container");
+  const container = document.getElementById("terrain");
+  if (!container) throw new Error("Missing terrain container");
+  const terrain: HTMLElement = container;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   terrain.append(canvas);
@@ -108,9 +132,20 @@ export function startLandscape(
       markGround(ctx, game.storage.x, game.storage.y, 1, 1, "rgba(93,180,187,.38)", "#94e1dc", 3);
     let floor = 0;
     let settlerDepth = Infinity;
+    const piles: string[] = [];
     for (const cabin of game.cabins) {
       const { x, y: z } = cabin.origin;
       const { width, height } = cabin.size;
+      const pile = pileLabel(cabin);
+      if (pile) {
+        piles.push(pile);
+        // The heaps lie outside the doorway wall, so they cover it unless it faces away.
+        const hidden = cabin.facing === "east" && x + width >= eyeX;
+        objects.push({
+          south: z + height - (hidden ? 0.13 : 0.11),
+          draw: () => cabinPiles(cabin).draw(ctx, art?.materials),
+        });
+      }
       if (cabin.stage) {
         const inside = cabin.contains(game.position);
         if (inside) floor = 0.13;
@@ -127,7 +162,8 @@ export function startLandscape(
           settlerDepth = Math.min(settlerDepth, south);
         objects.push({
           south,
-          draw: () => cabinModel(cabin, inside).draw(ctx, art?.materials),
+          draw: () =>
+            risingCabinModel(cabin, inside, effects?.rising(cabin) ?? 1).draw(ctx, art?.materials),
         });
       } else {
         markGround(ctx, x, z, width, height, "rgba(72,99,96,.38)", "#f5e5b6");
@@ -193,9 +229,21 @@ export function startLandscape(
         );
         if (cabin?.roofed && !cabin.contains(game.position)) continue;
         const south = cabin ? cabin.origin.y + cabin.size.height - 0.1 : z + 0.32;
+        const site = plot.site?.kind === "Garden" ? undefined : plot.site;
+        const growth = site && effects?.rising(site);
+        const raised = cabin ? 0.13 : 0;
         objects.push({
           south,
-          draw: () => plotModel(plot, x, z, cabin ? 0.13 : 0).draw(ctx, art?.materials),
+          draw: () => {
+            const mesh = plotModel(plot, x, z, raised);
+            // A finished outbuilding grows over the ground mark it replaces.
+            if (site && growth !== undefined)
+              mesh.rise(
+                plotModel(plot, x, z, raised, { ...site, complete: false, delivered: 0 }),
+                growth,
+              );
+            return mesh.draw(ctx, art?.materials);
+          },
         });
       }
     }
@@ -248,6 +296,7 @@ export function startLandscape(
         });
       }
     }
+    terrain.dataset.piles = piles.join("; ");
     hitRegions.length = 0;
     for (const { draw, tile } of objects.sort((a, b) => a.south - b.south))
       hitRegions.push({ outline: draw(), tile });
