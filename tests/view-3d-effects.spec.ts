@@ -112,6 +112,8 @@ test("reduced motion shows gains statically and skips the tree and chips", async
 
 test("labour makes no sound while muted", async ({ page }) => {
   await spyOnAudio(page);
+  // Hold the float in place; on slow software WebGL it could expire before the check.
+  await pausedClock(page);
   await page.goto("/?view=3d");
   await page.getByRole("button", { name: "Game sounds" }).click();
   await walkTo(page, "D4");
