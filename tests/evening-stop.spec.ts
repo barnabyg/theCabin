@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree, walkTo } from "./controls";
+import { action, fellTree, pausedClock, walkTo } from "./controls";
 
 // Making camp and Market day have no night to rest through, so a work order there stops with
 // an hour of daylight left, plus the walk to the tent, instead of working on into the dark.
@@ -8,17 +8,11 @@ const ticks = (page: Page, n: number) => page.clock.runFor(n * 320);
 const summary = (page: Page) => page.locator("#haul-summary");
 const resume = (page: Page) => page.getByRole("button", { name: "Resume work", exact: true });
 
-/** Freeze the page clock so the order's ticks run only when the test runs them. */
-async function pauseClock(page: Page) {
-  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-}
-
 test("Making camp stops a timber order an hour before dark, without starting the night", async ({
   page,
 }) => {
   const evening = "Evening · The work order stops an hour before dark. Make ready for the night.";
-  await pauseClock(page);
+  await pausedClock(page);
   await page.goto("/");
   // Pitch the tent at G6, then fell D4 and split one of its logs at camp, so the five-hour stump
   // no longer fits the day.
@@ -63,7 +57,7 @@ const marketKey = "the-cabin.market-day";
 
 /** Start Market day, save it, rewrite the saved homestead and reload into it. */
 async function setUpMarketDay(page: Page, edit: (homestead: Save) => void) {
-  await pauseClock(page);
+  await pausedClock(page);
   await page.goto("/?scenario=market");
   await action(page, /^Save market day/);
   const saved = JSON.parse(
