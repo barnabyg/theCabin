@@ -48,7 +48,7 @@ async function furnish(page: Page, site: "K4" | "D4") {
 }
 async function restart(page: Page) {
   await action(page, /Start again/);
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("10h 19m");
   await expect(page.locator("#load")).toContainText("Empty");
   await expect(page.getByText("4 coins", { exact: true })).toBeVisible();
   await selectTile(page, "D4");

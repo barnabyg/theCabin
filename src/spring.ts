@@ -1,7 +1,6 @@
 import type { Homestead } from "./world";
 
 export const springDays = 6;
-export const dailyMinutes = 360;
 
 export class Spring {
   constructor(readonly lastDay = springDays) {}

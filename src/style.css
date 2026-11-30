@@ -173,9 +173,26 @@ h1 {
 }
 .clock strong {
   font:
-    600 20px / 1.15 Georgia,
+    600 18px / 1.1 Georgia,
     serif;
   display: block;
+  white-space: nowrap;
+}
+.clock-face > .overline {
+  font-size: 10px;
+  white-space: nowrap;
+}
+/* The daylight left before sunset sits under the hour in a smaller line. */
+.daylight-left {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #d6d6bc;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.daylight-left .overline {
+  font-size: 10px;
 }
 #season-sounds {
   padding: 3px 9px;

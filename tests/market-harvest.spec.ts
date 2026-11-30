@@ -32,7 +32,7 @@ for (const portions of [1, 2]) {
     if (portions === 2)
       await expect(page.locator("#night")).toContainText("only 2 of the required 3 portions");
     await action(page, /^Start a fresh market day/);
-    await expect(page.locator("#clock")).toHaveText("4h 00m");
+    await expect(page.locator("#clock")).toHaveText("14h 31m");
   });
 }
 test("four minutes left is too late to finish sowing before sundown", async ({ page }) => {
@@ -49,11 +49,17 @@ test("four minutes left is too late to finish sowing before sundown", async ({ p
   await action(page, /^Draw well water/);
   await action(page, /^Set down load/);
   await walkTo(page, "G6");
-  for (let trip = 0; trip < 5; trip++) {
-    await walkTo(page, "O3");
-    await walkTo(page, "G6");
-  }
+  // A June day is long, so skip to four minutes before sunset through the save.
+  await action(page, /^Save market day/);
+  await page.evaluate(() => {
+    const key = "the-cabin.market-day";
+    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+    save.homestead.daylight = 4;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
   await expect(page.locator("#clock")).toHaveText("0h 04m");
+  await expect(page.locator("#time-of-day")).toHaveText("7:11 pm");
   await expect(page.getByRole("button", { name: /^Sow turnip/ })).toBeDisabled();
   await expect(page.locator("#inspect")).toContainText("Too late to finish sowing before sundown");
   await action(page, /^Wait until sundown/);

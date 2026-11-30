@@ -7,7 +7,7 @@ test("discard an unreadable market save into the regular starting purse", async 
   await page.getByRole("link", { name: "Market day" }).click();
   await action(page, /^Discard save and start a fresh market day/);
   await expect(page.locator("#purse")).toHaveText("1 coin");
-  await expect(page.locator("#clock")).toHaveText("4h 00m");
+  await expect(page.locator("#clock")).toHaveText("14h 31m");
 });
 
 test("price seed, resume at the merchant and walk home", async ({ baseURL }, testInfo) => {
@@ -29,7 +29,7 @@ test("price seed, resume at the merchant and walk home", async ({ baseURL }, tes
     await expect(page.locator("#purse")).toHaveText("1 coin");
     await expect(page.locator("#seeds")).toHaveText("0 turnip");
     await expect(page.locator("#town")).toContainText("2 turnip seeds in stock");
-    await expect(page.locator("#clock")).toHaveText("3h 21m");
+    await expect(page.locator("#clock")).toHaveText("13h 52m");
     await action(page, /^Save market day/);
     await context.close();
     context = await launch();
@@ -38,10 +38,10 @@ test("price seed, resume at the merchant and walk home", async ({ baseURL }, tes
     await page.getByRole("link", { name: "Resume Market day" }).click();
     await expect(page.locator("#town")).toContainText("2 turnip seeds in stock");
     await expect(page.locator("#purse")).toHaveText("1 coin");
-    await expect(page.locator("#clock")).toHaveText("3h 21m");
+    await expect(page.locator("#clock")).toHaveText("13h 52m");
     await action(page, /^Walk home · 30 min/);
     await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
-    await expect(page.locator("#clock")).toHaveText("2h 51m");
+    await expect(page.locator("#clock")).toHaveText("13h 22m");
   } finally {
     await context.close();
   }

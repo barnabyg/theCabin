@@ -33,7 +33,7 @@ test("the cabin outline follows the pointer and one click reserves its footprint
   await expect(menu).toBeHidden();
   expect(await ghost(page)).toBe("");
   await expect(page.locator("#inspect")).toContainText("Blueprint");
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("10h 19m");
 });
 
 test("escape cancels a preview and keyboard placement uses the focused tile", async ({ page }) => {
@@ -63,7 +63,7 @@ test("reserve open ground immediately and reject an overlapping plan", async ({ 
     /K4 · Reserved blueprint/,
   );
   await expect(page.getByRole("button", { name: /Reserve footprint/ })).toBeDisabled();
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("10h 19m");
 });
 test("keep the wooded footprint while clearing the tree, stump and stone", async ({ page }) => {
   await page.goto("/");
@@ -74,7 +74,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);
   await expect(page.getByRole("button", { name: /Reserve footprint/ })).toBeDisabled();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("10h 19m");
   await action(page, /^Return to clearing/);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);

@@ -1,4 +1,5 @@
-import { dailyMinutes, harvestProgress, Spring, springDays } from "./spring";
+import { daylightOn, harvestAlmanac } from "./calendar";
+import { harvestProgress, Spring, springDays } from "./spring";
 import { growGardens } from "./garden";
 import { saveKey, resumeSpring, saveSpring } from "./spring-save";
 import { button, element, heading, paragraph, showMessage } from "./ui";
@@ -104,7 +105,7 @@ export function renderSpring(
 export function nextSpringDay(game: Homestead, spring: Spring) {
   growGardens(game.plots);
   spring.rest();
-  game.daylight = spring.ended ? 0 : dailyMinutes;
+  game.daylight = spring.ended ? 0 : daylightOn(harvestAlmanac, spring.day);
   game.planning = false;
   game.message = spring.ended ? "First frost." : "A new spring day.";
 }

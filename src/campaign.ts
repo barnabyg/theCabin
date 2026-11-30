@@ -3,7 +3,8 @@ import { growGardens } from "./garden";
 import type { WorkOrder } from "./haul";
 import { Market, marketRules } from "./market";
 import { takeNightlyRations } from "./rations";
-import { dailyMinutes, Spring } from "./spring";
+import { daylightOn, winterAlmanac } from "./calendar";
+import { Spring } from "./spring";
 import { Homestead } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
@@ -41,6 +42,7 @@ export class Campaign {
     const spring = new Spring(finalDay);
     spring.seeds = { turnip: 0, squash: 0 };
     const market = new Market(new Homestead(), spring);
+    market.game.daylight = daylightOn(winterAlmanac, spring.day);
     market.coins = 4;
     return new Campaign(market);
   }
@@ -75,7 +77,7 @@ export class Campaign {
     growGardens(game.plots);
     spring.rest();
     game.planning = false;
-    game.daylight = spring.ended ? 0 : spring.day >= winterDay ? dailyMinutes / 2 : dailyMinutes;
+    game.daylight = spring.ended ? 0 : daylightOn(winterAlmanac, spring.day);
   }
 
   save(haul?: WorkOrder) {
@@ -94,7 +96,7 @@ export class Campaign {
   static resume(encoded: string) {
     const data = JSON.parse(encoded);
     if (data.version !== 1) throw Error("Unknown campaign save");
-    const { market, haul } = Market.restore(data.market, finalDay);
+    const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac);
     const campaign = new Campaign(market);
     if (data.rations !== undefined) {
       if (typeof data.rations?.hungry !== "boolean" || typeof data.rations?.thirsty !== "boolean")

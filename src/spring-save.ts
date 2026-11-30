@@ -11,7 +11,8 @@ import {
 import { crops } from "./garden";
 import { plans } from "./outbuilding";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
-import { dailyMinutes, Spring, springDays } from "./spring";
+import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
+import { Spring, springDays } from "./spring";
 import {
   CAPACITY,
   COLS,
@@ -35,6 +36,8 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     position: game.position,
     selected: game.selected,
     daylight: game.daylight,
+    // Daylight counts to the date's sunset. Saves without this mark counted fixed-length days.
+    clock: "sunset" as "sunset" | undefined,
     storage: game.storage,
     clearing: haul instanceof ClearArea && !haul.finished ? haul.origin : undefined,
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
@@ -116,14 +119,26 @@ export function resumeSpring(encoded: string) {
   return restoreSpring(JSON.parse(encoded));
 }
 
-export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = springDays) {
+/** Daylight left on the restored day. Saves from fixed-length days keep their share of the day. */
+function restoreDaylight(data: ReturnType<typeof snapshot>, almanac: Almanac) {
+  if (data.clock !== undefined && data.clock !== "sunset") throw Error("Invalid clock");
+  const length = daylightOn(almanac, data.spring.day);
+  const saved = data.clock ? length : almanac.legacyMinutes(data.spring.day);
+  if (!count(data.daylight, saved)) throw Error("Invalid daylight");
+  return Math.round((data.daylight * length) / saved);
+}
+
+export function restoreSpring(
+  data: ReturnType<typeof snapshot>,
+  lastDay = springDays,
+  almanac: Almanac = harvestAlmanac,
+) {
   if (data.version !== 1 && data.version !== 2) throw Error("Unsupported save version");
   if (
     !Array.isArray(data.plots) ||
     data.plots.length !== COLS * ROWS ||
     !validPosition(data.position) ||
     !validPosition(data.selected) ||
-    !count(data.daylight, dailyMinutes) ||
     !count(data.spring.day, lastDay + 1) ||
     data.spring.day < 1 ||
     !count(data.spring.seeds.turnip) ||
@@ -136,7 +151,7 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
   spring.seeds = data.spring.seeds;
   game.position = data.position;
   game.selected = data.selected;
-  game.daylight = data.daylight;
+  game.daylight = restoreDaylight(data, almanac);
   game.plots = data.plots.map(restorePlot);
   game.load = restoreStock(data.load);
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");

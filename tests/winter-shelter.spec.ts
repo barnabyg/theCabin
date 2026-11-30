@@ -19,7 +19,7 @@ for (const site of ["open ground", "wooded ground"]) {
     const tree = page.getByRole("button", { name: "D4", exact: true });
     await expect(tree).toHaveAccessibleDescription("Tree blocks this footprint");
     await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-    await expect(page.locator("#clock")).toHaveText("6h 00m");
+    await expect(page.locator("#clock")).toHaveText("13h 13m");
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     await expect(page.locator("#purse")).toHaveText("4 coins");
     const guide = page.locator("#cabin-guide");

@@ -34,8 +34,6 @@ export function light(minutes: number, dayLength: number, sky: Sky): Light {
   };
 }
 
-let dayLength = 0;
-let lastMinutes = 0;
 let lastLight: Light = light(0, 0, "dawn");
 /** How far the map has dimmed towards night at the last render, from 0 to 1. */
 export const currentDusk = () => lastLight.dusk;
@@ -43,13 +41,11 @@ export const currentDusk = () => lastLight.dusk;
 export const currentLight = () => lastLight;
 
 /**
- * Moves the sun along the clock's arc. The 3D scene reads the same light from `currentLight`.
- * The sky is dark from nightfall or sundown, and dawn once a night has ended.
+ * Moves the sun along the clock's arc, from sunrise to sunset over the date's `dayLength`
+ * minutes. The 3D scene reads the same light from `currentLight`. The sky is dark from
+ * nightfall or sundown, and dawn once a night has ended.
  */
-export function renderDaylight(minutes: number, sky: Sky) {
-  // A new day starts whenever daylight goes up. Its length sets the arc's span.
-  if (minutes > lastMinutes) dayLength = minutes;
-  lastMinutes = minutes;
+export function renderDaylight(minutes: number, dayLength: number, sky: Sky) {
   const state = light(minutes, dayLength, sky);
   lastLight = state;
   const arc = element("sun-arc");

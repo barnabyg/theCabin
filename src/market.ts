@@ -1,5 +1,6 @@
 import type { WorkOrder } from "./haul";
 import { Cabin, cabinStageCount, recipe } from "./cabin";
+import { type Almanac, daylightOn, marketAlmanac } from "./calendar";
 import { sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
@@ -12,7 +13,6 @@ export const saleOffers = [
 ] as const;
 type SaleOffer = (typeof saleOffers)[number];
 export const marketRules = {
-  daylight: 240,
   reserve: 3,
   seedPrice: 3,
   foodPrice: 2,
@@ -41,7 +41,7 @@ export class Market {
     const game = new Homestead();
     const spring = new Spring();
     spring.seeds = { turnip: 0, squash: 0 };
-    game.daylight = marketRules.daylight;
+    game.daylight = daylightOn(marketAlmanac, spring.day);
     const cabin = new Cabin({ ...startSite });
     cabin.delivered = { ...recipe };
     cabin.stage = cabinStageCount;
@@ -172,7 +172,11 @@ export class Market {
     return market;
   }
 
-  static restore(data: ReturnType<Market["record"]> & { foodBought?: number }, lastDay?: number) {
+  static restore(
+    data: ReturnType<Market["record"]> & { foodBought?: number },
+    lastDay?: number,
+    almanac: Almanac = marketAlmanac,
+  ) {
     if (
       data.version !== 1 ||
       typeof data.inTown !== "boolean" ||
@@ -183,7 +187,7 @@ export class Market {
       data.seedStock > 2
     )
       throw Error("Invalid market save");
-    const { game, spring, haul } = restoreSpring(data.homestead, lastDay);
+    const { game, spring, haul } = restoreSpring(data.homestead, lastDay, almanac);
     const market = new Market(game, spring);
     market.coins = data.coins;
     market.seedStock = data.seedStock;

@@ -51,7 +51,7 @@ test("grow squash, build the pantry and cabin, and reopen the saved fourth day",
 test("stock the cabin and pantry, then light the hearth for the cold spell", async ({ page }) => {
   await resume(page, "winter-day4-cabin-pantry");
   await stockForWinter(page);
-  await expect(page.locator("#clock")).toContainText("2h");
+  await expect(page.locator("#clock")).toHaveText("9h 22m");
   await rest(page);
   await expect(page.locator("#night")).toContainText("Cold spell");
   await expect(page.locator("#night")).toContainText("2 firewood");
@@ -80,7 +80,7 @@ test("recover through the cold spell, reach thaw and start afresh", async ({ pag
   await action(page, /^Start a fresh First winter/);
   await expect(page.locator("#calendar")).toContainText("Spring · Day 1");
   await expect(page.locator("#purse")).toHaveText("4 coins");
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("13h 13m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
   await expect(page.locator("#night")).toContainText("0 meals · 0 drinks");

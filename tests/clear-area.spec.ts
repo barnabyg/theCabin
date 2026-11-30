@@ -34,7 +34,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#cabin-guide")).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs, 2 stone");
-  await expect(page.locator("#clock")).toHaveText("4h 49m");
+  await expect(page.locator("#clock")).toHaveText("9h 08m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {

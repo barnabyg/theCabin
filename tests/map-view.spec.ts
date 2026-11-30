@@ -188,7 +188,7 @@ test("pointer picking stays aligned with the ground after the window resizes", a
   await expect(page.locator("#inspect")).toContainText("Blueprint");
   await selectTile(page, "D4");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
-  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#clock")).toHaveText("10h 19m");
 });
 
 test("the QHD clearing fills the window and keeps its controls in view", async ({ page }) => {
