@@ -2,10 +2,13 @@ import {
   buildingMaterials,
   cabinSize,
   footprintTiles,
+  siteCleared,
   type Cabin,
   type BuildingMaterial,
   type Facing,
 } from "./cabin";
+import type { Shelter } from "./night";
+import { tentMinutes } from "./tent";
 import {
   loadedStepFor,
   minutes,
@@ -16,6 +19,7 @@ import {
   room,
   longestFitting,
   timberJobs,
+  timberTask,
   type Homestead,
   type Job,
   type Point,
@@ -61,7 +65,7 @@ abstract class Order {
   }
 }
 
-export type WorkOrder = Haul | ClearArea;
+export type WorkOrder = Haul | ClearArea | WorkUntilDone;
 
 export class Haul extends Order {
   constructor(
@@ -150,5 +154,160 @@ export class ClearArea extends Order {
         timber ?? (material && pickup(game.load, plot.stock, material)) ?? pickaxeJob(plot);
       if (job) return stepToward(game, tile) ?? job;
     }
+  }
+}
+
+/** The shelter nearest `from`, the pitched tent or a finished cabin, and its nearest tile. */
+function nearestShelter(game: Homestead, from: Point) {
+  const places: { tile: Point; shelter: Shelter }[] = [
+    ...(game.tent.pitched ? [{ tile: game.tent.pitched, shelter: game.tent }] : []),
+    ...game.cabins
+      .filter((cabin) => cabin.complete)
+      .flatMap((cabin) =>
+        footprintTiles(cabin.origin, cabin.size).map((tile) => ({ tile, shelter: cabin })),
+      ),
+  ];
+  return places.sort((a, b) => distance(from, a.tile) - distance(from, b.tile))[0];
+}
+
+/** Daylight a work order leaves for the evening when tonight needs preparing for. */
+export const eveningMinutes = 60;
+
+/**
+ * A work order that puts in each day's work on one resumable task until it is done. It works
+ * until the daylight left is only enough to walk back to shelter, walks there and then marks
+ * `dusk`, and the scenario decides whether the settler rests and carries on at dawn. A step
+ * that cannot go ahead pauses the order with the reason as the status message, so the player
+ * can put it right and resume.
+ */
+export abstract class WorkUntilDone extends Order {
+  /** Set when the day's work is over and the settler is at shelter. The caller clears it. */
+  dusk = false;
+  /**
+   * Why tonight should not be slept through in `shelter`, such as a missed ration or the
+   * scenario's last day. The order then stops with an hour of daylight left to prepare.
+   */
+  nightCheck?: (shelter: Shelter | undefined) => string | undefined;
+  /** The task's name, such as "Raise wall posts". */
+  abstract readonly title: string;
+  /** Where the order works. */
+  abstract readonly site: Point;
+  abstract done(game: Homestead): boolean;
+  /** The next step toward the goal with `budget` minutes to spend, or why the order must stop. */
+  protected abstract work(game: Homestead, budget: number): Job | string;
+  /** Of a resumable task's jobs, the longest that fits the budget, else the first. */
+  protected spell(jobs: Job[], budget: number) {
+    return longestFitting(jobs, budget) ?? jobs[0];
+  }
+  /** The next job, "dusk" when the day's work is over, the reason to stop, or none when done. */
+  step(game: Homestead): Job | string | undefined {
+    if (this.done(game)) return;
+    const place = nearestShelter(game, game.position);
+    const shelter = place?.tile;
+    const warning = this.nightCheck?.(place?.shelter);
+    // Keep the walk back to shelter in hand, or the time to pitch the tent when there is none,
+    // and an evening to prepare when tonight needs it.
+    const reserve =
+      (shelter ? distance(game.position, shelter) * game.pace : tentMinutes.pitch) +
+      (warning ? eveningMinutes : 0);
+    const budget = game.daylight - reserve;
+    const job = this.work(game, budget);
+    if (typeof job === "string") return job;
+    if (job.enabled === false) return job.reason ?? "This step cannot be done now.";
+    // A step away from shelter lengthens the walk back by one step.
+    if (job.minutes + (job.kind === "walk" ? game.pace : 0) <= budget) return job;
+    if (warning) return warning;
+    if (!shelter)
+      return `Dusk is near and there is no shelter. Pitch the tent on open ground (${tentMinutes.pitch} min) or finish a cabin, then choose Resume work.`;
+    if (!distance(game.position, shelter)) return "dusk";
+    const walk = stepToward(game, shelter);
+    if (walk && walk.minutes <= game.daylight) return { ...walk, label: "Walking to shelter" };
+    return "Not enough daylight left to reach shelter. Rest, then choose Resume work.";
+  }
+  next(game: Homestead) {
+    const step = this.step(game);
+    return typeof step === "string" ? undefined : step;
+  }
+  advance(game: Homestead) {
+    if (this.paused || this.finished) return;
+    const step = this.step(game);
+    if (step === "dusk") {
+      this.dusk = true;
+      return;
+    }
+    if (typeof step === "string") {
+      this.paused = true;
+      game.message = step;
+      return;
+    }
+    if (step) {
+      game.commit(step);
+      game.selected = { ...game.position };
+    }
+    if (this.done(game)) {
+      this.finished = true;
+      game.message = `${this.title} done.`;
+    } else if (!game.daylight && this.step(game) === "dusk") {
+      // With no daylight left, end the day now, before the scenario's own dusk can.
+      this.dusk = true;
+    }
+  }
+}
+
+/** Work on a cabin until its next stage is done, fetching the stage's materials from storage. */
+export class BuildStage extends WorkUntilDone {
+  readonly stage: number;
+  readonly title: string;
+  constructor(readonly cabin: Cabin) {
+    super();
+    this.stage = cabin.stage;
+    this.title = cabin.nextStage?.label ?? "Cabin";
+  }
+  get site() {
+    return this.cabin.origin;
+  }
+  done() {
+    return this.cabin.stage !== this.stage;
+  }
+  protected work(game: Homestead, budget: number): Job | string {
+    const { cabin } = this;
+    const next = cabin.nextStage;
+    if (!next) return "The cabin is complete.";
+    if (!siteCleared(game, cabin))
+      return "The cabin site is not clear. Clear it, then choose Resume work.";
+    if (!cabin.stageSupplied) {
+      const delivery = cabin.delivery(game.load);
+      if (delivery) return stepToward(game, cabin.deliverySpot) ?? delivery;
+      const material = buildingMaterials.find((m) => cabin.delivered[m] < next[m]) ?? "logs";
+      const short = next[material] - cabin.delivered[material];
+      const pile = game.storage && game.plot(game.storage).stock;
+      if (!game.storage || !pile?.[material])
+        return `Missing material · ${this.title} needs ${short} more ${material === "logs" && short === 1 ? "log" : material}. Bring them to the cabin, then choose Resume work.`;
+      if (!room(game.load, material))
+        return `Make room in the pack to fetch ${material} from storage, then choose Resume work.`;
+      return stepToward(game, game.storage) ?? pickup(game.load, pile, material);
+    }
+    const site = cabin.contains(game.position) ? game.position : cabin.deliverySpot;
+    return stepToward(game, site) ?? this.spell(cabin.buildJobs(Math.max(0, budget)), budget);
+  }
+}
+
+/** Limb and buck a felled tree, or clear a stump, however many days it takes. */
+export class TimberWork extends WorkUntilDone {
+  readonly title: string;
+  constructor(
+    readonly site: Point,
+    readonly timber: "Felled" | "Stump",
+  ) {
+    super();
+    this.title = timber === "Felled" ? "Limb and buck" : "Clear stump";
+  }
+  done(game: Homestead) {
+    return game.plot(this.site).timber !== this.timber;
+  }
+  protected work(game: Homestead, budget: number): Job | string {
+    const plot = game.plot(this.site);
+    if (!timberTask(plot)) return "Nothing left to work here.";
+    return stepToward(game, this.site) ?? this.spell(timberJobs(plot, Math.max(0, budget)), budget);
   }
 }

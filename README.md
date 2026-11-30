@@ -75,6 +75,24 @@ Each stage is long work that keeps its progress. Once a stage has its materials 
 
 To ferry several loads at once, fell, limb and buck the tree at D4 and choose **Repeat haul**. **Pause haul** holds the settler and load in place, and **Resume haul** continues the route. When the haul finishes, the cabin card shows the next step.
 
+### Work orders
+
+Select an unfinished cabin on a cleared site and choose **Work on cabin until stage done** to put in each day's work on its next stage with one command. The settler walks to the cabin, fetches any of the stage's missing logs or stone that lie in the storage area, and works until only the walk back to shelter is left. In First harvest and First winter the settler then sleeps in the pitched tent or a finished cabin, using the scenario's normal rest, so rations, hearth and campfire fuel, rain and garden growth all apply, and walks back at dawn until the stage completes. **Work until done** does the same for limbing and bucking a felled tree or clearing a stump. **Pause work** holds the order, **Resume work** carries on, and **Cancel work** on a paused order drops it, keeping the hours worked. A save made during an order resumes with it paused at the same point.
+
+An order stops and pauses with its reason in the status message, then resumes with **Resume work** once you have dealt with it:
+
+| Stop               | When                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Missing material   | The stage lacks logs or stone, and the storage area has none                                            |
+| No shelter         | Dusk is near and neither a tent is pitched nor a cabin finished, with 45 minutes left to pitch the tent |
+| Hunger and thirst  | First winter from day 7, when tonight would miss a stored meal or drink, an hour before dark            |
+| Cold night ahead   | First winter from day 7, when the shelter would not stay warm tonight, an hour before dark              |
+| Rain or cold spell | First winter, at dawn on the day of the rain or the cold spell                                          |
+| Last day           | The scenario's last day, an hour before dark                                                            |
+| Evening            | One cold night and Market day, which have no night to rest through, an hour before dark                 |
+
+To try it, start First harvest, pitch the tent at G6 and fell the tree at D4. Then select D4 and choose **Work until done · Limb and buck · 2 logs**, and afterwards **Work until done · Clear stump with spade**. The stump takes five hours, so if you start it in the afternoon the settler works until dusk, walks to the tent, sleeps and finishes the stump the next morning.
+
 ### The tent
 
 The settler starts every scenario with a canvas ridge tent in the pack. The tent is gear, not a material: it rides with the pack without using any of its room, and the pack line beside the map shows only materials. Field Notes on the settler's tile show "Tent · Packed" until it goes up. Stand on open ground (no tree, stump, rock, loose stone or logs, site, blueprint or storage area) and choose **Pitch tent** (45 min). The tent stands on that tile and blocks building there. On the tent's tile, **Build campfire** (15 min, no materials) lays a ring of stones in front of it. **Add firewood** feeds it from the pack or the split firewood on the tent's tile, and **Light campfire** sets it burning; it burns a piece a watch, as a hearth does, and glows after dusk. **Strike tent** (20 min) packs the tent again so it can be pitched elsewhere; the campfire is put out and its unburnt pieces are left on the ground. Market day also starts with the tent packed. The pitched tent and its campfire are saved with First harvest, Market day and First winter; saves from before the tent start with it in the pack.

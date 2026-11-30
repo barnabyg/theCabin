@@ -12,7 +12,7 @@ import {
 import { restoreRules, savedRules } from "./rules";
 import { crops } from "./garden";
 import { plans, sitePlan } from "./outbuilding";
-import { ClearArea, Haul, type WorkOrder } from "./haul";
+import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
 import { Hearth } from "./night";
 import { Spring, springDays } from "./spring";
@@ -33,6 +33,31 @@ import {
 } from "./world";
 
 export const saveKey = "the-cabin.first-harvest";
+
+type WorkRecord = { cabin: number; stage: number } | { tile: Point; timber: "Felled" | "Stump" };
+
+function workRecord(game: Homestead, haul?: WorkOrder): WorkRecord | undefined {
+  if (haul instanceof BuildStage && !haul.finished)
+    return { cabin: game.cabins.indexOf(haul.cabin), stage: haul.stage };
+  if (haul instanceof TimberWork && !haul.finished) return { tile: haul.site, timber: haul.timber };
+}
+
+function restoreWork(game: Homestead, record: WorkRecord) {
+  if ("cabin" in record) {
+    const cabin = game.cabins[record.cabin];
+    if (!Number.isInteger(record.cabin) || !cabin || cabin.complete || cabin.stage !== record.stage)
+      throw Error("Invalid work order");
+    return new BuildStage(cabin);
+  }
+  if (
+    !record.tile ||
+    !validPosition(record.tile) ||
+    (record.timber !== "Felled" && record.timber !== "Stump") ||
+    game.plot(record.tile).timber !== record.timber
+  )
+    throw Error("Invalid work order");
+  return new TimberWork({ x: record.tile.x, y: record.tile.y }, record.timber);
+}
 
 export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
   return {
@@ -70,6 +95,9 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
           campfire: game.tent.campfire as { fuel: number; lit: boolean } | undefined,
         }
       : undefined,
+    // A work order in progress: a cabin's next stage, or timber work on a tile. Saves made
+    // before work orders have none.
+    work: workRecord(game, haul),
     haul:
       haul instanceof Haul && !haul.finished
         ? {
@@ -250,7 +278,11 @@ export function restoreSpring(
   if (!data.woodlot) plantEdgesInOldSave(game);
   restoreTent(game, data.tent);
   let haul: WorkOrder | undefined;
-  if (data.clearing !== undefined) {
+  if (data.work !== undefined && data.work !== null) {
+    if (data.clearing !== undefined || data.haul) throw Error("Invalid work order");
+    haul = restoreWork(game, data.work);
+    haul.paused = true;
+  } else if (data.clearing !== undefined) {
     const site = data.clearing;
     const facing = restoreFacing(data.clearingFacing);
     // A clearing may run on a blueprint reserved over the same footprint.
