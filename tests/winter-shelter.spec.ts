@@ -12,11 +12,11 @@ for (const site of ["Open site", "Wooded site"]) {
     await expect(page.locator("#objective")).toContainText("thaw");
     await action(page, /^Build menu · Compare cabin sites/);
     const menu = page.locator("#plan-menu");
-    await expect(menu).toContainText("Clear the wooded site at D4");
-    await expect(menu).toContainText("longer haul to the open site at K4");
+    await expect(menu).toContainText("Clear the wooded site to gather");
+    await expect(menu).toContainText("longer haul to the open site");
     await action(page, /^Wooded site$/);
-    await expect(menu).toContainText("D4 · Tree");
-    await expect(menu).toContainText("E5 · Raw rock");
+    await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
+    await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);
     const tree = page.getByRole("button", { name: "D4", exact: true });
     await expect(tree).toHaveAccessibleDescription("Tree blocks this footprint");
     await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
@@ -27,16 +27,18 @@ for (const site of ["Open site", "Wooded site"]) {
     const next = guide.getByRole("button");
     if (site === "Wooded site") {
       await page.clock.install();
-      await action(page, /^Reserve and clear · storage at /);
+      await action(page, /^Reserve and clear$/);
       await page.clock.runFor(15000);
-      await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
+      await expect(page.locator("#message")).toContainText("Cabin site cleared");
       await expect(tree).toHaveAccessibleDescription("");
-      await expect(guide).toContainText("Cabin at D4");
+      await expect(guide).toContainText("Cabin · ");
+      await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "D4");
     } else {
       await action(page, /^Open site$/);
       await expect(menu).toContainText("Footprint clear");
       await action(page, /^Reserve footprint$/);
-      await expect(guide).toContainText("Cabin at K4");
+      await expect(guide).toContainText("Cabin · ");
+      await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "K4");
       await expect(next).toBeFocused();
     }
     for (const stage of cabinStages) {

@@ -46,7 +46,8 @@ test("choosing a card enters placement and choosing it again leaves", async ({ p
   await card(page, "Well").click();
   await expect(card(page, "Well")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "Cabin")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#plan-menu")).toContainText("Well · G6 · 1 tile");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "G6");
+  await expect(page.locator("#plan-menu")).toContainText("Well · 1 tile");
   await expect(page.locator("#placement-controls")).toBeVisible();
 
   await card(page, "Well").click();

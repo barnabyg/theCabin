@@ -48,7 +48,7 @@ test("the panels collapse and the picture recentres on the uncovered map", async
   expect(Math.abs(centre.x - (board.x + aside.x) / 2)).toBeLessThan(board.width * 0.1);
   // Keyboard focus reaches a tile at the far east edge, even under the panels.
   await selectTile(page, "P7");
-  await expect(page.locator("#tile-title")).toContainText("P7");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P7");
   await toggle.click();
   await expect(page.locator("#field-notes")).toBeHidden();
   const show = page.getByRole("button", { name: "Show panels" });
@@ -76,12 +76,12 @@ test("status messages show briefly as a toast over the map", async ({ page }) =>
   await page.goto("/");
   await page.keyboard.press("ArrowLeft");
   const toast = page.locator("#message");
-  await expect(toast).toHaveText("Walked to F6");
+  await expect(toast).toHaveText("Walked to the clearing");
   await expect(toast).toHaveCSS("opacity", "1");
   expect(overlaps(await bounds(page, "#message"), await bounds(page, ".board"))).toBe(true);
   await expect(toast).toHaveCSS("opacity", "0", { timeout: 8_000 });
   // The text stays in the live region after the toast fades.
-  await expect(toast).toHaveText("Walked to F6");
+  await expect(toast).toHaveText("Walked to the clearing");
 });
 
 test("narrow windows stack the panels below the map", async ({ page }) => {

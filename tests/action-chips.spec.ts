@@ -15,13 +15,13 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
   await reserveOpen(page);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  const haul = page.getByRole("button", { name: /^Repeat haul · logs to K4/ });
+  const haul = page.getByRole("button", { name: /^Repeat haul · logs to the cabin/ });
   await expect(haul).toHaveAccessibleName(
-    /^Repeat haul · logs to K4 · (\d+) min first load, \d+ min per repeat$/,
+    /^Repeat haul · logs to the cabin · (\d+) min first load, \d+ min per repeat$/,
   );
   const name = (await haul.getAttribute("aria-label")) ?? "";
   const first = /· (\d+) min first load/.exec(name)?.[1];
-  await expect(haul.locator(".action-verb")).toHaveText("Repeat haul · logs → K4");
+  await expect(haul.locator(".action-verb")).toHaveText("Repeat haul · logs → cabin");
   await expect(haul.locator(".action-chip")).toHaveText(`${first} min`);
   await expect(haul.locator(".action-detail")).toBeVisible();
   await expect(haul.locator(".action-detail")).toHaveText(

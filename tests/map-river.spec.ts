@@ -15,8 +15,18 @@ interface Water {
   running: boolean;
 }
 type Look = { season: string; weather: string };
+interface Shape {
+  north: number;
+  south: number;
+  waterNorth: number;
+  waterSouth: number;
+  rocks: number;
+  breaking: number;
+  reeds: number;
+}
 type RiverHook = {
   state(): Water;
+  shape(x: number): Shape;
   run(on: boolean): void;
   look(look: Look): void;
 };
@@ -34,6 +44,15 @@ const look = (page: Page, l: Look) =>
   page.evaluate(
     (v) => (window as unknown as { __cabin3d: { river: RiverHook } }).__cabin3d.river.look(v),
     l,
+  );
+
+const shapes = (page: Page, xs: number[]) =>
+  page.evaluate(
+    (list) =>
+      list.map((x) =>
+        (window as unknown as { __cabin3d: { river: RiverHook } }).__cabin3d.river.shape(x),
+      ),
+    xs,
   );
 
 test.beforeEach(async ({ page }) => {
@@ -90,4 +109,37 @@ test("the water darkens with the evening light", async ({ page }) => {
   await expect
     .poll(async () => (await water(page)).light, { timeout: 15_000 })
     .toBeLessThan(day * 0.7);
+});
+
+test("the banks wander beyond the clearing, while its south edge stays on the bank", async ({
+  page,
+}) => {
+  // Along the clearing (x -3 to 19) the north bank is the clearing's edge, row 7.
+  const clearing = await shapes(
+    page,
+    Array.from({ length: 23 }, (_, i) => i - 3),
+  );
+  for (const shape of clearing) expect(shape.north).toBeCloseTo(7, 6);
+  // The "RIVER TO TOWN" label (x 14, z 8.65) stands over the river.
+  const [label] = await shapes(page, [14]);
+  expect(label.north).toBeLessThan(8.65);
+  expect(label.south).toBeGreaterThan(8.65);
+  // Beyond it the banks wander and the river narrows and widens.
+  const reach = await shapes(
+    page,
+    Array.from({ length: 67 }, (_, i) => i - 25),
+  );
+  const norths = reach.map((s) => s.north),
+    widths = reach.map((s) => s.south - s.north);
+  expect(Math.min(...norths)).toBeGreaterThanOrEqual(7);
+  expect(Math.max(...norths) - Math.min(...norths)).toBeGreaterThan(0.8);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeGreaterThan(1);
+  for (const s of reach) {
+    expect(s.waterNorth).toBeGreaterThan(s.north);
+    expect(s.waterSouth).toBeLessThan(s.south);
+  }
+  // Rocks on the shingle and in the stream, some breaking the surface, and reeds.
+  expect(label.rocks).toBeGreaterThan(100);
+  expect(label.breaking).toBeGreaterThan(4);
+  expect(label.reeds).toBeGreaterThan(200);
 });

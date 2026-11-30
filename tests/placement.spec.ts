@@ -18,20 +18,20 @@ test("the cabin outline follows the pointer and one click reserves its footprint
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
   await selectTile(page, "D4");
-  await expect(menu).toContainText("D4 · Tree");
+  await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
   // The pointer holds the middle of the front row, so L5 places the cabin at K4.
   await hoverTile(page, "L5");
-  await expect(menu).toContainText("Footprint · K4");
+  await expect(menu).toHaveAttribute("data-origin", "K4");
   await expect.poll(() => ghost(page)).toBe("K4 Cabin south allowed");
   await hoverTile(page, "I5");
-  await expect(menu).toContainText("Footprint · H4");
+  await expect(menu).toHaveAttribute("data-origin", "H4");
   await expect.poll(() => ghost(page)).toBe("H4 Cabin south allowed");
   await hoverTile(page, "L5");
   await expect.poll(() => ghost(page)).toBe("K4 Cabin south allowed");
   await clickTile(page, "L5");
   await expect(menu).toBeHidden();
   expect(await ghost(page)).toBe("");
-  await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
+  await expect(page.locator("#inspect")).toContainText("Blueprint");
   await expect(page.locator("#clock")).toHaveText("6h 00m");
 });
 
@@ -46,17 +46,21 @@ test("escape cancels a preview and keyboard placement uses the focused tile", as
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
   await page.getByRole("button", { name: "H6", exact: true }).focus();
-  await expect(page.locator("#plan-menu")).toContainText("Well · H6");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "H6");
+  await expect(page.locator("#plan-menu")).toContainText("Well · 1 tile");
   await page.keyboard.press("Enter");
   await expect(page.locator("#inspect")).toContainText("Well · Blueprint");
 });
 test("reserve open ground immediately and reject an overlapping plan", async ({ page }) => {
   await page.goto("/");
   await reserveOpen(page);
-  await expect(page.getByText("Blueprint · K4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Blueprint", { exact: true })).toBeVisible();
   await action(page, /^Build menu/);
   await action(page, /^Open site/);
-  await expect(page.locator("#plan-menu")).toContainText("K4 · Reserved blueprint");
+  await expect(page.locator("#plan-menu")).toHaveAttribute(
+    "data-blocked",
+    /K4 · Reserved blueprint/,
+  );
   await expect(page.getByRole("button", { name: /Reserve footprint/ })).toBeDisabled();
   await expect(page.locator("#clock")).toHaveText("6h 00m");
 });
@@ -65,8 +69,8 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await action(page, /^Build menu/);
   await action(page, /^Wooded site/);
   const menu = page.locator("#plan-menu");
-  await expect(menu).toContainText("D4 · Tree");
-  await expect(menu).toContainText("E5 · Raw rock");
+  await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
+  await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);
   await expect(page.getByRole("button", { name: /Reserve footprint/ })).toBeDisabled();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#clock")).toHaveText("6h 00m");
@@ -74,7 +78,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
   await action(page, /^Build menu/);
-  await expect(menu).toContainText("D4 · Stump");
+  await expect(menu).toHaveAttribute("data-blocked", /D4 · Stump/);
   await action(page, /^Return to clearing/);
   await action(page, /^Clear stump/);
   await walkTo(page, "E5");
@@ -86,7 +90,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await action(page, /^Build menu/);
   await expect(menu).toContainText("Footprint clear");
   await action(page, /^Reserve footprint/);
-  await expect(page.getByText("Blueprint · D4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Blueprint", { exact: true })).toBeVisible();
 });
 
 test("the cabin footprint stays on buildable land at every edge of the clearing", async ({
@@ -105,7 +109,7 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
     ["H7", "G6"],
   ]) {
     await hoverTile(page, pointer);
-    await expect(menu).toContainText(`Footprint · ${origin}`);
+    await expect(menu).toHaveAttribute("data-origin", origin);
     await expect(menu).not.toContainText("Outside buildable land");
   }
 });
@@ -116,7 +120,7 @@ test("the pointer tooltip names the first obstruction or invites placement", asy
   const tip = page.locator("#plan-tip");
   await hoverTile(page, "E5");
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText(/D4 · Tree|E5 · Raw rock/);
+  await expect(tip).toHaveAttribute("data-blocked", /D4 · Tree|E5 · Raw rock/);
   await expect(tip).toHaveClass(/blocked/);
   await hoverTile(page, "L5");
   await expect(tip).toHaveText("Click to place");

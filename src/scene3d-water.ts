@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import { seeded } from "./scene3d-common";
 
-// The river's water surface: a small shader over a flat strip. Two scrolling layers of a
-// procedural normal map make the ripples; the sky is reflected by Fresnel, the sun leaves
-// glints, and the water clears to nothing where the riverbed rises to the bank.
+// The river's water surface: a small shader over a flat sheet. Layers of a procedural normal
+// map make the ripples, stretched and carried downstream faster mid-channel than at the
+// edges; the sky is reflected by Fresnel, the sun leaves glints, the colour follows the
+// depth of the bed, and the water clears to nothing where the bed rises to the bank.
+// A second small shader draws the white water breaking around rocks.
 
 /** A tileable ripple normal map, built once from a sum of integer-frequency waves. */
 function rippleTexture() {
@@ -47,11 +49,14 @@ function rippleTexture() {
 
 const vertexShader = /* glsl */ `
 attribute float depth;
+attribute vec2 flow;
 varying float vDepth;
+varying vec2 vFlow;
 varying vec3 vWorld;
 #include <fog_pars_vertex>
 void main() {
   vDepth = depth;
+  vFlow = flow;
   vec4 world = modelMatrix * vec4(position, 1.0);
   vWorld = world.xyz;
   vec4 mvPosition = viewMatrix * world;
@@ -72,59 +77,133 @@ uniform vec3 sky;
 uniform vec3 shallow;
 uniform vec3 deep;
 varying float vDepth;
+// The distance across the channel from its deep line, and how fast the water runs there.
+varying vec2 vFlow;
 varying vec3 vWorld;
 #include <common>
 #include <fog_pars_fragment>
 void main() {
   vec2 p = vWorld.xz;
-  // The river runs east: two layers drift downstream at different speeds and angles.
-  vec2 a = texture2D(ripples, p * 0.23 + vec2(time * 0.06, time * 0.011)).xy * 2.0 - 1.0;
-  vec2 b = texture2D(ripples, p * vec2(0.41, 0.37) + vec2(time * 0.11, -time * 0.017)).xy * 2.0 - 1.0;
+  float speed = vFlow.y;
+  // Along and across the channel, so the ripples follow the bends.
+  vec2 q = vec2(vWorld.x, vFlow.x);
+  // The current runs east, fastest mid-channel. A drift that differs from row to row would
+  // shear the ripples apart over time, so two phases of a short drift cross-fade instead.
+  float phase = time * 0.32;
+  float t0 = fract(phase), t1 = fract(phase + 0.5);
+  float w = abs(t0 * 2.0 - 1.0);
+  float drift = speed * 1.6;
+  // Ripples stretched downstream read as current.
+  vec2 stretch = vec2(0.13, 0.45);
+  vec2 a0 = texture2D(ripples, (q - vec2(t0 * drift, 0.0)) * stretch).xy * 2.0 - 1.0;
+  vec2 a1 = texture2D(ripples, (q - vec2(t1 * drift, 0.0)) * stretch + vec2(0.37, 0.61)).xy * 2.0 - 1.0;
+  vec2 a = mix(a0, a1, w);
+  vec2 b = texture2D(ripples, p * vec2(0.41, 0.37) - vec2(time * 0.05, time * 0.012)).xy * 2.0 - 1.0;
   vec3 view = cameraPosition - vWorld;
   float dist = length(view);
   vec3 V = view / dist;
-  // Fade the ripples with distance so the far river doesn't shimmer.
-  float s = strength / (1.0 + dist * 0.035);
+  // Fade the ripples with distance so the far river doesn't shimmer; calmer at the edges.
+  float s = strength * mix(0.55, 1.15, speed) / (1.0 + dist * 0.035);
   // Fine wavelets for close views, gone before they would alias.
-  vec2 c = texture2D(ripples, p * 1.7 + vec2(time * 0.3, time * 0.04)).xy * 2.0 - 1.0;
-  vec2 n = (a + b * 0.7 + c * 0.6 * (1.0 - smoothstep(3.0, 18.0, dist))) * s;
+  vec2 c = texture2D(ripples, p * 1.7 - vec2(time * 0.3 * speed, time * 0.04)).xy * 2.0 - 1.0;
+  vec2 n = (a * vec2(1.4, 0.8) + b * 0.55 + c * 0.6 * (1.0 - smoothstep(3.0, 18.0, dist))) * s;
   vec3 N = normalize(vec3(n.x, 1.0, n.y));
   float cosi = clamp(dot(N, V), 0.0, 1.0);
   float fresnel = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
   vec3 R = reflect(-V, N);
   vec3 zenith = sky * vec3(0.62, 0.78, 1.0);
   vec3 reflected = 0.82 * mix(sky, zenith, clamp(R.y, 0.0, 1.0));
-  float deepness = smoothstep(0.02, 0.5, vDepth);
+  // The colour deepens over the pools and pales over the bars, following the bed.
+  float deepness = smoothstep(0.03, 0.6, vDepth);
   // Shade each ripple against flat water so they read even from straight above.
   float lit = clamp(1.0 + 2.6 * (dot(N, sunDir) - sunDir.y), 0.5, 1.6);
   vec3 body = mix(shallow, deep, deepness) * light * lit;
+  // Pale streaks of broken water drawn out by the current, strongest where it is fast and
+  // shallow, as over a riffle.
+  float streak = smoothstep(0.25, 0.75, mix(a0.x, a1.x, w) * 0.5 + 0.5 + b.y * 0.2);
+  float rough = streak * speed * speed * (0.35 + 0.65 * (1.0 - smoothstep(0.15, 0.5, vDepth)));
+  body = mix(body, vec3(0.78, 0.84, 0.84) * light, rough * 0.2 * (1.0 - ice) / (1.0 + dist * 0.02));
   // Frozen: a pale, milky sheet with frost in the hollows.
   if (ice > 0.0) {
     float frost = texture2D(ripples, p * 0.9).x;
-    vec3 iceBody = mix(vec3(0.62, 0.72, 0.78), vec3(0.86, 0.9, 0.93), frost) * light * lit;
-    body = mix(body, iceBody, ice);
+    float crack = texture2D(ripples, p * vec2(0.21, 0.33)).y;
+    vec3 iceBody = mix(vec3(0.55, 0.66, 0.73), vec3(0.8, 0.86, 0.9), frost);
+    // Darker clear ice over the deep line, snow drifted towards the banks.
+    iceBody = mix(iceBody, vec3(0.42, 0.55, 0.63), deepness * 0.6 * smoothstep(0.42, 0.6, crack));
+    iceBody = mix(iceBody, vec3(0.9, 0.93, 0.96), (1.0 - deepness) * 0.3);
+    body = mix(body, iceBody * light * lit, ice);
   }
   vec3 color = mix(body, reflected, fresnel * (1.0 - 0.5 * ice));
   float glint = pow(max(dot(R, sunDir), 0.0), mix(500.0, 40.0, ice));
   color += sunColor * glint * mix(5.0, 0.5, ice);
   // Clear in the shallows so the bed shows, near-opaque over the deep middle.
-  float alpha = mix(0.0, 0.93, smoothstep(0.0, 0.48, vDepth));
+  float alpha = mix(0.0, 0.93, smoothstep(0.0, 0.5, vDepth));
   alpha = max(alpha, fresnel * smoothstep(0.0, 0.06, vDepth));
+  alpha = max(alpha, rough * 0.3 * smoothstep(0.0, 0.05, vDepth));
   // A thin broken line of foam where the water laps the stones.
   float lap = smoothstep(0.0, 0.008, vDepth) * (1.0 - smoothstep(0.02, 0.06, vDepth));
   // Sampled only along the edge, with gradients taken outside the branch.
   vec2 px = dFdx(p), py = dFdy(p);
   if (lap > 0.0 && ice < 1.0) {
     vec2 s1 = vec2(1.7, 3.1), s2 = vec2(2.9, 2.3);
-    float f1 = textureGrad(ripples, p * s1 + vec2(time * 0.09, 0.0), px * s1, py * s1).x;
+    float f1 = textureGrad(ripples, p * s1 - vec2(time * 0.09, 0.0), px * s1, py * s1).x;
     float f2 = textureGrad(ripples, p * s2 - vec2(time * 0.05, time * 0.03), px * s2, py * s2).y;
     float broken = smoothstep(0.3, 0.5, f1 * f2);
     float foam = lap * broken * (1.0 - ice);
     color = mix(color, vec3(0.9, 0.92, 0.9) * light, foam * 0.7);
     alpha = max(alpha, foam * 0.6);
   }
-  alpha = mix(alpha, 0.92 * smoothstep(0.0, 0.03, vDepth), ice);
+  alpha = mix(alpha, 0.95 * smoothstep(0.0, 0.03, vDepth), ice);
   gl_FragColor = vec4(color, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}
+`;
+
+// White water where the current breaks around a rock: a ring hugging the stone and a
+// V of foam trailing downstream, broken up by the ripple texture as it drifts away.
+const foamVertexShader = /* glsl */ `
+attribute vec2 local;
+varying vec2 vLocal;
+varying vec3 vWorld;
+#include <fog_pars_vertex>
+void main() {
+  vLocal = local;
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vWorld = world.xyz;
+  vec4 mvPosition = viewMatrix * world;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+const foamFragmentShader = /* glsl */ `
+uniform sampler2D ripples;
+uniform float time;
+uniform float ice;
+uniform float light;
+uniform float strength;
+// Position in rock radii from its centre, x downstream.
+varying vec2 vLocal;
+varying vec3 vWorld;
+#include <common>
+#include <fog_pars_fragment>
+void main() {
+  vec2 l = vLocal;
+  float r = length(l);
+  // A pillow of white water on the stone's upstream side and around it.
+  float ring = exp(-pow((r - 0.95) / 0.32, 2.0)) * (0.7 + 0.3 * smoothstep(0.5, -0.8, l.x));
+  // A broken trail downstream that widens and thins out.
+  float down = max(l.x, 0.0);
+  float trail = exp(-pow(l.y / (0.75 + down * 0.22), 2.0)) * smoothstep(0.4, 1.3, l.x);
+  float f = max(ring, trail * exp(-down / 2.6));
+  vec2 p = vWorld.xz;
+  float n1 = texture2D(ripples, p * vec2(1.3, 2.4) - vec2(time * 0.7, 0.0)).x;
+  float n2 = texture2D(ripples, p * vec2(3.1, 3.7) - vec2(time * 1.1, time * 0.05)).y;
+  float foam = smoothstep(0.3, 0.65, f * (0.35 + 0.65 * n1) + 0.3 * f * n2);
+  float alpha = foam * 0.85 * (1.0 - ice) * clamp(strength * 2.2, 0.6, 1.3);
+  gl_FragColor = vec4(vec3(0.92, 0.95, 0.94) * light, min(alpha, 1.0));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -167,5 +246,21 @@ export function waterMaterial() {
   });
   // Keep our own uniform objects (merge clones them) so the river can update them in place.
   Object.assign(material.uniforms, uniforms);
-  return { material, uniforms };
+  // The foam shares the water's ripples, clock, light and ice.
+  const foam = new THREE.ShaderMaterial({
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
+    vertexShader: foamVertexShader,
+    fragmentShader: foamFragmentShader,
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+  });
+  Object.assign(foam.uniforms, {
+    ripples: uniforms.ripples,
+    time: uniforms.time,
+    ice: uniforms.ice,
+    light: uniforms.light,
+    strength: uniforms.strength,
+  });
+  return { material, foam, uniforms };
 }

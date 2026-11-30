@@ -5,7 +5,7 @@ import { pantryReserves } from "./rations";
 import { marketRules, road } from "./market";
 import { renderMerchant } from "./market-panel";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { coordinate, distance } from "./world";
+import { distance } from "./world";
 
 function restart() {
   try {
@@ -132,7 +132,7 @@ export function renderCampaign(
     else
       paragraph(
         box,
-        `Town road at ${coordinate(road)} · ${marketRules.roadMinutes} min each way, double with a load. Trapline at I7.`,
+        `Town road at the clearing's east edge · ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`,
       );
     const busy = !!haul && !haul.finished && !haul.paused;
     if (market.inTown || (!distance(game.position, road) && !distance(game.selected, road)))

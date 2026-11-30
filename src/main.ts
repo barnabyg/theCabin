@@ -26,6 +26,7 @@ import {
   siteCleared,
   buildingMaterials,
   recipe,
+  blockedSummary,
   obstructions,
   obstructionAt,
 } from "./cabin";
@@ -46,6 +47,7 @@ import {
   wooded,
   type Point,
 } from "./world";
+import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
 const session = openScenario();
 const market = openMarket();
@@ -69,6 +71,12 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
   leave: pointerLeft,
   select: selectFromScene,
   claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
+  places: trader
+    ? [
+        { text: "TOWN ROAD", tile: road },
+        { text: "TRAPLINE", tile: trapline },
+      ]
+    : [],
 });
 const mapCamera = scene3d.camera;
 const buildKinds = buildChoices(!!spring, !!campaign);
@@ -110,7 +118,7 @@ function advanceHaul() {
     if (own) {
       // The blueprint was reserved first, so hand straight over to the cabin guide.
       guidedCabin = own;
-      game.message = `Cabin site ${coordinate(own.origin)} cleared. Materials are stored at ${coordinate(haul.storage)}.`;
+      game.message = "Cabin site cleared. Materials are in the storage area.";
       haul = undefined;
     } else {
       game.preview = { ...haul.origin };
@@ -166,13 +174,18 @@ function renderHaul() {
   const clearing = haul instanceof ClearArea;
   cancelClearing.hidden = !clearing || !haul.paused;
   const status = haul.paused ? "Paused" : clearing ? "Clearing" : "Hauling";
+  // Tile names stay out of the text and in a data attribute for tests and tools.
+  element("haul-summary").dataset.route =
+    haul instanceof ClearArea
+      ? `${coordinate(haul.origin)} → ${coordinate(haul.storage)}`
+      : `${coordinate(haul.source)} → ${coordinate(haul.cabin.origin)}`;
   element("haul-summary").textContent =
     haul instanceof ClearArea
-      ? `${haul.finished ? "Ready to reserve" : status} · Cabin site ${coordinate(haul.origin)} · Storage at ${coordinate(haul.storage)}`
-      : `${haul.finished ? "Haul complete" : status} · ${haul.material} · ${coordinate(haul.source)} → ${coordinate(haul.cabin.origin)}`;
+      ? `${haul.finished ? "Ready to reserve" : status} · Cabin site · Materials to storage`
+      : `${haul.finished ? "Haul complete" : status} · ${haul.material} → cabin`;
   const load = element("haul-load");
   element("haul-controls").hidden = haul.finished;
-  load.textContent = `Settler at ${coordinate(game.position)} · ${stockLabel(game.load)}`;
+  load.textContent = `Pack · ${stockLabel(game.load)}`;
   haulToggle.disabled = game.planning || !!trader?.inTown;
   setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${clearing ? "clearing" : "haul"}`, {
     reason: game.planning ? "Close the build menu first" : "Return from town first",
@@ -253,24 +266,28 @@ function hoverTile(point?: Point) {
 }
 function walkTip(point: Point): [string, boolean] {
   const { minutes } = game.walkJob(point);
-  if (!minutes) return [`${coordinate(point)} · Settler is here`, false];
+  if (!minutes) return ["Settler is here", false];
   return minutes > game.daylight
-    ? [`${coordinate(point)} · ${minutes} min walk · Not enough daylight`, true]
-    : [`${coordinate(point)} · ${minutes} min walk`, false];
+    ? [`${minutes} min walk · Not enough daylight`, true]
+    : [`${minutes} min walk`, false];
 }
 // Beside the pointer: in placement, why a plan can or cannot go here (field notes keep the
-// full list); otherwise the hovered coordinate and the walk there.
+// full list); otherwise the walk to the hovered tile.
 function showPointerTip() {
   const planTipShown = game.planning && showingModel;
   planTip.hidden = !pointer || !(planTipShown || hoveredPoint);
   if (!pointer || planTip.hidden) return;
   if (planTipShown) {
     const blocked = obstructions(game, game.preview, planSize(game.planKind, game.planFacing));
-    const reason = blocked[0] ?? (placeButton?.disabled ? "Not available now" : "Click to place");
-    planTip.textContent = blocked.length > 1 ? `${reason} · +${blocked.length - 1} more` : reason;
+    planTip.dataset.tile = coordinate(game.preview);
+    planTip.dataset.blocked = blocked.join(" / ");
+    planTip.textContent =
+      blockedSummary(blocked) || (placeButton?.disabled ? "Not available now" : "Click to place");
     planTip.classList.toggle("blocked", !!placeButton?.disabled);
   } else if (hoveredPoint) {
     const [text, blocked] = walkTip(hoveredPoint);
+    planTip.dataset.tile = coordinate(hoveredPoint);
+    planTip.dataset.blocked = "";
     planTip.textContent = text;
     planTip.classList.toggle("blocked", blocked);
   }
@@ -301,6 +318,8 @@ function pointerLeft() {
   showPointerTip();
 }
 function siteName(p: Point) {
+  if (trader && !distance(p, road)) return "Town road";
+  if (trader && !distance(p, trapline)) return "Trapline";
   for (const [site, name] of [
     [wooded, "Wooded site"],
     [openSite, "Open site"],
@@ -328,6 +347,8 @@ function renderMenu() {
   menu.hidden = !game.planning;
   menu.replaceChildren();
   if (!game.planning) return;
+  menu.dataset.origin = coordinate(game.preview);
+  menu.dataset.blocked = "";
   if (spring) {
     const place = springBuildMenu(menu, game, render);
     if (place) return place;
@@ -345,7 +366,7 @@ function renderMenu() {
   if (campaign && !game.cabins.length)
     paragraph(
       menu,
-      "Clear the wooded site at D4 to gather timber and stone there, or make the longer haul to the open site at K4 and skip clearing.",
+      "Clear the wooded site to gather timber and stone there, or make the longer haul to the open site and skip clearing.",
     );
   paragraph(menu, "Point where the cabin door should stand, or choose a site below.");
   for (const [name, site] of [
@@ -360,12 +381,13 @@ function renderMenu() {
   const size = planSize("Cabin", game.planFacing);
   paragraph(
     menu,
-    `Footprint · ${coordinate(game.preview)} · ${size.width} × ${size.height} tiles · Door faces ${game.planFacing}`,
+    `Footprint · ${size.width} × ${size.height} tiles · Door faces ${game.planFacing}`,
   );
   button(menu, "Rotate", rotatePlan, false, {
     detail: `Turn the door to face ${game.planFacing === "south" ? "east" : "south"} · R`,
   });
   const blocked = obstructions(game, game.preview, size);
+  menu.dataset.blocked = blocked.join(" / ");
   const clearingSite =
     haul instanceof ClearArea &&
     !haul.finished &&
@@ -373,7 +395,7 @@ function renderMenu() {
     haul.facing === game.planFacing;
   paragraph(
     menu,
-    blocked.join(" / ") || (clearingSite ? "Clearing order in progress" : "Footprint clear"),
+    blockedSummary(blocked) || (clearingSite ? "Clearing order in progress" : "Footprint clear"),
   );
   if (!clearingSite && clearable(game, game.preview, size)) {
     const storage = game.storage ?? nearestStorage(game, game.preview, size);
@@ -381,10 +403,10 @@ function renderMenu() {
       paragraph(
         menu,
         game.storage
-          ? `Cleared timber and stone go to storage at ${coordinate(storage)}.`
-          : `Cleared timber and stone go to ${coordinate(storage)}, the nearest open ground.`,
+          ? "Cleared timber and stone go to the storage area."
+          : "Cleared timber and stone go to the nearest open ground, which becomes the storage area.",
       );
-      button(menu, `Reserve and clear · storage at ${coordinate(storage)}`, () => {
+      button(menu, "Reserve and clear", () => {
         game.storage ??= { ...storage };
         game.reserve(true);
         guidedCabin = game.cabins.at(-1);
@@ -456,8 +478,9 @@ function renderCabinGuide() {
     !!(haul && !haul.finished) ||
     (cabin.complete && !cabin.contains(game.selected));
   if (!cabin || guide.hidden) return;
+  element("cabin-stage").dataset.origin = coordinate(cabin.origin);
   element("cabin-stage").textContent =
-    `Cabin at ${coordinate(cabin.origin)} · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}`}`;
+    `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}`}`;
   element("cabin-heading").textContent = cabin.nextStage?.label ?? "Cabin complete";
   if (!siteCleared(game, cabin)) {
     // A blueprint reserved over trees or rock waits for its clearing order.
@@ -466,7 +489,7 @@ function renderCabinGuide() {
       "Fell the trees and break the rock on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
     if (!storage) return;
-    const label = `Clear site · storage at ${coordinate(storage)}`;
+    const label = "Clear site";
     cabinNext.disabled = false;
     setAction(cabinNext, label);
     cabinNext.setAttribute("aria-label", `Next step · ${label}`);
@@ -535,7 +558,8 @@ function render() {
   renderCabinGuide();
   const p = game.selected,
     plot = game.plot(p);
-  element("tile-title").textContent = `${siteName(p)} · ${coordinate(p)}`;
+  element("tile-title").textContent = siteName(p);
+  element("tile-title").dataset.tile = coordinate(p);
   const info = element("inspect");
   info.replaceChildren();
   const atStorage = game.storage && !distance(p, game.storage);
@@ -551,7 +575,7 @@ function render() {
   if (plot.site && plot.site.kind !== "Garden")
     for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
   if (plan) {
-    paragraph(info, `${plan.progress} · ${coordinate(plan.origin)}`);
+    paragraph(info, plan.progress);
     if (plan.complete)
       paragraph(
         info,
@@ -591,7 +615,7 @@ function render() {
     button(actions, game.storage ? "Move storage area here" : "Mark storage area", () => {
       game.storage = { ...p };
       if (haul instanceof ClearArea) haltHaul();
-      game.message = `Storage area marked at ${coordinate(p)}.`;
+      game.message = "Storage area marked.";
       render();
     });
   }
@@ -619,14 +643,14 @@ function render() {
         const route = new Haul({ ...p }, cabin, material);
         button(
           actions,
-          `Repeat haul · ${material} to ${coordinate(cabin.origin)} · ${route.firstTripMinutes} min first load, ${route.repeatTripMinutes} min per repeat`,
+          `Repeat haul · ${material} to the cabin · ${route.firstTripMinutes} min first load, ${route.repeatTripMinutes} min per repeat`,
           () => {
             haul = route;
             startHaul();
           },
           game.daylight < route.firstTripMinutes,
           {
-            verb: `Repeat haul · ${material} → ${coordinate(cabin.origin)}`,
+            verb: `Repeat haul · ${material} → cabin`,
             chip: `${route.firstTripMinutes} min`,
             detail: `${route.firstTripMinutes} min first load, ${route.repeatTripMinutes} min per repeat`,
             reason: needsTime(route.firstTripMinutes, game.daylight),
@@ -712,7 +736,7 @@ window.addEventListener("keydown", (event) => {
   const p = { x: game.position.x + delta.x, y: game.position.y + delta.y };
   if (land(p) && game.walk(p)) {
     game.selected = p;
-    game.message = `Walked to ${coordinate(p)}`;
+    game.message = `Walked to the ${siteName(p).toLowerCase()}`;
     render();
   }
 });

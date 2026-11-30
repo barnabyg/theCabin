@@ -58,7 +58,7 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
   await page.goto("/");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  await expect(page.locator("#message")).toHaveText("Fell tree · 4 logs · D4");
+  await expect(page.locator("#message")).toHaveText("Fell tree · 4 logs");
   await expect(floats(page)).toHaveCount(1);
   await expect(floatText(page, "+4 logs")).toHaveCount(1);
   await expect(floatText(page, "−12 min")).toHaveCount(1);
@@ -144,7 +144,7 @@ async function lightMarketHearth(page: Page) {
   // The cutaway roof hides the chimney, so its smoke shows from outside.
   await expect(effects(page)).not.toHaveAttribute("data-effects", /smoke/);
   await page.keyboard.press("ArrowUp");
-  await expect(page.locator("#message")).toHaveText("Walked to K3");
+  await expect(page.locator("#message")).toHaveText("Walked to the clearing");
 }
 
 test("a lit hearth smokes, and from sundown lights the ground with a point light", async ({
@@ -172,7 +172,8 @@ test("reduced motion keeps the hearth light steady and shows no smoke", async ({
 
 test("map labels stay on their spots as the camera moves and hide behind it", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(16 + 7);
+  // The map shows no grid letters or numbers (#85).
+  await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(0);
   const wooded = mapLabel(page, "WOODED SITE");
   await expect(wooded).toBeVisible();
   await expect(mapLabel(page, "OPEN SITE")).toBeVisible();
@@ -196,10 +197,8 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   // Close over the north rows and looking north, the river bank lies behind the camera.
   await setCamera(page, { x: 8, z: 1, yaw: 0, pitch: 0.3, distance: 3 });
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeHidden();
-  await expect(mapLabel(page, "H")).toBeHidden();
   await page.keyboard.press("Home");
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
-  await expect(mapLabel(page, "H")).toBeVisible();
 });
 
 test("a cabin raised on a site covers that site's name", async ({ page }) => {

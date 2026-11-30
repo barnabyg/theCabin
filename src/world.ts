@@ -221,7 +221,7 @@ export class Homestead {
     const before = this.onLabour && this.stockTotals();
     this.daylight -= job.minutes;
     job.run();
-    this.message = `${job.label} · ${coordinate(this.position)}`;
+    this.message = job.label;
     if (!before || !this.onLabour) return;
     const after = this.stockTotals();
     this.onLabour({
