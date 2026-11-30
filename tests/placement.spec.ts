@@ -15,7 +15,7 @@ import {
 test("the cabin outline follows the pointer and one click reserves its footprint", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
   await selectTile(page, "D4");
@@ -37,7 +37,7 @@ test("the cabin outline follows the pointer and one click reserves its footprint
 });
 
 test("escape cancels a preview and keyboard placement uses the focused tile", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Pantry");
   await hoverTile(page, "H6");
@@ -53,7 +53,7 @@ test("escape cancels a preview and keyboard placement uses the focused tile", as
   await expect(page.locator("#inspect")).toContainText("Well · Blueprint");
 });
 test("reserve open ground immediately and reject an overlapping plan", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await reserveOpen(page);
   await expect(page.getByText("Blueprint", { exact: true })).toBeVisible();
   await action(page, /^Build menu/);
@@ -66,7 +66,7 @@ test("reserve open ground immediately and reject an overlapping plan", async ({ 
   await expect(page.locator("#clock")).toHaveText("10h 19m");
 });
 test("keep the wooded footprint while clearing the tree, stump and stone", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   const menu = page.locator("#plan-menu");
@@ -102,7 +102,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
 test("the cabin footprint stays on buildable land at every edge of the clearing", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   await frameClearing(page);
   const menu = page.locator("#plan-menu");
@@ -121,7 +121,7 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
 });
 
 test("the pointer tooltip names the first obstruction or invites placement", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   const tip = page.locator("#plan-tip");
   await hoverTile(page, "E5");

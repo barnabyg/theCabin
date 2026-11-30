@@ -28,7 +28,7 @@ test("grow squash, build the pantry and cabin, and reopen the saved fourth day",
   try {
     let page = browser.pages()[0];
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "One cold night" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
     await page.getByRole("link", { name: "First winter" }).click();
     // Wait for the new page so the next click does not land on the old one.
     await expect(page.locator("#objective")).toContainText("thaw");

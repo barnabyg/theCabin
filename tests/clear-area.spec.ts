@@ -9,7 +9,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
@@ -56,7 +56,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
 test("save a loaded clearing trip and resume after an overnight rest", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
@@ -78,7 +78,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   const menu = page.locator("#plan-menu");
@@ -115,7 +115,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
 async function shortHarvestDay(page: Page, daylight: number) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/);
   await action(page, /^Save spring day/);
   await page.evaluate((minutes) => {

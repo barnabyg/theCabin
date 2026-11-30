@@ -1,6 +1,6 @@
 import { button, element, heading, paragraph } from "./ui";
 import { fireName, fireOf, isTent } from "./night";
-import type { Homestead } from "./world";
+import { coordinate, type Homestead } from "./world";
 function reserveCount(load: number, stacks: { firewood: number }[]) {
   return stacks.reduce((sum, stock) => sum + stock.firewood, load);
 }
@@ -17,8 +17,18 @@ export function renderNight(
   document.body.classList.toggle("after-dark", !!night && !night.outcome);
   if (!night) {
     heading(box, "Before nightfall");
+    const { tent } = game;
     const shelter = game.shelter;
     const fire = fireOf(shelter);
+    if (!shelter || isTent(shelter)) {
+      // The camp so far: the tent, its campfire and the split firewood at hand for the night.
+      const camp = tent.pitched ? [game.plot(tent.pitched).stock] : [];
+      const firewood = reserveCount(game.load.firewood, camp) + (tent.campfire?.fuel ?? 0);
+      paragraph(
+        box,
+        `Tent · ${tent.pitched ? "Pitched" : "Packed"} · Campfire · ${tent.campfire ? "Built" : "None"} · Firewood at camp · ${Math.min(firewood, 4)}/4`,
+      );
+    }
     if (shelter && !fire)
       paragraph(box, "Build a campfire beside the tent. Without one the autumn night is too cold.");
     else if (shelter && fire) {
@@ -29,10 +39,15 @@ export function renderNight(
           ? `Short by ${4 - ready} firewood for four lit watches. Split more logs or bring firewood ${isTent(shelter) ? "to the tent" : "inside"} before nightfall.`
           : `Enough fuel for all four watches. Add firewood and light the ${fireName(shelter)}.`,
       );
-    } else
+    } else if (tent.pitched)
       paragraph(
         box,
-        "Stand inside a finished cabin, or by the pitched tent and its campfire, with 4 split firewood before nightfall.",
+        `Be back at the tent on ${coordinate(tent.pitched)} with 4 split firewood before nightfall.`,
+      );
+    else
+      paragraph(
+        box,
+        "Pitch the tent on open ground and build a campfire beside it. Fell and buck a tree, then split its logs: four lit watches burn 4 firewood.",
       );
     button(
       box,
@@ -62,9 +77,13 @@ export function renderNight(
     paragraph(
       box,
       night.outcome === "dawn"
-        ? "First light reaches the river. Your shelter kept you warm enough to stay."
+        ? camp
+          ? "First light reaches the river. The campfire kept you warm through the night, and your camp is made."
+          : "First light reaches the river. Your shelter kept you warm enough to stay."
         : fireOf(night.shelter)
-          ? `The ${fireName(night.shelter)} gave too little heat. The cold forced you to leave for town.`
+          ? camp
+            ? "The campfire died down. The cold forced you to leave for town."
+            : "The hearth gave too little heat. The cold forced you to leave for town."
           : night.shelter
             ? "Without a campfire by the tent, the cold forced you to leave for town."
             : "Without a finished shelter here, the cold forced you to leave for town.",

@@ -88,7 +88,7 @@ test.describe("a saved cabin", () => {
     },
   });
   test("clears grass and wears the earth around the cabin", async ({ page }) => {
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await expect
       .poll(() => objects(page))
       .toContain("K4 cabin south stage 2, cutaway, logs piled 1");

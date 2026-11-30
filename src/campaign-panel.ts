@@ -32,7 +32,7 @@ export function openCampaign() {
     if (saved) link.textContent = "Resume First winter";
     return;
   }
-  link.textContent = "One cold night";
+  link.textContent = "Making camp";
   link.setAttribute("href", location.pathname);
   document.title = "The Cabin · First winter";
   element("scenario-title").textContent = "First winter";

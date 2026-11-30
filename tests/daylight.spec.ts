@@ -22,7 +22,7 @@ async function harvestWith(page: Page, daylight: number) {
 
 test("the clock tells the hour and the sun crosses to the date's sunset", async ({ page }) => {
   await page.goto("/");
-  // One cold night falls on 1 November: sunrise 6:50 am, sunset 5:09 pm.
+  // Making camp falls on 1 November: sunrise 6:50 am, sunset 5:09 pm.
   await expect(page.locator("#clock-date")).toHaveText("1 November 1750");
   await expect(page.locator("#time-of-day")).toHaveText("6:50 am");
   await expect(page.locator("#clock")).toHaveText("10h 19m");
@@ -53,7 +53,7 @@ test("the clock tells the hour and the sun crosses to the date's sunset", async 
 });
 
 test("a spring day is longer than a winter day", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   // 1 May: 13 h 38 min of daylight, from 5:11 am to 6:49 pm.
   await expect(page.locator("#clock-date")).toHaveText("1 May 1750");
   await expect(page.locator("#time-of-day")).toHaveText("5:11 am");
@@ -76,7 +76,7 @@ test("a spring day is longer than a winter day", async ({ page }) => {
 });
 
 test("a save from fixed six-hour days resumes at the same share of the day", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   // Older builds counted 360 minutes a day and wrote no clock mark. 90 minutes left is the
   // last quarter of the day, so 1 May's 818 minutes leave 205 before sunset.
@@ -96,7 +96,7 @@ test("a save from fixed six-hour days resumes at the same share of the day", asy
 test("the light warms two hours before sunset, dims and warns in the last hour", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   const light = async () => (await look(page)).light;
   await harvestWith(page, 121);

@@ -35,7 +35,7 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
 });
 
 test("splitting never runs past dusk", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await page.getByRole("button", { name: /^Save spring day/ }).click();
   // Stand at D4 on the save with one log and 100 minutes of daylight left.
   await page.evaluate(() => {

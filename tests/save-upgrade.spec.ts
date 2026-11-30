@@ -17,6 +17,12 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
   await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
+  // A save from before First harvest went realistic keeps the quick recipe for new buildings.
+  await action(page, /^Build menu/);
+  const well = page.locator("#build-bar").getByRole("button", { name: "Well", exact: true });
+  await expect(well).toContainText("Recipe · 4 stone");
+  await expect(well).not.toContainText(" h");
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Resume Market day" }).click();
   await expect(page.locator("#town")).toContainText("Food portions purchased · 1");
   await expect(page.locator("#town")).toContainText("Furs purchased · 0");

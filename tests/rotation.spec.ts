@@ -12,7 +12,7 @@ import {
 } from "./controls";
 
 test("R turns the cabin footprint about its doorway before reserving", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
   await hoverTile(page, "F4");
@@ -49,7 +49,7 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
 });
 
 test("the Rotate button toggles the orientation", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "L5");
   const menu = page.locator("#plan-menu");
@@ -64,7 +64,7 @@ test("the Rotate button toggles the orientation", async ({ page }) => {
 });
 
 test("a turned cabin keeps its orientation through a save", async ({ page, context }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "L5");
   await action(page, /^Rotate/);
@@ -72,7 +72,7 @@ test("a turned cabin keeps its orientation through a save", async ({ page, conte
   await action(page, /^Save spring day/);
   const reopened = await context.newPage();
   await page.close();
-  await reopened.goto("/?scenario=harvest");
+  await reopened.goto("/?scenario=harvest&rules=quick");
   const inspect = reopened.locator("#inspect");
   await selectTile(reopened, "L6");
   await expect(inspect).toContainText("Blueprint");
@@ -86,7 +86,7 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
 }) => {
   // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
   await pausedClock(page);
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
   await hoverTile(page, "E4");
@@ -97,7 +97,7 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   await action(page, /^Save spring day/);
   const reopened = await context.newPage();
   await page.close();
-  await reopened.goto("/?scenario=harvest");
+  await reopened.goto("/?scenario=harvest&rules=quick");
   await expect(reopened.locator("#haul-summary")).toContainText("Paused · Cabin site");
   await expect(reopened.locator("#haul-summary")).toHaveAttribute("data-route", /^D3 → /);
   await action(reopened, /^Build menu/);
@@ -130,7 +130,7 @@ test.describe("saves from before cabins could turn", () => {
     },
   });
   test("load a clearing order as a south-facing footprint", async ({ page }) => {
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await expect(page.locator("#haul-summary")).toContainText("Paused · Cabin site");
     await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
     await action(page, /^Build menu/);
@@ -153,7 +153,7 @@ test.describe("an old cabin save", () => {
     },
   });
   test("loads its cabin facing south", async ({ page }) => {
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     const inspect = page.locator("#inspect");
     await selectTile(page, "M5");
     await expect(inspect).toContainText("Sills set");

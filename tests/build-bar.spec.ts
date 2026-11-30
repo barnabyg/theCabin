@@ -5,11 +5,11 @@ const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
 
 test("the cabin card shows its recipe and counts what the pack holds", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
   await expect(bar).toBeVisible();
-  // One cold night offers only the cabin.
+  // The `?build=cabin` test path of Making camp offers only the cabin.
   await expect(bar.getByRole("button")).toHaveCount(1);
   const cabin = card(page, "Cabin");
   await expect(cabin).toHaveAttribute("aria-pressed", "true");
@@ -33,7 +33,7 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
 });
 
 test("choosing a card enters placement and choosing it again leaves", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
   for (const kind of ["Cabin", "Garden", "Well", "Pantry"])
@@ -73,7 +73,7 @@ test("the first winter adds the covered woodpile card", async ({ page }) => {
 });
 
 test("a card that cannot start says why", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   await page.evaluate(() => {
     const key = "the-cabin.first-harvest";

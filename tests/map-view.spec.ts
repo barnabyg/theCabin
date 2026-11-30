@@ -24,7 +24,7 @@ async function hold(page: Page, key: string, ms = 250) {
 const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.startsWith("K4 cabin"));
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 });
 
@@ -232,7 +232,7 @@ test.describe("a saved spring day", () => {
     },
   });
   test("shows its walled cabin and piles", async ({ page }) => {
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await expect(page.locator("#scenario-title")).toHaveText("First harvest");
     // The settler stands inside the walls, so the cabin shows its cutaway. One delivered log
     // waits for the roof.

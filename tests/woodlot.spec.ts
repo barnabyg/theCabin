@@ -58,7 +58,7 @@ test("gather river stone on the gravel bar, one at a time until it runs out", as
 });
 
 test("a saved spring day keeps felled woodlot trees and gathered stone", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await walkTo(page, "N1");
   await fellTree(page);
   await walkTo(page, "M7");

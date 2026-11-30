@@ -23,7 +23,7 @@ async function editSave(page: Page, edit: (save: Save) => void) {
 test("clearing a stump takes five hours, split across days and through a save", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
     save.plots[d4].timber = "Stump";
     save.position = save.selected = { x: 3, y: 3 };
@@ -51,7 +51,7 @@ test("clearing a stump takes five hours, split across days and through a save", 
 });
 
 test("a save whose timber work would already be done is refused", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
     save.plots[d4].timber = "Stump";
     save.plots[d4].worked = 300;
@@ -60,7 +60,7 @@ test("a save whose timber work would already be done is refused", async ({ page 
 });
 
 test("a cabin may stand beside a stump but not on it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await walkTo(page, "J2");
   await fellTree(page);
   await action(page, /^Build menu/);
@@ -80,7 +80,7 @@ test("a cabin may stand beside a stump but not on it", async ({ page }) => {
 });
 
 test("an outbuilding may stand beside a stump but not on it", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await walkTo(page, "C4");
   await fellTree(page);
   await action(page, /^Build menu/);
