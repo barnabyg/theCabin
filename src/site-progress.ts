@@ -3,7 +3,8 @@ import type { Vertex } from "./mesh";
 import { plans, type Outbuilding } from "./outbuilding";
 import { COLS, coordinate, type Homestead } from "./world";
 
-// A small label over each reserved site: its next stage's materials delivered against needed.
+// A small label over each reserved site: its next stage's materials delivered against needed,
+// then, for a cabin ready to build, the stage's hours done against hours needed.
 // Field Notes and the cabin guide already give this in text, so the label stays hidden from
 // assistive technology and draws its words from a data attribute.
 
@@ -27,9 +28,11 @@ export function cabinProgress(game: Homestead, cabin: Cabin): Progress | undefin
   const counts = needs.map((n) => `${n.have}/${n.need} ${n.material}`).join(" · ");
   const { width, height } = cabin.size;
   const top = cabin.roofed ? 2.2 : cabin.walled ? 1.15 : 0.45;
+  // Once the materials are in and the site is clear, the label counts the stage's hours instead.
+  const ready = readiness(have >= need, siteCleared(game, cabin));
   return {
     at: [cabin.origin.x + width / 2, top, cabin.origin.y + height / 2],
-    text: `Stage ${cabin.stage + 1}/${cabinStageCount} · ${readiness(have >= need, siteCleared(game, cabin)) ?? counts}`,
+    text: `Stage ${cabin.stage + 1}/${cabinStageCount} · ${ready === "ready to build" ? cabin.stageWork : (ready ?? counts)}`,
     share: need ? have / need : 1,
   };
 }

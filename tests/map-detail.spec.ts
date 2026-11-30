@@ -68,11 +68,11 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   await expect.poll(poses).toContain("chop");
   await expect.poll(async () => (await detail(page)).pose).toBe("idle");
   await action(page, /^Pick up logs/);
-  await expect.poll(async () => (await detail(page)).pose).toBe("carry");
+  await expect.poll(async () => (await detail(page)).pose).toBe("drag");
   // Object descriptions stay as before.
   expect((await objects(page)).filter((o) => o.startsWith("D4 "))).toEqual([
     "D4 settler",
-    "D4 stump, 2 logs",
+    "D4 stump, 3 logs",
   ]);
 });
 

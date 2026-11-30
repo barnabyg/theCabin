@@ -7,13 +7,13 @@ import {
   type Facing,
 } from "./cabin";
 import {
-  CAPACITY,
+  loadedStepFor,
   minutes,
   distance,
-  quantity,
   pickup,
   stepFrom,
   pickaxeJob,
+  room,
   timberJob,
   type Homestead,
   type Job,
@@ -70,7 +70,8 @@ export class Haul extends Order {
   }
   get firstTripMinutes() {
     return (
-      2 * minutes.transfer + distance(this.source, this.cabin.deliverySpot) * minutes.loadedStep
+      2 * minutes.transfer +
+      distance(this.source, this.cabin.deliverySpot) * loadedStepFor(this.material)
     );
   }
   get repeatTripMinutes() {
@@ -85,14 +86,14 @@ export class Haul extends Order {
     const target = loaded ? this.cabin.deliverySpot : this.source;
     if (
       !loaded &&
-      (game.plot(this.source).stock[this.material] === 0 || quantity(game.load) >= CAPACITY)
+      (game.plot(this.source).stock[this.material] === 0 || !room(game.load, this.material))
     )
       return;
     const step = stepToward(game, target);
     if (step) return step;
     if (loaded) return this.cabin.delivery(game.load);
     const pile = game.plot(this.source).stock;
-    const amount = Math.min(CAPACITY - quantity(game.load), needed, pile[this.material]);
+    const amount = Math.min(room(game.load, this.material), needed, pile[this.material]);
     return {
       label: `Load ${this.material}`,
       minutes: minutes.transfer,

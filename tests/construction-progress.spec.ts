@@ -15,14 +15,16 @@ const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.star
 const progress = (page: Page, site: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${site}"]`);
 
-// Fell a tree at D4 into four logs and carry a packful, two, to the cabin.
+// Fell a tree at D4 into four logs and drag two to the cabin, one at a time.
 async function deliverLogs(page: Page, cabinTile = "K4") {
-  await walkTo(page, "D4");
-  const fell = page.getByRole("button", { name: /^Fell tree/ });
-  if (await fell.count()) await fell.click();
-  await action(page, /^Pick up logs/);
-  await walkTo(page, cabinTile);
-  await action(page, /^Deliver materials/);
+  for (let log = 0; log < 2; log++) {
+    await walkTo(page, "D4");
+    const fell = page.getByRole("button", { name: /^Fell tree/ });
+    if (await fell.count()) await fell.click();
+    await action(page, /^Pick up logs/);
+    await walkTo(page, cabinTile);
+    await action(page, /^Deliver materials/);
+  }
 }
 // Work the rock at E5 and carry its two stone to the cabin.
 async function deliverStone(page: Page, cabinTile = "K4") {
@@ -58,7 +60,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 2 stone");
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 2 logs at L5, 2 stone at M5");
   expect(await cabinAtK4(page)).toBe("K4 cabin south stage 0, logs piled 2, stone piled 2");
-  await expect(label).toHaveAttribute("data-text", "Stage 1/5 · ready to build");
+  await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0:00/0:10 h");
   await expect(label).toHaveClass(/ready/);
   // Let the felled tree finish falling.
   await page.clock.runFor(1000);
@@ -76,7 +78,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
 
   await deliverLogs(page);
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 3 logs at L5, 1 stone at M5");
-  await expect(label).toHaveAttribute("data-text", "Stage 2/5 · ready to build");
+  await expect(label).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");
   await action(page, /^Raise wall posts/);
   await expect(terrain(page)).toHaveAttribute("data-effects", "rise");
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 1 log at L5, 1 stone at M5");
@@ -116,7 +118,7 @@ test("an east-facing cabin keeps its piles at its east doorway side", async ({ p
   await deliverLogs(page, "K6");
   await deliverStone(page, "K6");
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 2 logs at L5, 2 stone at L4");
-  await expect(progress(page, "K4")).toHaveAttribute("data-text", "Stage 1/5 · ready to build");
+  await expect(progress(page, "K4")).toHaveAttribute("data-text", "Stage 1/5 · 0:00/0:10 h");
 });
 
 test("a blueprint still to clear asks for clearing once its materials are in", async ({ page }) => {

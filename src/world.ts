@@ -8,7 +8,7 @@ import { splitJobs } from "./firewood";
 export const COLS = 16,
   ROWS = 9,
   CAPACITY = 2;
-export const minutes = { emptyStep: 1, loadedStep: 2, transfer: 1 };
+export const minutes = { emptyStep: 1, loadedStep: 2, dragStep: 3, transfer: 1 };
 const materials = ["logs", "stone", "firewood", "water", "food", "fur"] as const;
 export type Material = (typeof materials)[number];
 export type Stock = Record<Material, number>;
@@ -33,6 +33,27 @@ export const freshStock = (): Stock => ({
   fur: 0,
 });
 export const quantity = (s: Stock) => materials.reduce((total, material) => total + s[material], 0);
+/**
+ * How many more of `material` the pack can take. A log is a 5–6 m stem section, dragged on its
+ * own: it fills the pack, and nothing joins it. Older saves may still hold two logs; they stay in
+ * the pack until set down.
+ */
+export function room(load: Stock, material: Material) {
+  const held = quantity(load);
+  if (load.logs) return 0;
+  if (material === "logs") return held ? 0 : 1;
+  return Math.max(0, CAPACITY - held);
+}
+/** Whether the pack can take any more of the small materials. */
+export const packFull = (load: Stock) => room(load, "water") === 0;
+/** The pack's capacity as shown beside its contents: one log, or two of anything else. */
+export const packCapacity = (load: Stock) => (load.logs ? 1 : CAPACITY);
+/** Minutes per tile carrying `load`: dragging a log is slowest. */
+export const stepMinutes = (load: Stock) =>
+  load.logs ? minutes.dragStep : quantity(load) ? minutes.loadedStep : minutes.emptyStep;
+/** Minutes per tile with a load of `material`. */
+export const loadedStepFor = (material: Material) =>
+  material === "logs" ? minutes.dragStep : minutes.loadedStep;
 export const stockLabel = (s: Stock) =>
   Object.entries(s)
     .filter(([, n]) => n > 0)
@@ -108,7 +129,7 @@ export function pickaxeJob(plot: Plot): Job | undefined {
   };
 }
 export function pickup(load: Stock, pile: Stock, material: Material): Job {
-  const amount = Math.min(CAPACITY - quantity(load), pile[material]);
+  const amount = Math.min(room(load, material), pile[material]);
   return {
     label: `Pick up ${material}`,
     minutes: minutes.transfer,
@@ -198,7 +219,7 @@ export class Homestead {
     return this.plots[p.y * COLS + p.x];
   }
   get pace() {
-    return quantity(this.load) > 0 ? minutes.loadedStep : minutes.emptyStep;
+    return stepMinutes(this.load);
   }
   walk(p: Point) {
     if (!land(p)) return false;
@@ -269,7 +290,7 @@ export class Homestead {
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
-    if (plan) jobs.push(...plan.jobs(this.load, siteCleared(this, plan)));
+    if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;

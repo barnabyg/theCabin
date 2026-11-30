@@ -29,7 +29,7 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
   await action(page, /^Fell tree/);
   await action(page, /^Pick up logs/);
   await action(page, /^Build menu/);
-  await expect(cabin).toContainText("In pack · logs 2/4 · stone 0/2");
+  await expect(cabin).toContainText("In pack · logs 1/4 · stone 0/2");
 });
 
 test("choosing a card enters placement and choosing it again leaves", async ({ page }) => {

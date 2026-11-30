@@ -10,6 +10,8 @@ test("build from a reservation by following the cabin's next action", async ({ p
   await expect(guide).toContainText("Cabin · ");
   await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "K4");
   await selectTile(page, "B7");
+  // Each log is dragged to the cabin on its own.
+  const logTrip = ["Walk to the logs", "Pick up logs", "Walk to the cabin", "Deliver materials"];
   const steps = [
     "Walk to the tree",
     "Fell tree",
@@ -22,11 +24,10 @@ test("build from a reservation by following the cabin's next action", async ({ p
     "Walk to the cabin",
     "Deliver materials",
     "Set footings and sills",
-    "Walk to the logs",
-    "Pick up logs",
-    "Walk to the cabin",
-    "Deliver materials",
+    ...logTrip,
+    ...logTrip,
     "Raise wall posts",
+    ...logTrip,
     "Frame and shingle roof",
     "Daub joints and fit door",
     "Build hearth and chimney",
@@ -49,7 +50,9 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await reserveOpen(page);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  await action(page, /^Repeat haul · logs to the cabin/);
+  await expect(page.locator("#clock")).toHaveText("10h 02m");
+  // Logs are dragged one at a time, seven tiles at three minutes each, with an empty walk back.
+  await action(page, /^Repeat haul · logs to the cabin · 23 min first load, 30 min per repeat$/);
   await expect(page.locator("#cabin-guide")).toBeHidden();
   const pause = page.getByRole("button", { name: "Pause haul" });
   await pause.focus();
@@ -66,17 +69,19 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
       .toContain(label);
   await advanceToLoad("Empty");
   await expect(pause).toBeFocused();
-  await advanceToLoad("2 logs");
+  await advanceToLoad("1 log");
   await action(page, /^Pause haul/);
   await expect(page.locator("#haul")).toContainText("Paused");
-  await expect(page.locator("#load")).toContainText("2 logs");
+  await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   await selectTile(page, "K4");
-  await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
+  await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
   await action(page, /^Resume haul/);
   await page.clock.resume();
-  await expect(page.locator("#haul")).toContainText("Haul complete", { timeout: 25000 });
+  await expect(page.locator("#haul")).toContainText("Haul complete", { timeout: 40000 });
   await expect(pause).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 0 stone");
+  // The first trip and three repeats: 23 + 3 × 30 minutes.
+  await expect(page.locator("#clock")).toHaveText("8h 09m");
   await expect(page.getByRole("button", { name: /^Set footings/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Empty");
   await walkTo(page, "E5");

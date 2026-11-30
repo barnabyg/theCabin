@@ -44,10 +44,12 @@ async function stockWater(page: Page) {
 
 async function prepareHearth(page: Page) {
   await buildCabin(page);
-  await walkTo(page, "C4");
-  await action(page, /^Pick up logs/);
-  await walkTo(page, "K4");
-  await action(page, /^Split 2 logs/);
+  for (let log = 0; log < 2; log++) {
+    await walkTo(page, "C4");
+    await action(page, /^Pick up logs/);
+    await walkTo(page, "K4");
+    await action(page, /^Split 1 log/);
+  }
   for (let i = 0; i < 4; i++) await action(page, /^Add firewood/);
   await action(page, /^Light hearth/);
 }

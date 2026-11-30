@@ -27,8 +27,12 @@
           <circle id="sun" class="sun" r="4.5" cx="6" cy="30" />
         </svg>
         <div class="clock-face">
-          <div class="overline" id="clock-label">DAYLIGHT REMAINING</div>
-          <strong id="clock"></strong>
+          <div class="overline" id="clock-date"></div>
+          <strong id="time-of-day"></strong>
+          <div class="daylight-left">
+            <span class="overline" id="clock-label">DAYLIGHT REMAINING</span>
+            <span id="clock"></span>
+          </div>
         </div>
         <p id="daylight-warning" class="daylight-warning" role="status" hidden>
           Under an hour of daylight left

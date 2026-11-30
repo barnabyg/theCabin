@@ -36,7 +36,7 @@ test("a disabled action says why without changing its accessible name", async ({
   await walkTo(page, "K4");
   const build = page.getByRole("button", { name: /^Set footings and sills/ });
   await expect(build).toBeDisabled();
-  await expect(build).toHaveAccessibleName(/^Set footings and sills · \d+ min$/);
+  await expect(build).toHaveAccessibleName(/^Set footings and sills · Finish · \d+ min$/);
   await expect(build.locator(".action-reason")).toBeVisible();
   await expect(build.locator(".action-reason")).toHaveText(
     "Deliver 1 more log and 1 more stone first",

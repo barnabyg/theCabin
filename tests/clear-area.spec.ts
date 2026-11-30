@@ -23,18 +23,19 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
   await page.clock.runFor(7 * 320);
   await action(page, /^Pause clearing/);
-  await expect(page.locator("#load")).toContainText("2 logs (2/2)");
+  // Fell, clear the stump, pick up one log and drag it four tiles toward storage.
+  await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   const clock = await page.locator("#clock").textContent();
   await page.clock.runFor(5000);
   expect(await page.locator("#clock").textContent()).toBe(clock);
   await action(page, /^Resume clearing/);
-  await page.clock.runFor(15000);
+  await page.clock.runFor(30000);
   // The blueprint was reserved first, so the cabin guide takes over without the Build menu.
   await expect(page.locator("#haul")).toBeHidden();
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#cabin-guide")).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs, 2 stone");
-  await expect(page.locator("#clock")).toHaveText("4h 49m");
+  await expect(page.locator("#clock")).toHaveText("8h 14m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {
@@ -42,7 +43,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
     const walk = page.getByRole("button", { name: /^Walk here/ });
     if (await walk.count()) await walk.click();
     await action(page, new RegExp(`^Repeat haul · ${material} to the cabin`));
-    await page.clock.runFor(15000);
+    await page.clock.runFor(25000);
   }
   await finishDeliveredCabin(page);
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
@@ -60,10 +61,10 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await action(page, /^Save spring day/);
   await page.reload();
   await expect(page.locator("#haul")).toContainText("Paused");
-  await expect(page.locator("#load")).toContainText("2 logs");
+  await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   await action(page, /^Rest until tomorrow/);
   await action(page, /^Resume clearing/);
-  await page.clock.runFor(15000);
+  await page.clock.runFor(30000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#inspect")).toContainText("4 logs, 2 stone");
 });
@@ -90,7 +91,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   const guide = page.locator("#cabin-guide");
   await expect(guide).toContainText("Fell the trees and break the rock");
   await action(page, /^Next step · Clear site$/);
-  await page.clock.runFor(20000);
+  await page.clock.runFor(35000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(guide).not.toContainText("Fell the trees and break the rock");
   await selectTile(page, storage);

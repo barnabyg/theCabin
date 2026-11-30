@@ -37,7 +37,7 @@ test("resume the spring cabin on the same day with the load and delivery intact"
     await walkTo(page, "E5");
     await action(page, /^Work rock with pickaxe/);
     await action(page, /^Pick up stone/);
-    await expect(page.locator("#clock")).toHaveText("5h 46m");
+    await expect(page.locator("#clock")).toHaveText("13h 26m");
     await action(page, /^Save spring day/);
     await context.close();
     context = await launch();
@@ -45,20 +45,24 @@ test("resume the spring cabin on the same day with the load and delivery intact"
     await page.goto("/");
     await page.getByRole("link", { name: "Resume First harvest" }).click();
     await expect(page.locator("#calendar")).toContainText("Day 2");
-    await expect(page.locator("#clock")).toHaveText("5h 46m");
+    await expect(page.locator("#clock")).toHaveText("13h 26m");
     await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
     await expect(page.locator("#inspect")).toContainText("Settler is here");
     await expect(page.locator("#load")).toContainText("2 stone");
     await expect(page.locator("#cabin-heading")).toHaveText("Set footings and sills");
     await expect(page.locator("#cabin-next")).toContainText("Walk to the cabin");
     await walkTo(page, "K4");
-    await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
+    await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
     await action(page, /^Deliver materials/);
     await walkTo(page, "D4");
     await expect(page.locator("#inspect")).toContainText("Stump");
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "K4");
-    await action(page, /^Deliver materials/);
+    // The other three logs, dragged one at a time.
+    for (let log = 0; log < 3; log++) {
+      await walkTo(page, "D4");
+      await action(page, /^Pick up logs/);
+      await walkTo(page, "K4");
+      await action(page, /^Deliver materials/);
+    }
     await finishDeliveredCabin(page);
     await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
     for (let day = 2; day <= 6; day++) await action(page, /^Rest until tomorrow/);

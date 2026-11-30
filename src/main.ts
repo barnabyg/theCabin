@@ -9,6 +9,19 @@ import { openScenario, renderSpring, nextSpringDay } from "./spring-panel";
 import { harvestProgress, springDays } from "./spring";
 import { renderNight } from "./night-panel";
 import { renderDaylight } from "./daylight";
+import {
+  clockTime,
+  dateLabel,
+  dateOf,
+  daylightOn,
+  harvestAlmanac,
+  marketAlmanac,
+  nightAlmanac,
+  sunrise,
+  sunset,
+  timeOfDay,
+  winterAlmanac,
+} from "./calendar";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { nextCabinStep } from "./cabin-guide";
 import {
@@ -34,7 +47,6 @@ import { seasonSounds } from "./season-sounds";
 import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
 import {
-  CAPACITY,
   COLS,
   coordinate,
   stockLabel,
@@ -42,6 +54,7 @@ import {
   distance,
   Homestead,
   land,
+  packCapacity,
   quantity,
   type Point,
 } from "./world";
@@ -54,7 +67,20 @@ const campaign = winter?.campaign;
 const trader = campaign?.market ?? market;
 const spring = campaign?.market.spring ?? session?.spring;
 const growingSeason = market?.spring ?? spring;
-const game = trader?.game ?? session?.game ?? new Homestead();
+const almanac = campaign
+  ? winterAlmanac
+  : market
+    ? marketAlmanac
+    : spring
+      ? harvestAlmanac
+      : nightAlmanac;
+const game = trader?.game ?? session?.game ?? freshHomestead();
+// A fresh clearing starts at sunrise on the scenario's first date.
+function freshHomestead() {
+  const fresh = new Homestead();
+  fresh.daylight = daylightOn(almanac, growingSeason?.day ?? 1);
+  return fresh;
+}
 const cabinControls = element("cabin-controls");
 const cabinNextElement = element("cabin-next");
 if (
@@ -490,8 +516,10 @@ function renderCabinGuide() {
     (cabin.complete && !cabin.contains(game.selected));
   if (!cabin || guide.hidden) return;
   element("cabin-stage").dataset.origin = coordinate(cabin.origin);
+  // Once the stage has its materials and a clear site, count its hours done against needed.
+  const work = cabin.stageSupplied && siteCleared(game, cabin) ? ` · ${cabin.stageWork}` : "";
   element("cabin-stage").textContent =
-    `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}`}`;
+    `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}${work}`}`;
   element("cabin-heading").textContent = cabin.nextStage?.label ?? "Cabin complete";
   if (!siteCleared(game, cabin)) {
     // A blueprint reserved over trees or rock waits for its clearing order.
@@ -531,6 +559,27 @@ function renderCabinGuide() {
     game.selected = { ...game.position };
     render();
   };
+}
+// The top bar shows the date, the hour and the daylight left before the date's sunset. Night
+// watches run three hours each from sunset; the night panel then relabels the daylight line.
+function renderClock() {
+  const today = dateOf(almanac, growingSeason?.day ?? 1);
+  const night = game.night;
+  const hour = night
+    ? night.outcome === "dawn"
+      ? sunrise(today)
+      : sunset(today) + night.watch * 180
+    : timeOfDay(today, game.daylight);
+  element("clock-date").textContent = dateLabel(today);
+  element("time-of-day").textContent = clockTime(hour);
+  element("time-of-day").dataset.minutes = String(((hour % 1440) + 1440) % 1440);
+  element("clock").textContent =
+    `${Math.floor(game.daylight / 60)}h ${String(game.daylight % 60).padStart(2, "0")}m`;
+  renderDaylight(
+    game.daylight,
+    daylightOn(almanac, growingSeason?.day ?? 1),
+    night?.outcome ? "dawn" : night || !game.daylight ? "dark" : "day",
+  );
 }
 function render() {
   if (haul instanceof ClearArea) {
@@ -587,6 +636,8 @@ function render() {
     for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
   if (plan) {
     paragraph(info, plan.progress);
+    if (plan.worked && plan.nextStage)
+      paragraph(info, `${plan.nextStage.label} · ${plan.stageWork} worked`);
     if (plan.complete)
       paragraph(
         info,
@@ -664,13 +715,9 @@ function render() {
         );
       }
   }
-  element("load").textContent = `${stockLabel(game.load)} (${quantity(game.load)}/${CAPACITY})`;
-  element("clock").textContent =
-    `${Math.floor(game.daylight / 60)}h ${String(game.daylight % 60).padStart(2, "0")}m`;
-  renderDaylight(
-    game.daylight,
-    game.night?.outcome ? "dawn" : game.night || !game.daylight ? "dark" : "day",
-  );
+  element("load").textContent =
+    `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
+  renderClock();
   if (campaign)
     renderCampaign(campaign, haul, render, () => {
       restFromWork();

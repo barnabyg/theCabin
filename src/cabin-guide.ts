@@ -1,12 +1,11 @@
 import type { Cabin } from "./cabin";
 import {
-  CAPACITY,
   COLS,
   distance,
   land,
   pickup,
   pickaxeJob,
-  quantity,
+  room,
   timberJob,
   type Homestead,
   type Job,
@@ -17,7 +16,9 @@ type CabinStep = { note: string; job?: Job };
 
 export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const stage = cabin.nextStage;
-  const build = cabin.buildJob();
+  // Work an hour at a time, or what daylight allows when the hour no longer fits before dusk.
+  const builds = cabin.buildJobs(game.daylight);
+  const build = builds.find((job) => job.minutes <= game.daylight) ?? builds[0];
   if (!stage || !build) return { note: "Your cabin is built and the stone hearth is ready." };
 
   const site = cabin.contains(game.position) ? game.position : cabin.deliverySpot;
@@ -31,13 +32,13 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const delivery = cabin.delivery(game.load);
   if (delivery)
     return at(site, returnLabel, delivery, "Deliver the building materials in your pack.");
-  if (quantity(game.load) === CAPACITY)
+  const material = cabin.delivered.logs < stage.logs ? "logs" : "stone";
+  if (!room(game.load, material))
     return {
       note: "Set your pack down here to make room for building materials.",
       job: game.setDownJob(),
     };
 
-  const material = cabin.delivered.logs < stage.logs ? "logs" : "stone";
   const needed = stage[material] - cabin.delivered[material];
   const note = `Bring ${needed} more ${material === "logs" && needed === 1 ? "log" : material} to the cabin.`;
   const sources = game.plots

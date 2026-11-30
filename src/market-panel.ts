@@ -1,6 +1,6 @@
 import { Market, marketKey, marketRules, road, saleOffers } from "./market";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { CAPACITY, distance, minutes, quantity } from "./world";
+import { distance, minutes, packFull } from "./world";
 
 function restart(penniless = false) {
   try {
@@ -104,7 +104,7 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
         game.message = market.buyFood();
         render();
       },
-      !market.foodStock || quantity(game.load) >= CAPACITY,
+      !market.foodStock || packFull(game.load),
       { reason: market.foodStock ? "Pack full" : "Sold out" },
     );
   }

@@ -11,6 +11,7 @@ import {
   type Point,
 } from "./world";
 import { Hearth } from "./night";
+import { hoursDone, workJobs } from "./work";
 const shortfall = (n: number, one: string, many: string) =>
   n > 0 ? `${n} more ${n === 1 ? one : many}` : "";
 // The default cabin faces south, three tiles wide and two deep.
@@ -113,6 +114,8 @@ export class Cabin {
   hearth = new Hearth();
   delivered = { logs: 0, stone: 0 };
   stage = 0;
+  /** Minutes already worked on the next stage. */
+  worked = 0;
   get complete() {
     return this.stage === stages.length;
   }
@@ -145,18 +148,33 @@ export class Cabin {
     const need = next[material] - (stages[this.stage - 1]?.[material] ?? 0);
     return { have: Math.min(need, this.unused(material)), need };
   }
-  buildJob(): Job | undefined {
+  /** Whether the next stage has all its materials delivered. */
+  get stageSupplied() {
     const next = this.nextStage;
-    if (!next) return;
-    return {
-      label: next.label,
-      minutes: next.minutes,
-      enabled: this.delivered.logs >= next.logs && this.delivered.stone >= next.stone,
-      reason: `Deliver ${shortfall(next.logs - this.delivered.logs, "log", "logs")}${next.logs > this.delivered.logs && next.stone > this.delivered.stone ? " and " : ""}${shortfall(next.stone - this.delivered.stone, "stone", "stone")} first`,
-      run: () => {
-        this.stage++;
+    return !!next && this.delivered.logs >= next.logs && this.delivered.stone >= next.stone;
+  }
+  /** The next stage's hours done against hours needed, such as "0:04/0:12 h". */
+  get stageWork() {
+    const next = this.nextStage;
+    return next ? hoursDone(this.worked, next.minutes) : "";
+  }
+  /** Work on the next stage, an hour at a time or until dusk. Minutes done stay in `worked`. */
+  buildJobs(daylight: number): Job[] {
+    const next = this.nextStage;
+    if (!next) return [];
+    return workJobs(
+      this,
+      {
+        label: next.label,
+        total: next.minutes,
+        enabled: this.stageSupplied,
+        reason: `Deliver ${shortfall(next.logs - this.delivered.logs, "log", "logs")}${next.logs > this.delivered.logs && next.stone > this.delivered.stone ? " and " : ""}${shortfall(next.stone - this.delivered.stone, "stone", "stone")} first`,
+        complete: () => {
+          this.stage++;
+        },
       },
-    };
+      daylight,
+    );
   }
   delivery(load: Stock): Job | undefined {
     if (!buildingMaterials.some((material) => load[material] > 0 && this.remaining(material) > 0))
@@ -175,12 +193,9 @@ export class Cabin {
     };
   }
   // Stages wait until the footprint is clear. Deliveries can arrive earlier.
-  jobs(load: Stock, cleared = true): Job[] {
-    const delivery = this.delivery(load),
-      jobs = delivery ? [delivery] : [];
-    const build = cleared && this.buildJob();
-    if (build) jobs.push(build);
-    return jobs;
+  jobs(load: Stock, daylight: number, cleared = true): Job[] {
+    const delivery = this.delivery(load);
+    return [...(delivery ? [delivery] : []), ...(cleared ? this.buildJobs(daylight) : [])];
   }
   constructor(
     readonly origin: Point,

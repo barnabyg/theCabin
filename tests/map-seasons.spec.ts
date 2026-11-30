@@ -30,6 +30,8 @@ async function openOnDay(page: Page, day: number) {
     const key = "the-cabin.first-winter";
     const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
     saved.market.homestead.spring.day = d;
+    // Five hours before sunset fits the shortest winter day.
+    saved.market.homestead.daylight = 300;
     localStorage.setItem(key, JSON.stringify(saved));
   }, day);
   await page.goto("/?scenario=winter");

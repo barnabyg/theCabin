@@ -1,9 +1,10 @@
 import type { WorkOrder } from "./haul";
 import { Cabin, cabinStageCount, recipe } from "./cabin";
+import { type Almanac, daylightOn, marketAlmanac } from "./calendar";
 import { sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
-import { CAPACITY, Homestead, distance, quantity, startSite, type Job } from "./world";
+import { Homestead, distance, packFull, startSite, type Job } from "./world";
 
 export const marketKey = "the-cabin.market-day";
 export const saleOffers = [
@@ -12,7 +13,6 @@ export const saleOffers = [
 ] as const;
 type SaleOffer = (typeof saleOffers)[number];
 export const marketRules = {
-  daylight: 240,
   reserve: 3,
   seedPrice: 3,
   foodPrice: 2,
@@ -41,7 +41,7 @@ export class Market {
     const game = new Homestead();
     const spring = new Spring();
     spring.seeds = { turnip: 0, squash: 0 };
-    game.daylight = marketRules.daylight;
+    game.daylight = daylightOn(marketAlmanac, spring.day);
     const cabin = new Cabin({ ...startSite });
     cabin.delivered = { ...recipe };
     cabin.stage = cabinStageCount;
@@ -76,7 +76,7 @@ export class Market {
       jobs.push({
         label: "Collect 1 fur from the trapline",
         minutes: 15,
-        enabled: quantity(game.load) < CAPACITY,
+        enabled: !packFull(game.load),
         reason: "Pack full",
         run: () => {
           game.load.fur++;
@@ -87,7 +87,7 @@ export class Market {
       jobs.push({
         label: "Withdraw 1 portion",
         minutes: 1,
-        enabled: site.stored > 0 && quantity(game.load) < CAPACITY,
+        enabled: site.stored > 0 && !packFull(game.load),
         reason: site.stored > 0 ? "Pack full" : "Pantry empty",
         run: () => {
           site.stored--;
@@ -127,7 +127,7 @@ export class Market {
 
   buyFood() {
     if (!this.foodStock) return "The merchant has sold the last food portion.";
-    if (quantity(this.game.load) >= CAPACITY) return "Your pack is full.";
+    if (packFull(this.game.load)) return "Your pack is full.";
     if (this.coins < marketRules.foodPrice)
       return `Need ${marketRules.foodPrice} coins for one food portion.`;
     this.coins -= marketRules.foodPrice;
@@ -172,7 +172,11 @@ export class Market {
     return market;
   }
 
-  static restore(data: ReturnType<Market["record"]> & { foodBought?: number }, lastDay?: number) {
+  static restore(
+    data: ReturnType<Market["record"]> & { foodBought?: number },
+    lastDay?: number,
+    almanac: Almanac = marketAlmanac,
+  ) {
     if (
       data.version !== 1 ||
       typeof data.inTown !== "boolean" ||
@@ -183,7 +187,7 @@ export class Market {
       data.seedStock > 2
     )
       throw Error("Invalid market save");
-    const { game, spring, haul } = restoreSpring(data.homestead, lastDay);
+    const { game, spring, haul } = restoreSpring(data.homestead, lastDay, almanac);
     const market = new Market(game, spring);
     market.coins = data.coins;
     market.seedStock = data.seedStock;

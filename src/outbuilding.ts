@@ -1,6 +1,6 @@
 import { fuelCoverage } from "./firewood";
 import { drawWater } from "./garden";
-import { CAPACITY, quantity, stockLabel, type Job, type Stock } from "./world";
+import { packFull, stockLabel, type Job, type Stock } from "./world";
 
 export const plans = {
   Well: { material: "stone", amount: 4, minutes: 12, purpose: "Draw water near your crops." },
@@ -68,7 +68,7 @@ export function buildingJobs(site: Outbuilding, load: Stock): Job[] {
         {
           label: "Withdraw 1 firewood",
           minutes: 1,
-          enabled: site.stored > 0 && quantity(load) < CAPACITY,
+          enabled: site.stored > 0 && !packFull(load),
           reason: site.stored > 0 ? "Pack full" : "Woodpile empty",
           run: () => {
             site.stored--;

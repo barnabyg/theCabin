@@ -19,10 +19,12 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Covered woodpile");
   await selectTile(page, "H6");
-  await walkTo(page, "C4");
-  await action(page, /^Pick up logs/);
-  await walkTo(page, "H6");
-  await action(page, /^Deliver to covered woodpile/);
+  for (let log = 0; log < 2; log++) {
+    await walkTo(page, "C4");
+    await action(page, /^Pick up logs/);
+    await walkTo(page, "H6");
+    await action(page, /^Deliver to covered woodpile/);
+  }
   await action(page, /^Finish covered woodpile/);
   const reserves = page.locator("#night");
   await expect(reserves).toContainText("2 meals");
