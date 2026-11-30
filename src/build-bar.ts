@@ -1,5 +1,6 @@
-import { buildingMaterials, recipe } from "./cabin";
-import { plans } from "./outbuilding";
+import { buildingMaterials, cabinMinutes, recipeFor } from "./cabin";
+import { planFor } from "./outbuilding";
+import type { Rules } from "./rules";
 import { needsTime } from "./ui";
 import type { Homestead } from "./world";
 
@@ -15,11 +16,18 @@ export function buildChoices(spring: boolean, campaign: boolean): PlanKind[] {
   return kinds;
 }
 
-function needs(kind: PlanKind) {
-  if (kind === "Cabin") return buildingMaterials.map((m) => [m, recipe[m]] as const);
+function needs(kind: PlanKind, rules: Rules) {
+  if (kind === "Cabin") return buildingMaterials.map((m) => [m, recipeFor(rules)[m]] as const);
   if (kind === "Garden") return [];
-  const { material, amount } = plans[kind];
+  const { material, amount } = planFor(kind, rules);
   return [[material, amount] as const];
+}
+
+/** Hours of building work, shown only under the realistic rules, such as " · 267 h". */
+function work(kind: PlanKind, rules: Rules) {
+  if (rules !== "realistic" || kind === "Garden") return "";
+  const minutes = kind === "Cabin" ? cabinMinutes(rules) : planFor(kind, rules).minutes;
+  return ` · ${Math.round(minutes / 60)} h`;
 }
 
 /** Why a card cannot start placement now, if it cannot. */
@@ -28,10 +36,10 @@ export function cardReason(kind: PlanKind, game: Homestead) {
 }
 
 function cardText(kind: PlanKind, game: Homestead) {
-  const required = needs(kind);
+  const required = needs(kind, game.rules);
   return {
     recipe: required.length
-      ? `Recipe · ${required.map(([m, n]) => `${n} ${m}`).join(", ")}`
+      ? `Recipe · ${required.map(([m, n]) => `${n} ${m}`).join(", ")}${work(kind, game.rules)}`
       : `Recipe · Spade, ${gardenMinutes} min`,
     // Only the pack counts: stock on the ground may already be promised to another site.
     pack: required.length

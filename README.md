@@ -75,6 +75,24 @@ Each stage is long work that keeps its progress. Once a stage has its materials 
 
 To ferry several loads at once, fell, limb and buck the tree at D4 and choose **Repeat haul**. **Pause haul** holds the settler and load in place, and **Resume haul** continues the route. When the haul finishes, the cabin card shows the next step.
 
+### Work orders
+
+Select an unfinished cabin on a cleared site and choose **Work on cabin until stage done** to put in each day's work on its next stage with one command. The settler walks to the cabin, fetches any of the stage's missing logs or stone that lie in the storage area, and works until only the walk back to shelter is left. In First harvest and First winter the settler then sleeps in the pitched tent or a finished cabin, using the scenario's normal rest, so rations, hearth and campfire fuel, rain and garden growth all apply, and walks back at dawn until the stage completes. **Work until done** does the same for limbing and bucking a felled tree or clearing a stump. **Pause work** holds the order, **Resume work** carries on, and **Cancel work** on a paused order drops it, keeping the hours worked. A save made during an order resumes with it paused at the same point.
+
+An order stops and pauses with its reason in the status message, then resumes with **Resume work** once you have dealt with it:
+
+| Stop               | When                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| Missing material   | The stage lacks logs or stone, and the storage area has none                                            |
+| No shelter         | Dusk is near and neither a tent is pitched nor a cabin finished, with 45 minutes left to pitch the tent |
+| Hunger and thirst  | First winter from day 7, when tonight would miss a stored meal or drink, an hour before dark            |
+| Cold night ahead   | First winter from day 7, when the shelter would not stay warm tonight, an hour before dark              |
+| Rain or cold spell | First winter, at dawn on the day of the rain or the cold spell                                          |
+| Last day           | The scenario's last day, an hour before dark                                                            |
+| Evening            | One cold night and Market day, which have no night to rest through, an hour before dark                 |
+
+To try it, start First harvest, pitch the tent at G6 and fell the tree at D4. Then select D4 and choose **Work until done · Limb and buck · 2 logs**, and afterwards **Work until done · Clear stump with spade**. The stump takes five hours, so if you start it in the afternoon the settler works until dusk, walks to the tent, sleeps and finishes the stump the next morning.
+
 ### The tent
 
 The settler starts every scenario with a canvas ridge tent in the pack. The tent is gear, not a material: it rides with the pack without using any of its room, and the pack line beside the map shows only materials. Field Notes on the settler's tile show "Tent · Packed" until it goes up. Stand on open ground (no tree, stump, rock, loose stone or logs, site, blueprint or storage area) and choose **Pitch tent** (45 min). The tent stands on that tile and blocks building there. On the tent's tile, **Build campfire** (15 min, no materials) lays a ring of stones in front of it. **Add firewood** feeds it from the pack or the split firewood on the tent's tile, and **Light campfire** sets it burning; it burns a piece a watch, as a hearth does, and glows after dusk. **Strike tent** (20 min) packs the tent again so it can be pitched elsewhere; the campfire is put out and its unburnt pieces are left on the ground. Market day also starts with the tent packed. The pitched tent and its campfire are saved with First harvest, Market day and First winter; saves from before the tent start with it in the pack.
@@ -150,6 +168,25 @@ Before winter, inspect a finished pantry to see how many meals its portions prov
 **First winter balance.** The harvest route spends three of the four starting coins on squash seed. Two empty road crossings take 30 minutes each. Sowing costs four minutes, and each watering takes two minutes and one water. Four watered days give six portions for four winter meals. One split log gives three pieces of firewood, three ordinary nights, so two logs cover the four winter nights and the cold spell's extra piece. On the trade route, trapping two furs takes 30 minutes. Their sale and the starting purse buy four portions with two coins left. A food load takes 60 minutes to carry home, so buying all four means two return trips.
 
 Both routes have been played through with the same prices, daylight and weather. The existing costs let the harvest route trade daily watering for fewer road trips and let the trade route skip growing time by spending more daylight hauling. The last autumn day now warns about a missing first meal or drink while the whole day remains at dawn. The ten days fall on 20 April, 10 and 31 May, 21 June, 25 July, 1 October and 1, 8, 15 and 21 December 1750, and each lasts from that date's sunrise to sunset, from about 14 h 40 min at midsummer to 9 h 20 min at midwinter. The longer days make the campaign easier than when every day had six hours and every winter day three; the rules are otherwise unchanged. One missed winter ration or unheated night leaves time to recover. A second consecutive miss of the same kind forces retreat.
+
+## Realistic building rules
+
+Every scenario still builds to the quick recipe above. Add `?rules=realistic` to the address (for example http://127.0.0.1:43187/?scenario=harvest&rules=realistic) to build new cabins and outbuildings to the realistic recipe instead. It follows the lone-settler research in `docs/research/lone-settler-labour.md`, with the researched hours scaled by 0.55 (`realisticScale` in `src/rules.ts`), so a cabin takes about 267 h of work. Materials are cumulative, as each stage's delivered totals.
+
+| Building                 | Work    | Materials (total) |
+| ------------------------ | ------- | ----------------- |
+| Set footings and sills   | 22:00 h | 4 logs, 6 stone   |
+| Raise wall posts         | 49:30 h | 16 logs, 6 stone  |
+| Frame and shingle roof   | 90:45 h | 30 logs, 6 stone  |
+| Daub joints and fit door | 74:15 h | 40 logs, 6 stone  |
+| Build hearth and chimney | 30:15 h | 40 logs, 20 stone |
+| Well                     | 33:00 h | 4 stone           |
+| Pantry                   | 22:00 h | 6 logs            |
+| Covered woodpile         | 8:15 h  | 3 logs            |
+
+Each stage and outbuilding is worked an hour at a time or until dusk, and the hours done stay with it through rest and saving. The build bar, build menu, Field Notes and site labels show the realistic needs and hours. A save records the rules, so a realistic game resumes realistic without the switch. Saves without them, and every cabin or outbuilding begun under the quick recipe, stay quick. The map's 37 trees give 74 logs, so the cabin's 40 logs leave enough for firewood and outbuildings. Later tickets move the scenarios onto the realistic rules and then retire the quick recipe.
+
+To try it, open First harvest with `?rules=realistic`, choose **Build menu** and check that the Cabin card reads "Recipe · 40 logs, 20 stone · 267 h". Reserve the cabin at K4 and deliver a log: its label should read "Stage 1/5 · 1/4 logs · 0/6 stone".
 
 ## Verify
 

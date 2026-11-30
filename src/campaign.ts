@@ -2,8 +2,8 @@ import { ordinaryNightFuel, autumnRainDay, soakExposedFirewood } from "./firewoo
 import { growGardens } from "./garden";
 import type { WorkOrder } from "./haul";
 import { Market, marketRules } from "./market";
-import { fireOf, watchWarmth } from "./night";
-import { takeNightlyRations } from "./rations";
+import { fireOf, type Shelter, watchWarmth } from "./night";
+import { pantryReserves, takeNightlyRations } from "./rations";
 import { daylightOn, winterAlmanac } from "./calendar";
 import { Spring } from "./spring";
 import { Homestead } from "./world";
@@ -53,6 +53,35 @@ export class Campaign {
     if (day > finalDay) return "Thaw";
     if (day >= winterDay) return "Winter";
     return day <= 3 ? "Spring" : day <= 5 ? "Summer" : "Autumn";
+  }
+
+  /**
+   * Why a work order should not sleep through tonight in `shelter`: a winter night that would
+   * miss a ration, or one that would leave the settler cold. Resting by hand is still allowed.
+   */
+  orderNightStop(shelter: Shelter | undefined): string | undefined {
+    const { game, spring } = this.market;
+    if (spring.day < winterDay) return undefined;
+    const { meals, drinks } = pantryReserves(game);
+    if (!meals || !drinks) {
+      const missing = [!meals && "meal", !drinks && "drink"].filter(Boolean).join(" or ");
+      return `Hunger and thirst · No ${missing} stored for tonight. Store food and water in a finished pantry, then choose Resume work or rest.`;
+    }
+    const fire = fireOf(shelter);
+    const heated = !!fire?.lit && fire.fuel >= this.fuelTonight;
+    if (!shelter || watchWarmth(shelter, this.season, heated) < 0)
+      return `Cold night ahead · Tonight needs a finished cabin with ${this.fuelTonight} firewood in a lit hearth. Prepare it, then choose Resume work or rest.`;
+    return undefined;
+  }
+
+  /** Weather that stops a work order at dawn, so the settler can prepare for it. */
+  orderDawnStop(): string | undefined {
+    const weather = this.weatherTonight;
+    if (weather === "Rain")
+      return "Rain tonight · The work order waits at dawn. Cover your firewood, then choose Resume work.";
+    if (weather === "Cold spell")
+      return `Cold spell tonight · The work order waits at dawn. The hearth needs ${this.fuelTonight} firewood tonight. Choose Resume work when ready.`;
+    return undefined;
   }
 
   rest() {

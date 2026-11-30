@@ -8,6 +8,7 @@ import { buildChoices, cardReason, startBuildBar, type PlanKind } from "./build-
 import { openScenario, renderSpring, nextSpringDay } from "./spring-panel";
 import { harvestProgress, springDays } from "./spring";
 import { renderNight } from "./night-panel";
+import type { Shelter } from "./night";
 import { renderDaylight } from "./daylight";
 import {
   clockTime,
@@ -22,7 +23,7 @@ import {
   timeOfDay,
   winterAlmanac,
 } from "./calendar";
-import { ClearArea, Haul, type WorkOrder } from "./haul";
+import { BuildStage, ClearArea, Haul, TimberWork, WorkUntilDone, type WorkOrder } from "./haul";
 import { nextCabinStep } from "./cabin-guide";
 import {
   type Cabin,
@@ -38,7 +39,8 @@ import {
   nearestStorage,
   siteCleared,
   buildingMaterials,
-  recipe,
+  cabinMinutes,
+  recipeFor,
   blockedSummary,
   obstructions,
   obstructionAt,
@@ -61,6 +63,7 @@ import {
   type Point,
 } from "./world";
 import { gravel } from "./woodlot";
+import { requestedRules } from "./rules";
 import { hoursDone } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
@@ -79,6 +82,9 @@ const almanac = campaign
       ? harvestAlmanac
       : nightAlmanac;
 const game = trader?.game ?? session?.game ?? freshHomestead();
+// `?rules=realistic` builds new buildings to the realistic recipe. Without it, a resumed game
+// keeps the rules it was saved with. Buildings already begun always keep theirs.
+if (requestedRules(location.search)) game.rules = "realistic";
 // A fresh clearing starts at sunrise on the scenario's first date.
 function freshHomestead() {
   const fresh = new Homestead();
@@ -138,10 +144,40 @@ function stopTimer() {
   window.clearInterval(ticker);
   ticker = undefined;
 }
+// Why a work order should stop before dark rather than sleep through tonight in `shelter`:
+// a scenario with no night to rest through, its last day, or a winter night that would cost a
+// ration or warmth. The order then stops with an evening to prepare.
+function workNightCheck(shelter: Shelter | undefined) {
+  if (!spring)
+    return market
+      ? "Evening · The work order stops an hour before sundown."
+      : "Evening · The work order stops an hour before dark. Make ready for the night.";
+  if (spring.day >= spring.lastDay)
+    return "Last day · The work order stops an hour before dark. The scenario ends tonight.";
+  return campaign?.orderNightStop(shelter);
+}
+// A work order at dusk, back at shelter, rests the night with the scenario's normal rest and
+// carries on at dawn, unless the new day's weather needs preparing for.
+function endWorkDay(order: WorkUntilDone) {
+  order.dusk = false;
+  if (!spring) {
+    order.paused = true;
+    game.message = `Dusk · The work order stops here. ${order.title} stays unfinished.`;
+    return;
+  }
+  if (campaign) campaign.rest();
+  else nextSpringDay(game, spring);
+  if (scenarioEnded()) return;
+  const dawn = campaign?.orderDawnStop();
+  order.paused = !!dawn;
+  game.message = dawn ?? `Dawn · The work order carries on with ${order.title.toLowerCase()}.`;
+}
 function advanceHaul() {
   if (!haul) return;
   haul.advance(game);
-  if (haul.finished || haul.paused) stopTimer();
+  if (haul instanceof WorkUntilDone && haul.dusk) endWorkDay(haul);
+  if (haul instanceof WorkUntilDone && haul.finished) haul = undefined;
+  if (!haul || haul.finished || haul.paused) stopTimer();
   if (haul instanceof ClearArea && haul.finished) {
     const own = blueprintAt(haul.origin, haul.facing);
     if (own) {
@@ -168,13 +204,14 @@ function clearSite(storage: Point) {
 }
 function startHaul() {
   stopTimer();
+  if (haul instanceof WorkUntilDone) haul.nightCheck = workNightCheck;
   advanceHaul();
   if (haul && !haul.finished && !haul.paused) ticker = window.setInterval(advanceHaul, 320);
 }
 document.addEventListener("visibilitychange", () => {
   if (
     !document.hidden ||
-    (!spring && !(haul instanceof ClearArea)) ||
+    (!spring && !(haul instanceof ClearArea) && !(haul instanceof WorkUntilDone)) ||
     !haul ||
     haul.finished ||
     haul.paused
@@ -192,31 +229,41 @@ const haulToggle = button(element("haul-controls"), "Pause haul", () => {
     render();
   } else startHaul();
 });
-const cancelClearing = button(element("haul-controls"), "Cancel clearing", () => {
+const cancelOrder = button(element("haul-controls"), "Cancel clearing", () => {
+  const work = haul instanceof WorkUntilDone;
   haltHaul();
-  game.message = "Clearing cancelled. Materials remain where the settler left them.";
+  game.message = work
+    ? "Work order cancelled. The hours worked stay with the task."
+    : "Clearing cancelled. Materials remain where the settler left them.";
   render();
 });
 function renderHaul() {
   element("haul").hidden = !haul;
   if (!haul) return;
   const clearing = haul instanceof ClearArea;
-  cancelClearing.hidden = !clearing || !haul.paused;
-  const status = haul.paused ? "Paused" : clearing ? "Clearing" : "Hauling";
+  const work = haul instanceof WorkUntilDone;
+  cancelOrder.hidden = !(clearing || work) || !haul.paused;
+  setAction(cancelOrder, work ? "Cancel work" : "Cancel clearing");
+  const status = haul.paused ? "Paused" : clearing ? "Clearing" : work ? "Working" : "Hauling";
   // Tile names stay out of the text and in a data attribute for tests and tools.
   element("haul-summary").dataset.route =
     haul instanceof ClearArea
       ? `${coordinate(haul.origin)} → ${coordinate(haul.storage)}`
-      : `${coordinate(haul.source)} → ${coordinate(haul.cabin.origin)}`;
+      : haul instanceof WorkUntilDone
+        ? coordinate(haul.site)
+        : `${coordinate(haul.source)} → ${coordinate(haul.cabin.origin)}`;
   element("haul-summary").textContent =
     haul instanceof ClearArea
       ? `${haul.finished ? "Ready to reserve" : status} · Cabin site · Materials to storage`
-      : `${haul.finished ? "Haul complete" : status} · ${haul.material} → cabin`;
+      : haul instanceof WorkUntilDone
+        ? `${status} · ${haul.title} · Until done`
+        : `${haul.finished ? "Haul complete" : status} · ${haul.material} → cabin`;
   const load = element("haul-load");
   element("haul-controls").hidden = haul.finished;
   load.textContent = `Pack · ${stockLabel(game.load)}`;
   haulToggle.disabled = game.planning || !!trader?.inTown;
-  setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${clearing ? "clearing" : "haul"}`, {
+  const noun = clearing ? "clearing" : work ? "work" : "haul";
+  setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${noun}`, {
     reason: game.planning ? "Close the build menu first" : "Return from town first",
   });
 }
@@ -356,7 +403,7 @@ function tileJobs() {
   if (here && campaign) jobs.push(...storeDrinkingWater(game));
   if (here && trader) jobs.push(...trader.jobs());
   if (here && plot.site && plot.site.kind !== "Garden")
-    jobs.push(...buildingJobs(plot.site, game.load));
+    jobs.push(...buildingJobs(plot.site, game.load, game.daylight));
   return jobs;
 }
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
@@ -416,7 +463,11 @@ function renderMenu() {
   h.textContent = "Cabin & stone hearth";
   menu.append(h);
   paragraph(menu, "Shelter for the night. The hearth burns split firewood.");
-  paragraph(menu, `Recipe · ${recipe.logs} logs, ${recipe.stone} stone`);
+  const recipe = recipeFor(game.rules);
+  // Realistic cabins take weeks, so their recipe gives the hours of work too.
+  const hours =
+    game.rules === "realistic" ? ` · ${Math.round(cabinMinutes(game.rules) / 60)} h of work` : "";
+  paragraph(menu, `Recipe · ${recipe.logs} logs, ${recipe.stone} stone${hours}`);
   paragraph(menu, `Held · ${stockLabel(game.load)}`);
   paragraph(
     menu,
@@ -504,7 +555,7 @@ function haltHaul() {
   haul = undefined;
 }
 function restFromWork() {
-  if (haul instanceof ClearArea) {
+  if (haul instanceof ClearArea || haul instanceof WorkUntilDone) {
     stopTimer();
     if (!haul.finished) haul.paused = true;
   } else haltHaul();
@@ -589,6 +640,30 @@ function renderClock() {
     night?.outcome ? "dawn" : night || !game.daylight ? "dark" : "day",
   );
 }
+// Work orders that put in each day's work until a task is done: the next stage of an
+// unfinished cabin on a cleared site, and the timber work on a felled tree or stump.
+function workOrderOffers(actions: HTMLElement, p: Point) {
+  const start = (order: WorkUntilDone) => () => {
+    haul = order;
+    startHaul();
+  };
+  const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
+  const stage = cabin?.nextStage;
+  if (cabin && stage && siteCleared(game, cabin))
+    button(actions, "Work on cabin until stage done", start(new BuildStage(cabin)), false, {
+      detail: `${stage.label} · ${cabin.stageWork} worked`,
+    });
+  const plot = game.plot(p);
+  const task = timberTask(plot);
+  if (task && (plot.timber === "Felled" || plot.timber === "Stump"))
+    button(
+      actions,
+      `Work until done · ${task.label}`,
+      start(new TimberWork({ ...p }, plot.timber)),
+      false,
+      { detail: `${hoursDone(plot.worked ?? 0, task.total)} worked` },
+    );
+}
 function render() {
   if (haul instanceof ClearArea) {
     const own = blueprintAt(haul.origin, haul.facing);
@@ -608,10 +683,16 @@ function render() {
     if (spring.won) haltHaul();
   }
   if (!game.daylight && !market && !game.night && !scenarioEnded()) {
+    const order = haul instanceof WorkUntilDone ? haul : undefined;
     restFromWork();
     if (campaign) campaign.rest();
     else if (spring) nextSpringDay(game, spring);
-    else game.beginNight();
+    else {
+      game.beginNight();
+      // One cold night has no tomorrow, so an unfinished work order ends with the day.
+      if (order)
+        game.message = `Night has fallen. The work order stopped at dusk and ${order.title.toLowerCase()} stays unfinished.`;
+    }
     // A clearing order that ran to dusk keeps its place for the new day.
     if (haul instanceof ClearArea && !haul.finished && !game.night && !scenarioEnded())
       game.message = "Dusk paused the clearing. Choose Resume clearing to go on.";
@@ -647,7 +728,8 @@ function render() {
     for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
   if (plan) {
     paragraph(info, plan.progress);
-    if (plan.worked && plan.nextStage)
+    // A realistic stage takes days, so its hours show from the start.
+    if ((plan.worked || plan.rules === "realistic") && plan.nextStage)
       paragraph(info, `${plan.nextStage.label} · ${plan.stageWork} worked`);
     if (plan.complete)
       paragraph(
@@ -745,6 +827,7 @@ function render() {
         );
       }
   }
+  if (!game.planning && (!haul || haul.finished || haul.paused)) workOrderOffers(actions, p);
   element("load").textContent =
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
   renderClock();

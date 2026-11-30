@@ -13,6 +13,7 @@ import {
 } from "./world";
 import { Hearth } from "./night";
 import { hoursDone, workJobs } from "./work";
+import { scaledMinutes, type Rules } from "./rules";
 const shortfall = (n: number, one: string, many: string) =>
   n > 0 ? `${n} more ${n === 1 ? one : many}` : "";
 // The default cabin faces south, three tiles wide and two deep.
@@ -58,7 +59,17 @@ export function withinFootprint(origin: Point, p: Point, size = footprint) {
     p.y < origin.y + size.height
   );
 }
-const stages = [
+/** A cabin stage. Materials are cumulative: what the cabin needs delivered once it is done. */
+export interface Stage {
+  label: string;
+  progress: string;
+  minutes: number;
+  logs: number;
+  stone: number;
+  instruction: string;
+}
+// The quick recipe: the short build every scenario has used so far.
+const quickStages: readonly Stage[] = [
   {
     label: "Set footings and sills",
     progress: "Sills set",
@@ -103,12 +114,36 @@ const stages = [
     instruction:
       "Bed the hearthstones and finish the chimney through the roof before lighting a fire.",
   },
-] as const;
-export const cabinStageCount = stages.length;
-export const recipe = {
-  logs: stages[stages.length - 1].logs,
-  stone: stages[stages.length - 1].stone,
-};
+];
+// The realistic recipe: the research note's five post-on-sill stages (full labour minutes and
+// cumulative materials), with minutes scaled by `realisticScale`. About 267 h, 40 logs, 20 stone.
+const researched = [
+  { minutes: 2400, logs: 4, stone: 6 },
+  { minutes: 5400, logs: 16, stone: 6 },
+  { minutes: 9900, logs: 30, stone: 6 },
+  { minutes: 8100, logs: 40, stone: 6 },
+  { minutes: 3300, logs: 40, stone: 20 },
+];
+const realisticStages: readonly Stage[] = quickStages.map((stage, i) => ({
+  ...stage,
+  ...researched[i],
+  minutes: scaledMinutes(researched[i].minutes),
+}));
+/** The stages a cabin built under these rules goes through. */
+export function cabinStages(rules: Rules = "quick") {
+  return rules === "realistic" ? realisticStages : quickStages;
+}
+export const cabinStageCount = quickStages.length;
+/** Everything a finished cabin needs delivered under these rules. */
+export function recipeFor(rules: Rules = "quick") {
+  const last = cabinStages(rules)[cabinStageCount - 1];
+  return { logs: last.logs, stone: last.stone };
+}
+/** Minutes of work a whole cabin takes under these rules. */
+export const cabinMinutes = (rules: Rules = "quick") =>
+  cabinStages(rules).reduce((sum, stage) => sum + stage.minutes, 0);
+/** The quick recipe, which every scenario still uses by default. */
+export const recipe = recipeFor("quick");
 export type BuildingMaterial = keyof typeof recipe;
 export const buildingMaterials = ["logs", "stone"] as const;
 export class Cabin {
@@ -118,7 +153,7 @@ export class Cabin {
   /** Minutes already worked on the next stage. */
   worked = 0;
   get complete() {
-    return this.stage === stages.length;
+    return this.stage === this.stages.length;
   }
   get walled() {
     return this.stage >= 2;
@@ -130,23 +165,23 @@ export class Cabin {
     return this.stage >= 4;
   }
   get progress() {
-    return stages[this.stage - 1]?.progress ?? "Blueprint";
+    return this.stages[this.stage - 1]?.progress ?? "Blueprint";
   }
   remaining(material: BuildingMaterial) {
-    return recipe[material] - this.delivered[material];
+    return this.recipe[material] - this.delivered[material];
   }
   get nextStage() {
-    return stages[this.stage];
+    return this.stages[this.stage];
   }
   /** Delivered materials not yet built into a stage. Stage needs are cumulative. */
   unused(material: BuildingMaterial) {
-    return Math.max(0, this.delivered[material] - (stages[this.stage - 1]?.[material] ?? 0));
+    return Math.max(0, this.delivered[material] - (this.stages[this.stage - 1]?.[material] ?? 0));
   }
   /** What the next stage still needs, counting only its own share of the materials. */
   stageNeeds(material: BuildingMaterial) {
     const next = this.nextStage;
     if (!next) return { have: 0, need: 0 };
-    const need = next[material] - (stages[this.stage - 1]?.[material] ?? 0);
+    const need = next[material] - (this.stages[this.stage - 1]?.[material] ?? 0);
     return { have: Math.min(need, this.unused(material)), need };
   }
   /** Whether the next stage has all its materials delivered. */
@@ -201,7 +236,15 @@ export class Cabin {
   constructor(
     readonly origin: Point,
     readonly facing: Facing = "south",
+    /** The recipe this cabin is built to. A cabin keeps its rules for life. */
+    readonly rules: Rules = "quick",
   ) {}
+  get stages() {
+    return cabinStages(this.rules);
+  }
+  get recipe() {
+    return recipeFor(this.rules);
+  }
   get size() {
     return cabinSize(this.facing);
   }
