@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { finishDeliveredCabin, action, reserveOpen, walkTo } from "./controls";
+import { finishDeliveredCabin, action, fellTree, reserveOpen, walkTo } from "./controls";
 
 test("restart after frost when browser storage is disabled", async ({ page }) => {
   await page.addInitScript(() => {
@@ -29,7 +29,7 @@ test("resume the spring cabin on the same day with the load and delivery intact"
     await expect(page.locator("#seeds")).toContainText("2 turnip");
     await reserveOpen(page);
     await walkTo(page, "D4");
-    await action(page, /^Fell tree/);
+    await fellTree(page);
     await action(page, /^Pick up logs/);
     await walkTo(page, "K4");
     await action(page, /^Deliver materials/);
@@ -56,9 +56,11 @@ test("resume the spring cabin on the same day with the load and delivery intact"
     await action(page, /^Deliver materials/);
     await walkTo(page, "D4");
     await expect(page.locator("#inspect")).toContainText("Stump");
-    // The other three logs, dragged one at a time.
-    for (let log = 0; log < 3; log++) {
-      await walkTo(page, "D4");
+    // The other three logs, dragged one at a time: D4's second and both of J2's.
+    await walkTo(page, "J2");
+    await fellTree(page);
+    for (const source of ["D4", "J2", "J2"]) {
+      await walkTo(page, source);
       await action(page, /^Pick up logs/);
       await walkTo(page, "K4");
       await action(page, /^Deliver materials/);

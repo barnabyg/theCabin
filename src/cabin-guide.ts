@@ -3,10 +3,11 @@ import {
   COLS,
   distance,
   land,
+  longestFitting,
   pickup,
   pickaxeJob,
   room,
-  timberJob,
+  timberJobs,
   type Homestead,
   type Job,
   type Point,
@@ -54,10 +55,16 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
       pickup(game.load, pile.plot.stock, material),
       note,
     );
-  const tree = material === "logs" && sources.find(({ plot }) => plot.timber === "Tree");
-  if (tree) {
-    const fell = timberJob(tree.plot);
-    if (fell) return at(tree.tile, "Walk to the tree", fell, note);
+  // A felled tree is bucked before another is felled.
+  const timber =
+    material === "logs" &&
+    (sources.find(({ plot }) => plot.timber === "Felled") ??
+      sources.find(({ plot }) => plot.timber === "Tree"));
+  if (timber) {
+    const jobs = timberJobs(timber.plot, game.daylight);
+    const work = longestFitting(jobs, game.daylight) ?? jobs[0];
+    const walk = timber.plot.timber === "Tree" ? "Walk to the tree" : "Walk to the felled tree";
+    if (work) return at(timber.tile, walk, work, note);
   }
   const rock = material === "stone" && sources.find(({ plot }) => plot.rawStone);
   if (rock) {

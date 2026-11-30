@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, reserveOpen, selectTile, walkTo, chooseBuilding } from "./controls";
+import { action, fellTree, reserveOpen, selectTile, walkTo, chooseBuilding } from "./controls";
 
 test("buy a first sowing from bare ground and reopen the planted campaign", async ({
   baseURL,
@@ -40,7 +40,7 @@ test("leave a paused haul at home while visiting town", async ({ page }) => {
   await page.goto("/?scenario=winter");
   await reserveOpen(page);
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Repeat haul/);
   await action(page, /^Pause haul/);
   await walkTo(page, "P6");

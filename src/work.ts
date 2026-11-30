@@ -40,7 +40,8 @@ export const remainingWork = (target: Resumable, total: number) =>
 
 /**
  * The jobs that work a task on `target`: "Work 1 h", or "Finish" when less than an hour remains,
- * and "Work until dusk" when daylight would allow a different amount. Neither runs past dusk:
+ * and "Work until dusk" when daylight would allow a different amount, or "Finish" when it allows
+ * the rest of a task longer than an hour. Neither runs past dusk:
  * work until dusk spends whichever is less of the remaining work and the daylight left.
  */
 export function workJobs(target: Resumable, task: Task, daylight: number): Job[] {
@@ -61,8 +62,9 @@ export function workJobs(target: Resumable, task: Task, daylight: number): Job[]
   });
   const share = Math.min(workSpell, remaining);
   const jobs = [spell(share, share < remaining ? "Work 1 h" : "Finish")];
+  // With daylight for the rest of the task, the longer spell finishes it.
   const untilDusk = Math.min(remaining, daylight);
   if (task.enabled !== false && untilDusk > 0 && untilDusk !== share)
-    jobs.push(spell(untilDusk, "Work until dusk"));
+    jobs.push(spell(untilDusk, untilDusk < remaining ? "Work until dusk" : "Finish"));
   return jobs;
 }

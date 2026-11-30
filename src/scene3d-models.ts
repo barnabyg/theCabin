@@ -805,10 +805,24 @@ function stump3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
-/** The ground objects of one plot: stump, stock, raw rock and any site. */
+/**
+ * A felled pine before limbing and bucking: the stem lies east from its stump, the way the tree
+ * tips, with a few branch stubs still on it. One long log keeps it cheap.
+ */
+function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
+  const random = rng(seed);
+  log3d(mesh, x + 0.2, z - 0.07, 0, 0.76, 0.075, true, seed);
+  for (let b = 0; b < 3; b++) {
+    const along = x + 0.4 + b * 0.18 + random() * 0.05;
+    log3d(mesh, along, b % 2 ? z - 0.04 : z - 0.24, 0.05, 0.14, 0.018, false, seed + b + 1);
+  }
+}
+
+/** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
 export function plotModel3d(plot: Plot, x: number, z: number, floor: number, seed: number) {
   const mesh = new Mesh();
-  if (plot.timber === "Stump") stump3d(mesh, x, z, seed);
+  if (plot.timber === "Stump" || plot.timber === "Felled") stump3d(mesh, x, z, seed);
+  if (plot.timber === "Felled") felledStem3d(mesh, x, z, seed * 29);
   logPile3d(mesh, x, z, floor, plot.stock.logs, seed * 13);
   firewood3d(mesh, x, z, floor, plot.stock.firewood, seed * 17);
   if (plot.rawStone) {

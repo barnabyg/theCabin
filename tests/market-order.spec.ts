@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, fellTree, walkTo } from "./controls";
 
 test("a penniless settler fulfils the firewood order and sows before sundown", async ({ page }) => {
   await page.goto("/?scenario=market");
@@ -14,7 +14,7 @@ test("a penniless settler fulfils the firewood order and sows before sundown", a
   await expect(page.getByRole("button", { name: /^Deliver 2 firewood/ })).toBeDisabled();
   await action(page, /^Walk home/);
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up firewood/);
   await walkTo(page, "P6");

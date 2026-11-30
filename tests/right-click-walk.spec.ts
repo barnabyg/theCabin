@@ -27,16 +27,26 @@ test("a right-click on rock works it, and on the stone pile picks the stone up",
   await expect(page.locator("#load")).toContainText("2 stone");
 });
 
-test("a right-click on a tree fells it, but logs offer several jobs so none runs", async ({
+test("a right-click on a tree fells it, but bucking and logs offer several jobs so none runs", async ({
   page,
 }) => {
   await page.goto("/");
   await rightClickTile(page, "D4");
-  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
+  const daylight = await clock(page).textContent();
+  await rightClickTile(page, "D4");
+  // Working an hour and finishing are both on offer, so the settler waits for a choice.
+  await expect(
+    page.getByRole("button", { name: /^Limb and buck · 2 logs · Work 1 h/ }),
+  ).toBeVisible();
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
+  await expect(clock(page)).toHaveText(daylight ?? "");
+  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
   await rightClickTile(page, "D4");
   // Picking up and splitting are all on offer, so the settler waits for a choice.
   await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeVisible();
-  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
   await expect(page.locator("#load")).toContainText("(0/");
 });
 
@@ -47,7 +57,7 @@ test("a carried load does not stop a right-click picking up a lone pile", async 
   await action(page, /^Pick up stone/);
   await rightClickTile(page, "D4");
   // Felling is the only job on the tree; setting down the stone is not a job on the tile.
-  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
   await expect(page.locator("#load")).toContainText("2 stone");
 });
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { action } from "./controls";
+import { action, fellTree } from "./controls";
 
 // Surface detail in the 3D view (#76): the ground map, grass tufts, the forest and the
 // settler's poses, read through the scene's test hook rather than pixels.
@@ -64,7 +64,7 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   // The walk wears a path across the tiles it crossed.
   expect((await detail(page)).worn).toBeGreaterThan(2);
 
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await expect.poll(poses).toContain("chop");
   await expect.poll(async () => (await detail(page)).pose).toBe("idle");
   await action(page, /^Pick up logs/);
@@ -72,7 +72,7 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   // Object descriptions stay as before.
   expect((await objects(page)).filter((o) => o.startsWith("D4 "))).toEqual([
     "D4 settler",
-    "D4 stump, 3 logs",
+    "D4 stump, 1 logs",
   ]);
 });
 

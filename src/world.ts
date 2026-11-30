@@ -6,6 +6,7 @@ import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } f
 
 import { splitJobs } from "./firewood";
 import { gatherStoneJob, plantEdges } from "./woodlot";
+import { workJobs, type Resumable } from "./work";
 
 export const COLS = 16,
   ROWS = 9,
@@ -18,14 +19,27 @@ export interface Point {
   x: number;
   y: number;
 }
+/**
+ * What stands or lies on a plot. A felled tree lies from its stump until it is limbed and bucked
+ * into logs; the stump then stays until it is cleared.
+ */
+export type Timber = "Tree" | "Felled" | "Stump";
 export interface Plot {
   rawStone?: number;
   /** Loose stone left to gather on a gravel-bar tile of the stream bank. */
   looseStone?: number;
   site?: Garden | Outbuilding;
-  timber: "Tree" | "Stump" | null;
+  timber: Timber | null;
+  /**
+   * Minutes already worked on the plot's timber, such as limbing and bucking a felled tree.
+   * Saves made before resumable timber work have none, and none is kept while no work is under
+   * way.
+   */
+  worked?: number;
   stock: Stock;
 }
+/** How a plot's timber reads in field notes and obstruction lists. */
+export const timberName = (timber: Timber) => (timber === "Felled" ? "Felled tree" : timber);
 // Where a plan's preview starts, on open ground at K4. The market day's cabin stands here.
 export const startSite = { x: 10, y: 3 };
 export const freshStock = (): Stock => ({
@@ -101,25 +115,73 @@ export interface Job {
   /** Why the job is unavailable while `enabled` is false. Presentation only. */
   reason?: string;
 }
-export function timberJob(tile: Plot): Job | undefined {
+/** Minutes of timber work, from the research note's lone-settler figures. */
+export const timberMinutes = { fell: 35, buck: 90 } as const;
+/** Logs a felled tree yields once limbed and bucked. */
+export const logsPerTree = 2;
+/** A plot's timber progress as resumable work. No progress is kept on the plot while it is 0. */
+function timberProgress(plot: Plot): Resumable {
+  return {
+    get worked() {
+      return plot.worked ?? 0;
+    },
+    set worked(minutes: number) {
+      if (minutes) plot.worked = minutes;
+      else delete plot.worked;
+    },
+  };
+}
+/** The resumable task a plot's timber offers: limbing and bucking a felled tree. */
+export function timberTask(plot: Plot) {
+  if (plot.timber === "Felled")
+    return {
+      label: `Limb and buck · ${logsPerTree} logs`,
+      kind: "split" as const,
+      total: timberMinutes.buck,
+      complete: () => {
+        plot.timber = "Stump";
+        plot.stock.logs += logsPerTree;
+      },
+    };
+}
+/**
+ * The jobs a plot's timber offers. Felling is a single job and leaves the felled tree lying on
+ * the plot. Limbing and bucking it is resumable work, an hour at a time or until dusk.
+ */
+export function timberJobs(tile: Plot, daylight: number): Job[] {
   if (tile.timber === "Tree")
-    return {
-      label: "Fell tree · 4 logs",
-      kind: "fell",
-      minutes: 12,
-      run: () => {
-        tile.timber = "Stump";
-        tile.stock.logs += 4;
+    return [
+      {
+        label: "Fell tree",
+        kind: "fell",
+        minutes: timberMinutes.fell,
+        run: () => {
+          tile.timber = "Felled";
+          delete tile.worked;
+        },
       },
-    };
+    ];
+  const task = timberTask(tile);
+  if (task) return workJobs(timberProgress(tile), task, daylight);
   if (tile.timber === "Stump")
-    return {
-      label: "Clear stump with spade",
-      minutes: 8,
-      run: () => {
-        tile.timber = null;
+    return [
+      {
+        label: "Clear stump with spade",
+        minutes: 8,
+        run: () => {
+          tile.timber = null;
+        },
       },
-    };
+    ];
+  return [];
+}
+/** The longest job that can run now, such as finishing a task rather than working an hour. */
+export function longestFitting(jobs: Job[], daylight: number) {
+  let best: Job | undefined;
+  for (const job of jobs)
+    if (job.enabled !== false && job.minutes <= daylight && (!best || job.minutes > best.minutes))
+      best = job;
+  return best;
 }
 export function pickaxeJob(plot: Plot): Job | undefined {
   const yieldStone = plot.rawStone;
@@ -302,8 +364,7 @@ export class Homestead {
       here = distance(this.position, p) === 0;
     if (!here) return [this.walkJob(p)];
     const jobs: Job[] = [];
-    const timber = timberJob(tile);
-    if (timber) jobs.push(timber);
+    jobs.push(...timberJobs(tile, this.daylight));
     const quarry = pickaxeJob(tile);
     if (quarry) jobs.push(quarry);
     const gather = gatherStoneJob(tile);

@@ -118,3 +118,9 @@ export async function pausedClock(page: Page) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
 }
+
+/** Fell the tree on the settler's tile, then limb and buck it into two logs in one go. */
+export async function fellTree(page: Page) {
+  await action(page, /^Fell tree/);
+  await action(page, /^Limb and buck · 2 logs · Finish/);
+}

@@ -56,9 +56,12 @@ import {
   land,
   packCapacity,
   quantity,
+  timberName,
+  timberTask,
   type Point,
 } from "./world";
 import { gravel } from "./woodlot";
+import { hoursDone } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
 const session = openScenario();
@@ -530,7 +533,7 @@ function renderCabinGuide() {
     // A blueprint reserved over trees or rock waits for its clearing order.
     const storage = game.storage ?? nearestStorage(game, cabin.origin, cabin.size);
     element("cabin-instruction").textContent =
-      "Fell the trees and break the rock on the footprint before the sills can go down.";
+      "Fell and buck the trees and break the rock on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
     if (!storage) return;
     const label = "Clear site";
@@ -609,6 +612,9 @@ function render() {
     if (campaign) campaign.rest();
     else if (spring) nextSpringDay(game, spring);
     else game.beginNight();
+    // A clearing order that ran to dusk keeps its place for the new day.
+    if (haul instanceof ClearArea && !haul.finished && !game.night && !scenarioEnded())
+      game.message = "Dusk paused the clearing. Choose Resume clearing to go on.";
   }
   if (game.night || scenarioEnded()) haltHaul();
   element("build").hidden = !!market || !!game.night || scenarioEnded();
@@ -668,13 +674,18 @@ function render() {
     info,
     plot.rawStone
       ? `Raw rock · Yields ${plot.rawStone} stone with a pickaxe`
-      : (plot.timber ?? "Grassland"),
+      : plot.timber
+        ? timberName(plot.timber)
+        : "Grassland",
   );
   if (plot.looseStone)
     paragraph(
       info,
       `Gravel bar · ${plot.looseStone} loose stone to gather, ${gravel.minutes} min each`,
     );
+  const timberWork = timberTask(plot);
+  if (timberWork && plot.worked)
+    paragraph(info, `${timberWork.label} · ${hoursDone(plot.worked, timberWork.total)} worked`);
   if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
   const steps = distance(game.position, p);
   paragraph(

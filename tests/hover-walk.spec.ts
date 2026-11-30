@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, hoverTile, pausedClock, reserveOpen, walkTo } from "./controls";
+import { action, fellTree, hoverTile, pausedClock, reserveOpen, walkTo } from "./controls";
 
 test("hovering a tile names it and prices the walk there", async ({ page }) => {
   await page.goto("/");
@@ -19,7 +19,7 @@ test("hovering a tile names it and prices the walk there", async ({ page }) => {
 test("a settler dragging a log previews the walk at the drag pace", async ({ page }) => {
   await page.goto("/");
   await walkTo(page, "C6");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Pick up logs/);
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   await hoverTile(page, "G4");
@@ -45,7 +45,7 @@ test("no walk preview shows while a haul runs or the build menu is open", async 
   const tip = page.locator("#plan-tip");
   await reserveOpen(page);
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Repeat haul · logs to the cabin/);
   await expect(page.locator("#haul")).toContainText("Hauling");
   await hoverTile(page, "G4");

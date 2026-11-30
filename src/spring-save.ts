@@ -24,6 +24,7 @@ import {
   land,
   quantity,
   distance,
+  timberTask,
   type Point,
   type Plot,
   type Stock,
@@ -105,7 +106,13 @@ function restorePlot(plot: Plot): Plot {
   if (plot.rawStone !== undefined && !count(plot.rawStone)) throw Error("Invalid rock deposit");
   if (plot.looseStone !== undefined && !count(plot.looseStone, gravel.stone))
     throw Error("Invalid gravel");
-  if (timber !== null && timber !== "Tree" && timber !== "Stump") throw Error("Invalid timber");
+  if (timber !== null && timber !== "Tree" && timber !== "Felled" && timber !== "Stump")
+    throw Error("Invalid timber");
+  // Timber work under way must fall short of its task. Saves before resumable timber have none.
+  if (plot.worked !== undefined) {
+    const task = timberTask(plot);
+    if (!task || !count(plot.worked, task.total - 1) || !plot.worked) throw Error("Invalid timber");
+  }
   if (site?.kind === "Garden") {
     const c = site.crop;
     if (
