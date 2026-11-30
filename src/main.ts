@@ -591,10 +591,10 @@ function renderCabinGuide() {
     `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}${work}`}`;
   element("cabin-heading").textContent = cabin.nextStage?.label ?? "Cabin complete";
   if (!siteCleared(game, cabin)) {
-    // A blueprint reserved over trees or rock waits for its clearing order.
+    // A blueprint reserved over trees, rock or gravel waits for its clearing order.
     const storage = game.storage ?? nearestStorage(game, cabin.origin, cabin.size);
     element("cabin-instruction").textContent =
-      "Fell and buck the trees, clear the stumps and break the rock on the footprint before the sills can go down.";
+      "Fell and buck the trees, clear the stumps, break the rock and gather the gravel on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
     if (!storage) return;
     const label = "Clear site";

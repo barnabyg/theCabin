@@ -93,12 +93,12 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await action(page, /^Cancel clearing/);
   // Cancelling keeps the blueprint and the guide offers to restart the clearing.
   const guide = page.locator("#cabin-guide");
-  await expect(guide).toContainText("Fell and buck the trees, clear the stumps and break the rock");
+  await expect(guide).toContainText("Fell and buck the trees, clear the stumps, break the rock");
   await action(page, /^Next step · Clear site$/);
   await page.clock.runFor(35000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(guide).not.toContainText(
-    "Fell and buck the trees, clear the stumps and break the rock",
+    "Fell and buck the trees, clear the stumps, break the rock",
   );
   await selectTile(page, storage);
   await expect(page.locator("#inspect")).toContainText("Storage area");
