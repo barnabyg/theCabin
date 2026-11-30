@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action } from "./controls";
+import { action, rewriteHomestead } from "./controls";
 
 // Seasons, weather and night in the 3D view (#77), read through the scene's test hook.
 
@@ -25,16 +25,11 @@ const look = (page: Page) =>
 /** Open the first winter campaign in 3D on a given day, through a saved game. */
 async function openOnDay(page: Page, day: number) {
   await page.goto("/?scenario=winter");
-  await action(page, /^Save First winter/);
-  await page.evaluate((d) => {
-    const key = "the-cabin.first-winter";
-    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
-    saved.market.homestead.spring.day = d;
+  await rewriteHomestead(page, "winter", (home) => {
+    home.spring.day = day;
     // Five hours before sunset fits the shortest winter day.
-    saved.market.homestead.daylight = 300;
-    localStorage.setItem(key, JSON.stringify(saved));
-  }, day);
-  await page.goto("/?scenario=winter");
+    home.daylight = 300;
+  });
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 }
 

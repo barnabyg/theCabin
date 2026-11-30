@@ -1,16 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, plotAt, standAt, walkTo } from "./controls";
 import {
   day,
   editSave,
   finishedCabin,
   finishedPantry,
   openWinter,
-  plotAt,
   rest,
   setDay,
   spendDaylight,
-  standAt,
   winterToThaw,
 } from "./winter-route";
 

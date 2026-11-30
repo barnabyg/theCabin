@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, fellTree, walkTo } from "./controls";
+import { action, fellTree, rewriteSave, walkTo } from "./controls";
 
 const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
@@ -74,14 +74,9 @@ test("the first winter adds the realistic covered woodpile card", async ({ page 
 
 test("a card that cannot start says why", async ({ page }) => {
   await page.goto("/?scenario=harvest&rules=quick");
-  await action(page, /^Save spring day/);
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+  await rewriteSave(page, "harvest", (save) => {
     save.daylight = 3;
-    localStorage.setItem(key, JSON.stringify(save));
   });
-  await page.reload();
   await action(page, /^Build menu/);
   const garden = card(page, "Garden");
   await expect(garden).toBeDisabled();

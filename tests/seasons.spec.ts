@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { look } from "./controls";
-import { day, finishedCabin, finishedPantry, openWinter, restWeek, standAt } from "./winter-route";
+import { look, standAt } from "./controls";
+import { day, finishedCabin, finishedPantry, openWinter, restWeek } from "./winter-route";
 
 /** Rest a week at a time until the calendar shows `text`, as the rest stops on each change. */
 async function restUntil(page: Page, text: string, weeks: number) {

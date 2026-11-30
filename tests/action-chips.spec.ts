@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
+import { fellTree, reserveOpen, rewriteSave, selectTile, walkTo } from "./controls";
 
 test("action buttons show a verb, a minutes chip and detail while keeping their full names", async ({
   page,
@@ -46,14 +46,9 @@ test("a disabled action says why without changing its accessible name", async ({
 
 test("an action longer than the remaining daylight shows the shortfall", async ({ page }) => {
   await page.goto("/?scenario=harvest&rules=quick");
-  await action(page, /^Save spring day/);
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+  await rewriteSave(page, "harvest", (save) => {
     save.daylight = 3;
-    localStorage.setItem(key, JSON.stringify(save));
   });
-  await page.reload();
   await expect(page.locator("#clock")).toHaveText("0h 03m");
   await selectTile(page, "A1");
   const walk = page.getByRole("button", { name: /^Walk here/ });

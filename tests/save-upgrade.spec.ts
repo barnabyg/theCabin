@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, plotAt, plotIndex, readSave, rewriteSave, walkTo } from "./controls";
 
 // Browser saves captured through player controls in a54285f (harvest) and c49fe2b (market).
 const saved = JSON.parse(readFileSync("tests/fixtures/v1-browser-saves.json", "utf8"));
@@ -43,7 +43,7 @@ function harvestSave(load: Record<string, number>, groundLogs: number) {
   const entry = saved.find((e: { name: string }) => e.name === "the-cabin.first-harvest");
   const data = JSON.parse(entry.value);
   data.load = { ...data.load, stone: 0, ...load };
-  data.plots[4 * 16 + 4].stock.logs = groundLogs;
+  data.plots[plotIndex("E5")].stock.logs = groundLogs;
   return [{ name: entry.name, value: JSON.stringify(data) }];
 }
 
@@ -170,25 +170,17 @@ test.describe("a First winter save from the calendar that began on 1 September",
   /** Rewrite a fresh campaign save as version 1 on old day `day`, then reload into it. */
   async function resumeOldDay(page: Page, day: number, daylight: number) {
     await page.goto("/?scenario=winter");
-    await action(page, /^Save First winter/);
-    await page.evaluate(
-      ({ day, daylight }) => {
-        const key = "the-cabin.first-winter";
-        const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
-        Object.assign(saved, { version: 1, calendar: "90-day" });
-        const home = saved.market.homestead;
-        home.spring.day = day;
-        Object.assign(home, { daylight, clock: "sunset" });
-        // A turnip bed half grown on the older 60-day crop time, at G6.
-        home.plots[5 * 16 + 6].site = {
-          kind: "Garden",
-          crop: { variety: "turnip", days: 30, watered: false, moist: 3 },
-        };
-        localStorage.setItem(key, JSON.stringify(saved));
-      },
-      { day, daylight },
-    );
-    await page.reload();
+    await rewriteSave(page, "winter", (saved) => {
+      Object.assign(saved, { version: 1, calendar: "90-day" });
+      const home = saved.market.homestead;
+      home.spring.day = day;
+      Object.assign(home, { daylight, clock: "sunset" });
+      // A turnip bed half grown on the older 60-day crop time, at G6.
+      plotAt(home, "G6").site = {
+        kind: "Garden",
+        crop: { variety: "turnip", days: 30, watered: false, moist: 3 },
+      };
+    });
     await expect(page.locator("#objective")).toContainText("thaw");
   }
 
@@ -205,8 +197,7 @@ test.describe("a First winter save from the calendar that began on 1 September",
     await expect(page.locator("#inspect")).toContainText("Turnip · 23/45 growing days");
     // The resumed campaign saves on the current calendar.
     await action(page, /^Save First winter/);
-    const resaved = await page.evaluate(() => localStorage.getItem("the-cabin.first-winter"));
-    expect(JSON.parse(resaved ?? "{}")).toMatchObject({
+    expect(await readSave(page, "winter")).toMatchObject({
       version: 2,
       market: { homestead: { spring: { day: 36 } } },
     });

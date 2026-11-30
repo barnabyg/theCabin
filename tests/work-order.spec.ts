@@ -1,56 +1,32 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action } from "./controls";
+import {
+  action,
+  at,
+  cabinRecord,
+  type Home,
+  pausedClock,
+  plotAt,
+  standAt,
+  startFromSave,
+} from "./controls";
 
 // A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
 // first stage takes ten minutes, so a few minutes of daylight make it a two-day job.
-const k4 = { x: 10, y: 3 };
-const k6 = { x: 10, y: 5 };
-const COLS = 16;
-const cabinRecord = (stage: number, delivered = { logs: 4, stone: 2 }) => ({
-  origin: k4,
-  facing: "south",
-  delivered,
-  stage,
-  hearth: { fuel: 0, lit: false },
-});
-type Save = Record<string, unknown>;
-const scenarios = {
-  harvest: {
-    key: "the-cabin.first-harvest",
-    save: /^Save spring day/,
-    homestead: (data: Save) => data,
-  },
-  winter: {
-    key: "the-cabin.first-winter",
-    save: /^Save First winter/,
-    homestead: (data: Save) => (data.market as { homestead: Save }).homestead,
-  },
-};
 
-/** Start the scenario, save it, rewrite the saved homestead and reload into it. */
-async function setUp(
-  page: Page,
-  scenario: keyof typeof scenarios,
-  edit: (homestead: Save) => void,
-) {
-  const { key, save, homestead } = scenarios[scenario];
-  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto(`/?scenario=${scenario}`);
-  await action(page, save);
-  const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "{}");
-  const home = homestead(saved);
-  Object.assign(home, { position: k4, selected: k4 });
-  edit(home);
-  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, JSON.stringify(saved)]);
-  await page.reload();
+/** Open the scenario with the settler at K4, then rewrite its saved homestead and reload. */
+async function setUp(page: Page, scenario: "harvest" | "winter", edit: (home: Home) => void) {
+  await pausedClock(page);
+  await startFromSave(page, scenario, (home) => {
+    standAt(home, "K4");
+    edit(home);
+  });
 }
 
-const withTent = (home: Save) => {
-  home.tent = { pitched: k6 };
+const withTent = (home: Home) => {
+  home.tent = { pitched: at("K6") };
 };
-const setDay = (home: Save, day: number) => {
-  (home.spring as { day: number }).day = day;
+const setDay = (home: Home, day: number) => {
+  home.spring.day = day;
 };
 const workOrder = (page: Page) =>
   page.getByRole("button", { name: "Work on cabin until stage done", exact: true });
@@ -130,9 +106,11 @@ test("without shelter the order stops before dusk, leaving time to pitch the ten
 
 test("the order fetches stored stone, then stops for a missing material", async ({ page }) => {
   await setUp(page, "harvest", (home) => {
-    const plots = home.plots as { stock: { stone: number } }[];
-    plots[k6.y * COLS + k6.x].stock.stone = 1;
-    Object.assign(home, { cabins: [cabinRecord(0, { logs: 1, stone: 0 })], storage: k6 });
+    plotAt(home, "K6").stock.stone = 1;
+    Object.assign(home, {
+      cabins: [cabinRecord(0, { delivered: { logs: 1, stone: 0 } })],
+      storage: at("K6"),
+    });
   });
   await workOrder(page).click();
   await ticks(page, 10);
@@ -206,8 +184,7 @@ test("a winter night without stored rations stops the order before dark", async 
 
 test("work until done clears a stump over two days", async ({ page }) => {
   await setUp(page, "harvest", (home) => {
-    const plots = home.plots as { timber: string | null }[];
-    plots[k4.y * COLS + k4.x].timber = "Stump";
+    plotAt(home, "K4").timber = "Stump";
     home.daylight = 100;
     withTent(home);
   });
@@ -223,7 +200,7 @@ test("a work order carries a realistic stage of many hours over several days", a
   await setUp(page, "harvest", (home) => {
     Object.assign(home, {
       rules: "realistic",
-      cabins: [{ ...cabinRecord(0, { logs: 4, stone: 6 }), rules: "realistic" }],
+      cabins: [cabinRecord(0, { delivered: { logs: 4, stone: 6 }, rules: "realistic" })],
     });
     withTent(home);
   });

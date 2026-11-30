@@ -130,3 +130,139 @@ export async function fellTree(page: Page) {
   await action(page, /^Fell tree/);
   await action(page, /^Limb and buck · 2 logs · Finish/);
 }
+
+// Saved games. Many tests start from an edited save rather than playing up to the state they
+// need: save the scenario in play, rewrite the stored save, then reload into it.
+
+export type Point = { x: number; y: number };
+export interface Site {
+  kind: string;
+  [field: string]: unknown;
+}
+/** One tile's record in a saved homestead. */
+export interface Plot {
+  site?: Site | null;
+  timber: string | null;
+  stock: Record<string, number>;
+  rawStone?: number;
+  looseStone?: number;
+  worked?: number;
+  [field: string]: unknown;
+}
+/** A saved homestead: the whole First harvest save, and the homestead in the others. */
+export interface Home {
+  spring: { day: number; seeds: { turnip: number; squash: number } };
+  rules?: string;
+  daylight: number;
+  clock?: string;
+  position: Point;
+  selected: Point;
+  plots: Plot[];
+  load: Record<string, number>;
+  cabins: Record<string, unknown>[];
+  tent?: unknown;
+  [field: string]: unknown;
+}
+export interface MarketSave {
+  homestead: Home;
+  [field: string]: unknown;
+}
+export interface CampaignSave {
+  calendar?: string;
+  market: { homestead: Home; coins: number; foodStock?: number; trapChecked?: boolean };
+  rations?: { hungry: boolean; thirsty: boolean };
+  unheated?: boolean;
+  [field: string]: unknown;
+}
+interface SaveOf {
+  harvest: Home;
+  market: MarketSave;
+  winter: CampaignSave;
+}
+export type Scenario = keyof SaveOf;
+
+/** Each scenario's save: where it is stored, the button that writes it, and its homestead. */
+export const saves: {
+  [S in Scenario]: { key: string; button: RegExp; homestead: (save: SaveOf[S]) => Home };
+} = {
+  harvest: { key: "the-cabin.first-harvest", button: /^Save spring day/, homestead: (s) => s },
+  market: {
+    key: "the-cabin.market-day",
+    button: /^Save market day/,
+    homestead: (s) => s.homestead,
+  },
+  winter: {
+    key: "the-cabin.first-winter",
+    button: /^Save First winter/,
+    homestead: (s) => s.market.homestead,
+  },
+};
+
+/** A tile code such as "K4" as a point. */
+export const at = (code: string): Point => ({
+  x: code.charCodeAt(0) - 65,
+  y: Number(code.slice(1)) - 1,
+});
+/** Where a tile's record sits in a saved homestead's plots, which run row by row. */
+export const plotIndex = (code: string) => {
+  const { x, y } = at(code);
+  return y * 16 + x;
+};
+export const plotAt = (home: Home, code: string) => home.plots[plotIndex(code)];
+/** Put the settler on a tile. */
+export function standAt(home: Home, code: string) {
+  home.position = at(code);
+  home.selected = at(code);
+}
+/** A cabin record at K4 facing south with its first stage's materials delivered. */
+export const cabinRecord = (stage: number, fields: Record<string, unknown> = {}) => ({
+  origin: at("K4"),
+  facing: "south",
+  delivered: { logs: 4, stone: 2 },
+  stage,
+  hearth: { fuel: 0, lit: false },
+  ...fields,
+});
+
+/** A scenario's save as stored in the page. */
+export async function readSave<S extends Scenario>(page: Page, scenario: S): Promise<SaveOf[S]> {
+  const { key } = saves[scenario];
+  return JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "{}");
+}
+/** Read a scenario's stored save, let `edit` rewrite it and store it again. */
+export async function editStoredSave<S extends Scenario>(
+  page: Page,
+  scenario: S,
+  edit: (save: SaveOf[S]) => void,
+) {
+  const { key } = saves[scenario];
+  const save = await readSave(page, scenario);
+  edit(save);
+  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, JSON.stringify(save)]);
+}
+/** Save the scenario in play, let `edit` rewrite the save and reload into it. */
+export async function rewriteSave<S extends Scenario>(
+  page: Page,
+  scenario: S,
+  edit: (save: SaveOf[S]) => void,
+) {
+  await action(page, saves[scenario].button);
+  await editStoredSave(page, scenario, edit);
+  await page.reload();
+}
+/** Save the scenario in play, let `edit` rewrite its homestead and reload into it. */
+export const rewriteHomestead = <S extends Scenario>(
+  page: Page,
+  scenario: S,
+  edit: (home: Home) => void,
+) => rewriteSave(page, scenario, (save) => edit(saves[scenario].homestead(save)));
+/** Open a scenario, save it, let `edit` rewrite its homestead and reload into it. */
+export async function startFromSave(
+  page: Page,
+  scenario: Scenario,
+  edit: (home: Home) => void,
+  url = `/?scenario=${scenario}`,
+) {
+  await page.goto(url);
+  await rewriteHomestead(page, scenario, edit);
+}

@@ -1,30 +1,32 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, chooseBuilding, hoverTile, reserveOpen, selectTile, walkTo } from "./controls";
+import {
+  action,
+  cabinRecord,
+  chooseBuilding,
+  editStoredSave,
+  type Home,
+  hoverTile,
+  plotAt,
+  readSave,
+  reserveOpen,
+  saves,
+  selectTile,
+  standAt,
+  walkTo,
+} from "./controls";
 
 // The realistic rules, switched on with `?rules=realistic`: the cabin's five stages take about
 // 267 h with 40 logs and 20 stone, and outbuildings take hours of resumable work.
 
-const key = "the-cabin.first-harvest";
-const k4 = { x: 10, y: 3 };
-/** H6, where these tests reserve a well, as an index into the save's plots. */
-const h6 = 5 * 16 + 7;
 const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
 const siteLabel = (page: Page, code: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${code}"]`);
 
-type Save = Record<string, unknown> & {
-  cabins: Record<string, unknown>[];
-  plots: { site?: Record<string, unknown> }[];
-};
-const readSave = async (page: Page): Promise<Save> =>
-  JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "{}");
 /** Save the spring day, rewrite the save and reload the page at `url`. */
-async function editSave(page: Page, edit: (save: Save) => void, url = "/?scenario=harvest") {
-  await action(page, /^Save spring day/);
-  const save = await readSave(page);
-  edit(save);
-  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, JSON.stringify(save)]);
+async function editSave(page: Page, edit: (save: Home) => void, url = "/?scenario=harvest") {
+  await action(page, saves.harvest.button);
+  await editStoredSave(page, "harvest", edit);
   await page.goto(url);
 }
 const pack = (logs: number, stone: number) => ({
@@ -57,9 +59,10 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
   await page.goto("/?scenario=harvest&rules=realistic");
   await reserveOpen(page);
   // Carry one log to the blueprint and deliver it.
-  await editSave(page, (save) =>
-    Object.assign(save, { position: k4, selected: k4, load: pack(1, 0) }),
-  );
+  await editSave(page, (save) => {
+    standAt(save, "K4");
+    save.load = pack(1, 0);
+  });
   const label = siteLabel(page, "K4");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0/4 logs · 0/6 stone");
   await action(page, /^Deliver materials/);
@@ -87,7 +90,7 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
 
   // The save keeps the rules: the cabin, its hours and new buildings stay realistic.
   await action(page, /^Save spring day/);
-  const save = await readSave(page);
+  const save = await readSave(page, "harvest");
   expect(save.rules).toBe("realistic");
   expect(save.cabins[0]).toMatchObject({ rules: "realistic", stage: 0, progress: 90 });
   await page.goto("/?scenario=harvest");
@@ -107,8 +110,9 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
   await selectTile(page, "H6");
   await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "0/4 stone");
   await editSave(page, (save) => {
-    expect(save.plots[h6].site).toMatchObject({ kind: "Well", rules: "realistic" });
-    save.plots[h6].site = { ...save.plots[h6].site, delivered: 4 };
+    const { site } = plotAt(save, "H6");
+    expect(site).toMatchObject({ kind: "Well", rules: "realistic" });
+    Object.assign(site ?? {}, { delivered: 4 });
   });
   await walkTo(page, "H6");
   await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "0:00/33:00 h");
@@ -127,20 +131,10 @@ test("a cabin begun under the quick recipe stays quick under the realistic switc
   await page.goto("/?scenario=harvest");
   await editSave(
     page,
-    (save) =>
-      Object.assign(save, {
-        position: k4,
-        selected: k4,
-        cabins: [
-          {
-            origin: k4,
-            facing: "south",
-            delivered: { logs: 4, stone: 2 },
-            stage: 1,
-            hearth: { fuel: 0, lit: false },
-          },
-        ],
-      }),
+    (save) => {
+      standAt(save, "K4");
+      save.cabins = [cabinRecord(1)];
+    },
     "/?scenario=harvest&rules=realistic",
   );
   await expect(siteLabel(page, "K4")).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");

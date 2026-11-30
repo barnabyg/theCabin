@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree, pausedClock, walkTo } from "./controls";
+import {
+  action,
+  at,
+  cabinRecord,
+  fellTree,
+  pausedClock,
+  standAt,
+  startFromSave,
+  walkTo,
+} from "./controls";
 
 // Making camp and Market day have no night to rest through, so a work order there stops with
 // an hour of daylight left, plus the walk to the tent, instead of working on into the dark.
@@ -50,47 +59,15 @@ test("Making camp stops a timber order an hour before dark, without starting the
 // A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
 // first stage takes ten minutes, which 70 minutes of daylight cannot spare once the walk to
 // the tent and the evening are kept in hand.
-const k4 = { x: 10, y: 3 };
-const k6 = { x: 10, y: 5 };
-type Save = Record<string, unknown>;
-const marketKey = "the-cabin.market-day";
-
-/** Start Market day, save it, rewrite the saved homestead and reload into it. */
-async function setUpMarketDay(page: Page, edit: (homestead: Save) => void) {
-  await pausedClock(page);
-  await page.goto("/?scenario=market");
-  await action(page, /^Save market day/);
-  const saved = JSON.parse(
-    (await page.evaluate((k) => localStorage.getItem(k), marketKey)) ?? "{}",
-  );
-  const home = saved.homestead as Save;
-  Object.assign(home, { position: k4, selected: k4 });
-  edit(home);
-  await page.evaluate(
-    ([k, value]) => localStorage.setItem(k, value),
-    [marketKey, JSON.stringify(saved)],
-  );
-  await page.reload();
-}
 
 test("Market day stops a cabin order an hour before sundown, with no night to rest", async ({
   page,
 }) => {
   const evening = "Evening · The work order stops an hour before sundown.";
-  await setUpMarketDay(page, (home) => {
-    Object.assign(home, {
-      cabins: [
-        {
-          origin: k4,
-          facing: "south",
-          delivered: { logs: 4, stone: 2 },
-          stage: 0,
-          hearth: { fuel: 0, lit: false },
-        },
-      ],
-      daylight: 70,
-      tent: { pitched: k6 },
-    });
+  await pausedClock(page);
+  await startFromSave(page, "market", (home) => {
+    standAt(home, "K4");
+    Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70, tent: { pitched: at("K6") } });
   });
   await page.getByRole("button", { name: "Work on cabin until stage done", exact: true }).click();
   await ticks(page, 5);

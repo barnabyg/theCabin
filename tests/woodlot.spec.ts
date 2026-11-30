@@ -1,6 +1,16 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree, objects, pausedClock, walkTo } from "./controls";
+import {
+  action,
+  at,
+  cabinRecord,
+  fellTree,
+  objects,
+  pausedClock,
+  standAt,
+  startFromSave,
+  walkTo,
+} from "./controls";
 
 // The woodlot along the forest edge, and the gravel bar on the stream bank at L7–O7.
 const woodlot = ["C1", "F1", "G1", "I1", "J1", "K1", "L1", "N1"];
@@ -80,25 +90,15 @@ test("a saved spring day keeps felled woodlot trees and gathered stone", async (
  */
 async function cabinOnTheBar(page: Page, stage: number) {
   await pausedClock(page);
-  await page.goto("/?scenario=harvest&rules=quick");
-  await action(page, /^Save spring day/);
-  await page.evaluate((stage) => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    const m6 = { x: 12, y: 5 };
-    Object.assign(save, { position: m6, selected: m6 });
-    save.cabins = [
-      {
-        origin: { x: 11, y: 5 },
-        facing: "south",
-        delivered: { logs: 4, stone: 2 },
-        stage,
-        hearth: { fuel: 0, lit: false },
-      },
-    ];
-    localStorage.setItem(key, JSON.stringify(save));
-  }, stage);
-  await page.reload();
+  await startFromSave(
+    page,
+    "harvest",
+    (save) => {
+      standAt(save, "M6");
+      save.cabins = [cabinRecord(stage, { origin: at("L6") })];
+    },
+    "/?scenario=harvest&rules=quick",
+  );
 }
 
 test("an old save's cabin built over the gravel bar loads and goes on building", async ({

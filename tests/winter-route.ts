@@ -1,57 +1,24 @@
 import { expect, type Page } from "@playwright/test";
-import { action, look, walkTo } from "./controls";
+import {
+  action,
+  at,
+  type CampaignSave,
+  type Home,
+  look,
+  plotAt,
+  rewriteSave,
+  saves,
+  walkTo,
+} from "./controls";
 
 // First winter runs 72 days, so tests start mid-campaign from an edited save rather than
 // playing every day. Day 1 is 11 October 1750, winter begins on day 52 (1 December), the rain
 // falls on day 36 (15 November), the cold spell on day 70 (19 December) and the thaw comes on
 // day 73, after 21 December.
 export const day = { rain: 36, winter: 52, coldSpell: 70, last: 72, thaw: 73 };
-export const campaignKey = "the-cabin.first-winter";
+export const campaignKey = saves.winter.key;
 
-type Point = { x: number; y: number };
-export interface Site {
-  kind: string;
-  [field: string]: unknown;
-}
-export interface Plot {
-  site?: Site | null;
-  timber: string | null;
-  stock: Record<string, number>;
-}
-export interface Home {
-  spring: { day: number; seeds: { turnip: number; squash: number } };
-  rules?: string;
-  daylight: number;
-  position: Point;
-  selected: Point;
-  plots: Plot[];
-  load: Record<string, number>;
-  cabins: unknown[];
-  tent?: unknown;
-}
-export interface CampaignSave {
-  calendar?: string;
-  market: { homestead: Home; coins: number; foodStock?: number; trapChecked?: boolean };
-  rations?: { hungry: boolean; thirsty: boolean };
-  unheated?: boolean;
-}
-
-/** A tile code such as "K4" as a point. */
-export const at = (code: string): Point => ({
-  x: code.charCodeAt(0) - 65,
-  y: Number(code.slice(1)) - 1,
-});
-export const plotAt = (home: Home, code: string) => {
-  const { x, y } = at(code);
-  return home.plots[y * 16 + x];
-};
 export const k4 = at("K4");
-
-/** Put the settler on a tile. */
-export function standAt(home: Home, code: string) {
-  home.position = at(code);
-  home.selected = at(code);
-}
 
 /** Move the save to `to`, with `daylight` minutes left before sunset. */
 export function setDay(home: Home, to: number, daylight = 300) {
@@ -108,15 +75,7 @@ export async function openWinter(page: Page, edit?: (save: CampaignSave) => void
 
 /** Save the campaign in play, let `edit` rewrite the save and reload into it. */
 export async function editSave(page: Page, edit: (save: CampaignSave) => void) {
-  await action(page, /^Save First winter/);
-  const text = await page.evaluate((key) => localStorage.getItem(key), campaignKey);
-  const saved: CampaignSave = JSON.parse(text ?? "{}");
-  edit(saved);
-  await page.evaluate(
-    ([key, value]) => localStorage.setItem(key, value),
-    [campaignKey, JSON.stringify(saved)],
-  );
-  await page.reload();
+  await rewriteSave(page, "winter", edit);
   await expect(page.locator("#objective")).toContainText("thaw");
 }
 

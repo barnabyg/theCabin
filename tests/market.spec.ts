@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, rewriteHomestead, walkTo } from "./controls";
 
 test("discard an unreadable market save into the regular starting purse", async ({ page }) => {
   await page.goto("/");
@@ -14,15 +14,10 @@ test("discard an unreadable market save into the regular starting purse", async 
 
 test("a morning save from the sunrise start resumes at the afternoon start", async ({ page }) => {
   await page.goto("/?scenario=market");
-  await action(page, /^Save market day/);
   // The older build opened at sunrise with the day's full 871 minutes.
-  await page.evaluate(() => {
-    const key = "the-cabin.market-day";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    save.homestead.daylight = 800;
-    localStorage.setItem(key, JSON.stringify(save));
+  await rewriteHomestead(page, "market", (home) => {
+    home.daylight = 800;
   });
-  await page.reload();
   await expect(page.locator("#clock")).toHaveText("6h 00m");
   await expect(page.locator("#time-of-day")).toHaveText("1:15 pm");
 });

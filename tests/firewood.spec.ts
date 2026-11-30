@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, fellTree, selectTile } from "./controls";
+import { action, fellTree, plotAt, rewriteSave, selectTile, standAt } from "./controls";
 
 test("split the gathered timber a log at a time and haul the resulting firewood", async ({
   page,
@@ -36,17 +36,12 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
 
 test("splitting never runs past dusk", async ({ page }) => {
   await page.goto("/?scenario=harvest&rules=quick");
-  await page.getByRole("button", { name: /^Save spring day/ }).click();
   // Stand at D4 on the save with one log and 100 minutes of daylight left.
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+  await rewriteSave(page, "harvest", (save) => {
     save.daylight = 100;
-    save.position = save.selected = { x: 3, y: 3 };
-    save.plots[3 * 16 + 3].stock.logs = 1;
-    localStorage.setItem(key, JSON.stringify(save));
+    standAt(save, "D4");
+    plotAt(save, "D4").stock.logs = 1;
   });
-  await page.reload();
   const split = page.getByRole("button", { name: "Split 1 log → 3 firewood · 105 min" });
   await expect(split).toBeDisabled();
   await expect(split).toHaveAccessibleDescription("Needs 105 min, 100 left");

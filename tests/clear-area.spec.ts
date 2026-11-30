@@ -1,5 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, objects, pausedClock, pointDoorAt, selectTile } from "./controls";
+import {
+  action,
+  objects,
+  pausedClock,
+  plotAt,
+  pointDoorAt,
+  rewriteSave,
+  selectTile,
+} from "./controls";
 
 const objectsAt = async (page: Page, code: string) =>
   (await objects(page)).filter((o) => o.startsWith(`${code} `));
@@ -117,14 +125,9 @@ async function shortHarvestDay(page: Page, daylight: number) {
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/);
-  await action(page, /^Save spring day/);
-  await page.evaluate((minutes) => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    save.daylight = minutes;
-    localStorage.setItem(key, JSON.stringify(save));
-  }, daylight);
-  await page.reload();
+  await rewriteSave(page, "harvest", (save) => {
+    save.daylight = daylight;
+  });
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await action(page, /^Reserve and clear$/);
@@ -175,15 +178,10 @@ test("reserve and clear gathers the gravel bar's stone into storage", async ({ p
   await pausedClock(page);
   await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/); // G6, where the settler starts
-  await action(page, /^Save spring day/);
   // Leave one stone on each bar tile under the footprint at L6, through the save.
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    for (const x of [11, 12, 13]) save.plots[6 * 16 + x].looseStone = 1;
-    localStorage.setItem(key, JSON.stringify(save));
+  await rewriteSave(page, "harvest", (save) => {
+    for (const code of ["L7", "M7", "N7"]) plotAt(save, code).looseStone = 1;
   });
-  await page.reload();
   await action(page, /^Build menu/);
   await pointDoorAt(page, "M7");
   await expect(page.locator("#plan-menu")).toContainText("Blocked · 3 × Gravel bar");

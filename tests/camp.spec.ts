@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   action,
+  editStoredSave,
   fellTree,
   frameClearing,
   hearth,
@@ -150,11 +151,8 @@ test("the pitched tent and campfire are saved, and older saves have it packed", 
   await selectTile(page, "G6");
   await expect(page.locator("#inspect")).toContainText("Campfire · 0 firewood · Unlit");
   await expect(page.getByRole("button", { name: /^Strike tent/ })).toBeVisible();
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+  await editStoredSave(page, "harvest", (save) => {
     delete save.tent;
-    localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload();
   await expect(page.locator("#inspect")).toContainText("Settler is here");
