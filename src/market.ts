@@ -3,7 +3,7 @@ import { Cabin, cabinStageCount, recipe } from "./cabin";
 import { sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
-import { CAPACITY, Homestead, distance, openSite, quantity, type Job } from "./world";
+import { CAPACITY, Homestead, distance, quantity, startSite, type Job } from "./world";
 
 export const marketKey = "the-cabin.market-day";
 export const saleOffers = [
@@ -42,7 +42,7 @@ export class Market {
     const spring = new Spring();
     spring.seeds = { turnip: 0, squash: 0 };
     game.daylight = marketRules.daylight;
-    const cabin = new Cabin({ ...openSite });
+    const cabin = new Cabin({ ...startSite });
     cabin.delivered = { ...recipe };
     cabin.stage = cabinStageCount;
     game.cabins.push(cabin);

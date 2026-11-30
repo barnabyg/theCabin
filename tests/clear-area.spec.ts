@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { finishDeliveredCabin, action, selectTile } from "./controls";
+import { finishDeliveredCabin, action, selectTile, pointDoorAt } from "./controls";
 
 test("clear the chosen cabin footprint, store each load and build from the stockpile", async ({
   page,
@@ -8,7 +8,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/");
   await action(page, /^Build menu/);
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
   await action(page, /^Return to clearing/);
   await action(page, /^Mark storage area/); // G6, where the settler starts
@@ -16,7 +16,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await selectTile(page, "G6");
   await expect(page.locator("#plan-menu")).toHaveAttribute("data-blocked", /G6 · Storage area/);
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   await expect(page.locator("#plan-menu")).toContainText("go to the storage area");
   await action(page, /^Reserve and clear$/);
   await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
@@ -54,7 +54,7 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await page.goto("/?scenario=harvest");
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   await action(page, /^Reserve and clear/);
   await page.clock.runFor(7 * 320);
   await action(page, /^Save spring day/);
@@ -75,7 +75,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/");
   await action(page, /^Build menu/);
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   const menu = page.locator("#plan-menu");
   await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
   await expect(menu).toContainText("the nearest open ground");

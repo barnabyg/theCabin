@@ -178,8 +178,6 @@ export function groundMark(
   return group;
 }
 export const marks = {
-  siteFill: flat(0xf3e0a7, 0.2),
-  siteEdge: flat(0x897951, 0.9),
   blueprintFill: flat(0x486360, 0.38),
   blueprintEdge: flat(0xf5e5b6, 0.95),
   toClear: flat(0xc48034, 0.45),

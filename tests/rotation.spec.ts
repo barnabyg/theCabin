@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { action, clickTile, hoverTile, pausedClock, selectTile, tile, walkTo } from "./controls";
+import {
+  action,
+  clickTile,
+  hoverTile,
+  pausedClock,
+  selectTile,
+  tile,
+  walkTo,
+  pointDoorAt,
+} from "./controls";
 
 test("R turns the cabin footprint about its doorway before reserving", async ({ page }) => {
   await page.goto("/");
@@ -39,10 +48,10 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
   await expect(page.locator("#cabin-next")).toHaveAccessibleName(/^Next step · Walk to the cabin/);
 });
 
-test("the Rotate button toggles the orientation and named sites face south", async ({ page }) => {
+test("the Rotate button toggles the orientation", async ({ page }) => {
   await page.goto("/");
   await action(page, /^Build menu/);
-  await action(page, /^Open site/);
+  await pointDoorAt(page, "L5");
   const menu = page.locator("#plan-menu");
   await expect(menu).toHaveAttribute("data-origin", "K4");
   await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
@@ -52,16 +61,12 @@ test("the Rotate button toggles the orientation and named sites face south", asy
   await action(page, /^Rotate/);
   await expect(menu).toHaveAttribute("data-origin", "K4");
   await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
-  await action(page, /^Rotate/);
-  await action(page, /^Open site/);
-  await expect(menu).toHaveAttribute("data-origin", "K4");
-  await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
 });
 
 test("a turned cabin keeps its orientation through a save", async ({ page, context }) => {
   await page.goto("/?scenario=harvest");
   await action(page, /^Build menu/);
-  await action(page, /^Open site/);
+  await pointDoorAt(page, "L5");
   await action(page, /^Rotate/);
   await action(page, /^Reserve footprint/);
   await action(page, /^Save spring day/);

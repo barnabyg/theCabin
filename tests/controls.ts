@@ -9,6 +9,11 @@ export async function chooseBuilding(page: Page, kind: string) {
 export const tile = (page: Page, code: string) =>
   page.getByRole("button", { name: code, exact: true });
 /** Choose a tile the keyboard way: focus its hidden button and press Enter. */
+/**
+ * In placement, point the cabin's door at a tile the keyboard way, by focusing it. A south door
+ * at L5 puts the cabin on the open ground at K4; at E5, on the wooded ground at D4.
+ */
+export const pointDoorAt = (page: Page, code: string) => tile(page, code).focus();
 export async function selectTile(page: Page, code: string) {
   await tile(page, code).focus();
   await page.keyboard.press("Enter");
@@ -32,7 +37,7 @@ export async function finishDeliveredCabin(page: Page) {
 
 export async function reserveOpen(page: Page) {
   await action(page, /^Build menu/);
-  await action(page, /^Open site/);
+  await pointDoorAt(page, "L5");
   await action(page, /^Reserve footprint/);
 }
 

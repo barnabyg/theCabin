@@ -1,14 +1,13 @@
 import * as THREE from "three";
-import { footprint } from "./cabin";
-import { geometryOf, groundMark, marks, plane, seeded } from "./scene3d-common";
+import { geometryOf, plane, seeded } from "./scene3d-common";
 import { startGround } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import { foliageAtlas } from "./scene3d-foliage";
 import { broadleaf, detailMaterial, modelMaterials, pine3d } from "./scene3d-models";
 import { riverGround } from "./scene3d-river";
-import { COLS, LAND_ROWS, openSite, wooded } from "./world";
+import { COLS, LAND_ROWS } from "./world";
 
-// The ground, site marks, hills and the forest around the clearing.
+// The ground, hills and the forest around the clearing.
 
 /** Forest height relative to a clearing pine: at the clearing's edge and deep in the woods. */
 const edgeHeight = 2.5,
@@ -34,20 +33,6 @@ export function buildTerrain(
     hill.scale.set(18 + random() * 14, 10 + random() * 12, 14 + random() * 10);
     scene.add(hill);
   }
-
-  for (const site of [wooded, openSite])
-    scene.add(
-      groundMark(
-        site.x,
-        site.y,
-        footprint.width,
-        footprint.height,
-        marks.siteFill,
-        marks.siteEdge,
-        0.035,
-        0.008,
-      ),
-    );
 
   // The forest around the clearing: a few pine and broadleaf shapes, each drawn once for
   // every tree that uses it, turned, scaled and tinted per tree.

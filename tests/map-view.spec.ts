@@ -54,7 +54,7 @@ test("draws the clearing in WebGL and keeps every tile button", async ({ page })
 
 test("selects tiles by keyboard through the hidden tile buttons", async ({ page }) => {
   await selectTile(page, "D4");
-  await expect(page.locator("#tile-title")).toHaveText("Wooded site");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
   await expect(tile(page, "D4")).toHaveAttribute("aria-pressed", "true");
 });
@@ -75,7 +75,7 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
   // High in the D4 pine's crown the ground behind lies in D3, but the tree selects its own tile.
   const crown = await screenAt(page, 3.5, 1, 3.72);
   await page.mouse.click(crown.x, crown.y);
-  await expect(page.locator("#tile-title")).toHaveText("Wooded site");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
   await expect(page.locator("#inspect")).toContainText("Tree");
 

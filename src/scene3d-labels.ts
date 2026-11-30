@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { siteProgress } from "./site-progress";
-import { type Homestead, type Labour, openSite, type Point, wooded } from "./world";
+import type { Homestead, Labour, Point } from "./world";
 
 // Text over the 3D view: map labels, site progress and labour gains, as HTML elements pinned
 // to points in the world. Each rendered frame moves them to where those points now appear,
@@ -53,28 +53,12 @@ export function startLabels(terrain: HTMLElement, places: { text: string; tile: 
     return element;
   }
 
-  // Site names sit on the ground at the north edge of each site. A cabin raised on a site
-  // stands over its name, so the name hides behind it.
-  const sites = [
-    { element: label("map-label site", "WOODED SITE"), x: wooded.x + 1.7, z: wooded.y - 0.15 },
-    { element: label("map-label site", "OPEN SITE"), x: openSite.x + 1.5, z: openSite.y - 0.15 },
-  ];
-  for (const { element, x, z } of sites) pin(element, x, 0, z);
-  const covered = new Set<HTMLElement>();
   pin(label("map-label site", "RIVER TO TOWN →"), 14, 0, 8.65);
   for (const { text, tile } of places)
     pin(label("map-label site", text), tile.x + 0.5, 0, tile.y + 0.5);
 
-  /** Hide site names under a cabin, and show each unfinished site's progress over it. */
+  /** Show each unfinished site's progress over it. */
   function sync(game: Homestead) {
-    for (const { element, x, z } of sites) {
-      const tile = { x: Math.floor(x), y: Math.floor(z + 0.3) };
-      const under = game.cabins.some((cabin) => cabin.stage && cabin.contains(tile));
-      if (under === covered.has(element)) continue;
-      if (under) covered.add(element);
-      else covered.delete(element);
-      dirty = true;
-    }
     const wanted = siteProgress(game);
     for (const element of layer.querySelectorAll<HTMLElement>(".site-progress"))
       if (!wanted.has(element.dataset.site ?? "")) unpin(element);
@@ -122,11 +106,7 @@ export function startLabels(terrain: HTMLElement, places: { text: string; tile: 
     for (const [element, at] of pins) {
       projected.copy(at).applyMatrix4(seen);
       // Points behind the camera project beyond the far plane.
-      const off =
-        covered.has(element) ||
-        projected.z > 1 ||
-        Math.abs(projected.x) > 1.15 ||
-        Math.abs(projected.y) > 1.15;
+      const off = projected.z > 1 || Math.abs(projected.x) > 1.15 || Math.abs(projected.y) > 1.15;
       element.style.display = off ? "none" : "";
       if (off) continue;
       element.style.left = `${(((projected.x + 1) / 2) * width).toFixed(1)}px`;
