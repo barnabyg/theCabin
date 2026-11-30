@@ -297,15 +297,16 @@ export function blockedSummary(blocked: string[]) {
 }
 
 export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
-  const { timber } = game.plot(tile);
+  const { timber, rawStone, looseStone, stock } = game.plot(tile);
   return (
     fixedObstruction(game, tile, own) ??
     (timber && timberName(timber)) ??
-    (game.plot(tile).rawStone ? "Raw rock" : game.plot(tile).stock.stone ? "Loose stone" : null)
+    (rawStone ? "Raw rock" : looseStone ? "Gravel bar" : stock.stone ? "Loose stone" : null)
   );
 }
 
-// Trees, felled trees, stumps, raw rock and loose materials can be cleared. Other obstructions cannot.
+// Trees, felled trees, stumps, raw rock, the gravel bar's stone and loose materials can be
+// cleared. Other obstructions cannot.
 export function clearable(game: Homestead, origin: Point, size = footprint, own?: Cabin) {
   const tiles = footprintTiles(origin, size);
   return (
@@ -316,8 +317,8 @@ export function clearable(game: Homestead, origin: Point, size = footprint, own?
 // A blueprint can be built on once nothing is left standing or lying on its footprint.
 export function siteCleared(game: Homestead, cabin: Cabin) {
   return !footprintTiles(cabin.origin, cabin.size).some((tile) => {
-    const { timber, rawStone, stock } = game.plot(tile);
-    return timber || rawStone || stock.logs || stock.stone;
+    const { timber, rawStone, looseStone, stock } = game.plot(tile);
+    return timber || rawStone || looseStone || stock.logs || stock.stone;
   });
 }
 // Suggest the open land tile nearest the footprint for cleared materials.

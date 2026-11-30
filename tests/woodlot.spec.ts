@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { action, fellTree, objects, walkTo } from "./controls";
+import { action, fellTree, objects, pausedClock, walkTo } from "./controls";
 
 // The woodlot along the forest edge, and the gravel bar on the stream bank at L7–O7.
 const woodlot = ["C1", "F1", "G1", "I1", "J1", "K1", "L1", "N1"];
@@ -72,6 +72,56 @@ test("a saved spring day keeps felled woodlot trees and gathered stone", async (
   await expect.poll(() => shown(page, "N1")).toMatch(/^N1 stump, \d+ logs$/);
   expect(await shown(page, "L1")).toBe("L1 tree");
   expect(await shown(page, "L7")).toBe("L7 gravel 4");
+});
+
+/**
+ * A First harvest save from before the gravel bar blocked building, with a quick-rules cabin at
+ * L6 whose back row stands on the bar's stone at L7–N7, built to `stage`. The settler is at M6.
+ */
+async function cabinOnTheBar(page: Parameters<typeof objects>[0], stage: number) {
+  await pausedClock(page);
+  await page.goto("/?scenario=harvest&rules=quick");
+  await action(page, /^Save spring day/);
+  await page.evaluate((stage) => {
+    const key = "the-cabin.first-harvest";
+    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+    const m6 = { x: 12, y: 5 };
+    Object.assign(save, { position: m6, selected: m6 });
+    save.cabins = [
+      {
+        origin: { x: 11, y: 5 },
+        facing: "south",
+        delivered: { logs: 4, stone: 2 },
+        stage,
+        hearth: { fuel: 0, lit: false },
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(save));
+  }, stage);
+  await page.reload();
+}
+
+test("an old save's cabin built over the gravel bar loads and goes on building", async ({
+  page,
+}) => {
+  await cabinOnTheBar(page, 1);
+  // The sills stand on the bar, so its stone under them is gone.
+  for (const code of bar.slice(0, 3)) expect(await shown(page, code)).not.toMatch(/gravel/);
+  expect(await shown(page, "O7")).toBe("O7 gravel 4");
+  await action(page, /^Raise wall posts/);
+  await expect(page.locator("#inspect")).toContainText("Wall posts raised");
+});
+
+test("an old save's blueprint over the gravel bar gathers its stone when cleared", async ({
+  page,
+}) => {
+  await cabinOnTheBar(page, 0);
+  // Nothing is built yet, so the stone stays to be gathered before the sills go down.
+  await expect.poll(() => shown(page, "L7")).toBe("L7 gravel 4");
+  await expect(page.getByRole("button", { name: /^Set footings and sills/ })).toHaveCount(0);
+  await action(page, /^Next step · Clear site$/);
+  await page.clock.runFor(6 * 320);
+  await expect.poll(() => shown(page, "L7")).toMatch(/^L7 gravel 3\b/);
 });
 
 test.describe("a save from before the woodlot", () => {

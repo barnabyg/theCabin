@@ -16,7 +16,7 @@ import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder } from "./haul"
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
 import { Hearth } from "./night";
 import { Spring, springDays } from "./spring";
-import { gravel, plantEdgesInOldSave } from "./woodlot";
+import { buryGravelUnderCabins, gravel, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
   COLS,
@@ -280,6 +280,7 @@ export function restoreSpring(
     game.storage = data.storage;
   }
   if (!data.woodlot) plantEdgesInOldSave(game);
+  buryGravelUnderCabins(game);
   restoreTent(game, data.tent);
   let haul: WorkOrder | undefined;
   if (data.work !== undefined && data.work !== null) {

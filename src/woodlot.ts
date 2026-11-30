@@ -64,6 +64,18 @@ export function plantEdgesInOldSave(game: Homestead) {
     if (open(p) && game.plot(p).looseStone === undefined) game.plot(p).looseStone = gravel.stone;
 }
 
+/**
+ * Saves made before the gravel bar blocked building may hold a cabin begun over its stone. Its
+ * sills already stand there, so the stone under a cabin with work begun is gone. A blueprint
+ * not yet begun keeps its stone, which its clearing order gathers.
+ */
+export function buryGravelUnderCabins(game: Homestead) {
+  for (const cabin of game.cabins) {
+    if (!cabin.stage && !cabin.worked) continue;
+    for (const p of gravelBar) if (cabin.contains(p)) game.plot(p).looseStone = 0;
+  }
+}
+
 /** Gather one loose stone from the gravel bar onto the tile. The bar runs out. */
 export function gatherStoneJob(plot: Plot): Job | undefined {
   const left = plot.looseStone;
