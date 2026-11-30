@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, reserveOpen, selectTile, walkTo } from "./controls";
+import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
 
 test("action buttons show a verb, a minutes chip and detail while keeping their full names", async ({
   page,
@@ -14,7 +14,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
 
   await reserveOpen(page);
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   const haul = page.getByRole("button", { name: /^Repeat haul · logs to the cabin/ });
   await expect(haul).toHaveAccessibleName(
     /^Repeat haul · logs to the cabin · (\d+) min first load, \d+ min per repeat$/,

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, fellTree, walkTo } from "./controls";
 
 const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
@@ -26,7 +26,7 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Pick up logs/);
   await action(page, /^Build menu/);
   await expect(cabin).toContainText("In pack · logs 1/4 · stone 0/2");

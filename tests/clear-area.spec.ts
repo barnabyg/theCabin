@@ -1,5 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { finishDeliveredCabin, action, selectTile, pointDoorAt } from "./controls";
+import { expect, test, type Page } from "@playwright/test";
+import { action, objects, selectTile, pointDoorAt } from "./controls";
+
+const objectsAt = async (page: Page, code: string) =>
+  (await objects(page)).filter((o) => o.startsWith(`${code} `));
 
 test("clear the chosen cabin footprint, store each load and build from the stockpile", async ({
   page,
@@ -21,9 +24,9 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await action(page, /^Reserve and clear$/);
   await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
   await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
-  await page.clock.runFor(7 * 320);
+  await page.clock.runFor(8 * 320);
   await action(page, /^Pause clearing/);
-  // Fell, clear the stump, pick up one log and drag it four tiles toward storage.
+  // Fell, limb and buck, clear the stump, pick up one log and drag it toward storage.
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   const clock = await page.locator("#clock").textContent();
   await page.clock.runFor(5000);
@@ -34,8 +37,9 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#haul")).toBeHidden();
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#cabin-guide")).toBeVisible();
-  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs, 2 stone");
-  await expect(page.locator("#clock")).toHaveText("8h 14m");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs, 2 stone");
+  // Clearing the stump alone takes five hours.
+  await expect(page.locator("#clock")).toHaveText("2h 13m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {
@@ -45,8 +49,8 @@ test("clear the chosen cabin footprint, store each load and build from the stock
     await action(page, new RegExp(`^Repeat haul · ${material} to the cabin`));
     await page.clock.runFor(25000);
   }
-  await finishDeliveredCabin(page);
-  await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
+  await action(page, /^Set footings and sills/);
+  await expect(page.locator("#inspect")).toContainText("Sills set");
 });
 
 test("save a loaded clearing trip and resume after an overnight rest", async ({ page }) => {
@@ -57,7 +61,7 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await action(page, /^Reserve and clear/);
-  await page.clock.runFor(7 * 320);
+  await page.clock.runFor(8 * 320);
   await action(page, /^Save spring day/);
   await page.reload();
   await expect(page.locator("#haul")).toContainText("Paused");
@@ -66,7 +70,7 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await action(page, /^Resume clearing/);
   await page.clock.runFor(30000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
-  await expect(page.locator("#inspect")).toContainText("4 logs, 2 stone");
+  await expect(page.locator("#inspect")).toContainText("2 logs, 2 stone");
 });
 
 test("reserve the wooded site over its tree and rock, propose storage and restart clearing", async ({
@@ -89,18 +93,80 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await action(page, /^Cancel clearing/);
   // Cancelling keeps the blueprint and the guide offers to restart the clearing.
   const guide = page.locator("#cabin-guide");
-  await expect(guide).toContainText("Fell the trees and break the rock");
+  await expect(guide).toContainText("Fell and buck the trees, clear the stumps and break the rock");
   await action(page, /^Next step · Clear site$/);
   await page.clock.runFor(35000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
-  await expect(guide).not.toContainText("Fell the trees and break the rock");
+  await expect(guide).not.toContainText(
+    "Fell and buck the trees, clear the stumps and break the rock",
+  );
   await selectTile(page, storage);
   await expect(page.locator("#inspect")).toContainText("Storage area");
-  await expect(page.locator("#inspect")).toContainText("4 logs, 2 stone");
+  await expect(page.locator("#inspect")).toContainText("2 logs, 2 stone");
   // Deliver through the guide until the sills can be set.
   const next = guide.getByRole("button");
   for (let step = 0; step < 30 && !(await next.textContent())?.startsWith("Set footings"); step++)
     await next.click();
   await next.click();
   await expect(page.locator("#inspect")).toContainText("Sills set");
+});
+
+/** Start First harvest with storage at G6 and only `daylight` minutes left on day one. */
+async function shortHarvestDay(page: Page, daylight: number) {
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+  await page.goto("/?scenario=harvest");
+  await action(page, /^Mark storage area/);
+  await action(page, /^Save spring day/);
+  await page.evaluate((minutes) => {
+    const key = "the-cabin.first-harvest";
+    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+    save.daylight = minutes;
+    localStorage.setItem(key, JSON.stringify(save));
+  }, daylight);
+  await page.reload();
+  await action(page, /^Build menu/);
+  await pointDoorAt(page, "E5");
+  await action(page, /^Reserve and clear$/);
+}
+
+test("a clearing order bucks until dusk, keeps the work through a save and finishes the next day", async ({
+  page,
+}) => {
+  // Five minutes' walk and 35 minutes' felling leave 20 minutes of bucking before dusk.
+  await shortHarvestDay(page, 60);
+  await page.clock.runFor(10 * 320);
+  await expect(page.locator("#calendar")).toContainText("Day 2");
+  await expect(page.locator("#message")).toHaveText(
+    "Dusk paused the clearing. Choose Resume clearing to go on.",
+  );
+  await expect(page.locator("#haul")).toContainText("Paused");
+  await action(page, /^Save spring day/);
+  await page.reload();
+  await selectTile(page, "D4");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
+  await expect(page.locator("#inspect")).toContainText(
+    "Limb and buck · 2 logs · 0:20/1:30 h worked",
+  );
+  await expect(objectsAt(page, "D4")).resolves.toContain("D4 felled");
+  await action(page, /^Resume clearing/);
+  await page.clock.runFor(35000);
+  await expect(page.locator("#message")).toContainText("Cabin site cleared");
+  await expect(page.locator("#inspect")).toContainText("2 logs, 2 stone");
+});
+
+test("a clearing order pauses with a reason when the next felling does not fit before dusk", async ({
+  page,
+}) => {
+  await shortHarvestDay(page, 30);
+  await page.clock.runFor(10 * 320);
+  await expect(page.locator("#haul")).toContainText("Paused");
+  await expect(page.locator("#message")).toHaveText(
+    "Not enough daylight left for the next step, fell tree (35 min). Resume clearing tomorrow.",
+  );
+  await expect(page.locator("#clock")).toHaveText("0h 25m");
+  await action(page, /^Rest until tomorrow/);
+  await action(page, /^Resume clearing/);
+  await page.clock.runFor(35000);
+  await expect(page.locator("#message")).toContainText("Cabin site cleared");
 });

@@ -1,4 +1,5 @@
 import type { Cabin } from "./cabin";
+import type { Tent } from "./tent";
 import type { Job, Stock } from "./world";
 
 export class Hearth {
@@ -11,7 +12,8 @@ export class Hearth {
     if (!this.fuel) this.lit = false;
     return warm;
   }
-  tending(load: Stock, stacks: Stock[], minutes: number): Job[] {
+  /** Feeding and lighting the fire. `name` is what the settler calls it: hearth or campfire. */
+  tending(load: Stock, stacks: Stock[], minutes: number, name = "hearth"): Job[] {
     const source = [load, ...stacks].find((stock) => stock.firewood > 0);
     const jobs: Job[] = [
       {
@@ -29,11 +31,11 @@ export class Hearth {
     ];
     if (!this.lit)
       jobs.push({
-        label: "Light hearth",
+        label: `Light ${name}`,
         kind: "light-hearth",
         minutes,
         enabled: this.fuel > 0,
-        reason: "Hearth has no fuel",
+        reason: `${name[0].toUpperCase()}${name.slice(1)} has no fuel`,
         run: () => {
           this.lit = this.fuel > 0;
         },
@@ -41,12 +43,41 @@ export class Hearth {
     return jobs;
   }
 }
+
+/** Where the settler spends the night: a finished cabin or the pitched tent. */
+export type Shelter = Cabin | Tent;
+export type NightSeason = "Spring" | "Summer" | "Autumn" | "Winter" | "Thaw";
+
+export const isTent = (shelter: Shelter | undefined): shelter is Tent =>
+  !!shelter && "kind" in shelter && shelter.kind === "tent";
+/** The shelter's fire: a cabin's hearth or the tent's campfire, if one has been built. */
+export const fireOf = (shelter: Shelter | undefined) =>
+  isTent(shelter) ? shelter.campfire : shelter?.hearth;
+/** What the shelter's fire is called. */
+export const fireName = (shelter: Shelter | undefined) => (isTent(shelter) ? "campfire" : "hearth");
+
+/**
+ * Warmth gained or lost over one watch of the night. A cabin with a lit hearth always warms
+ * the settler. The tent is mild in spring and summer, needs a lit campfire to hold warmth in
+ * autumn, and loses warmth in winter and the thaw even beside a fire. Without shelter, or in
+ * a cabin with a cold hearth, the night costs two warmth a watch.
+ */
+export function watchWarmth(shelter: Shelter | undefined, season: NightSeason, fire: boolean) {
+  if (!isTent(shelter)) return shelter && fire ? 1 : -2;
+  if (season === "Spring" || season === "Summer") return fire ? 1 : 0;
+  if (season === "Autumn") return fire ? 0 : -2;
+  return fire ? -1 : -2;
+}
+
 const temperatures = [0, -3, -6, -9];
 export class Night {
   watch = 0;
   warmth = 3;
   outcome: "dawn" | "retreat" | undefined;
-  constructor(readonly shelter: Cabin | undefined) {}
+  constructor(
+    readonly shelter: Shelter | undefined,
+    readonly season: NightSeason = "Autumn",
+  ) {}
   get temperature() {
     return temperatures[Math.min(this.watch, temperatures.length - 1)];
   }
@@ -55,10 +86,9 @@ export class Night {
   }
   keepWatch() {
     if (this.outcome) return;
-    const hearth = this.shelter?.hearth;
-    if (hearth?.burn(1)) {
-      this.warmth = Math.min(3, this.warmth + 1);
-    } else this.warmth = Math.max(0, this.warmth - 2);
+    const burning = fireOf(this.shelter)?.burn(1) ?? false;
+    const change = watchWarmth(this.shelter, this.season, burning);
+    this.warmth = Math.min(3, Math.max(0, this.warmth + change));
     this.watch++;
     if (!this.warmth) this.outcome = "retreat";
     else if (!this.watchesLeft) this.outcome = "dawn";

@@ -12,7 +12,9 @@ import { crops } from "./garden";
 import { plans } from "./outbuilding";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
+import { Hearth } from "./night";
 import { Spring, springDays } from "./spring";
+import { gravel, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
   COLS,
@@ -22,6 +24,7 @@ import {
   land,
   quantity,
   distance,
+  timberTask,
   type Point,
   type Plot,
   type Stock,
@@ -39,6 +42,8 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     // Daylight counts to the date's sunset. Saves without this mark counted fixed-length days.
     clock: "sunset" as "sunset" | undefined,
     storage: game.storage,
+    // The plots hold the woodlot and gravel bar. Saves without this mark predate them.
+    woodlot: true as true | undefined,
     clearing: haul instanceof ClearArea && !haul.finished ? haul.origin : undefined,
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
@@ -52,6 +57,13 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
       progress: worked as number | undefined,
       hearth,
     })),
+    // The pitched tent and its campfire. Saves without them have the tent in the pack.
+    tent: game.tent.pitched
+      ? {
+          pitched: game.tent.pitched,
+          campfire: game.tent.campfire as { fuel: number; lit: boolean } | undefined,
+        }
+      : undefined,
     haul:
       haul instanceof Haul && !haul.finished
         ? {
@@ -92,7 +104,15 @@ function restoreStock(record: Stock) {
 function restorePlot(plot: Plot): Plot {
   const { site, timber } = plot;
   if (plot.rawStone !== undefined && !count(plot.rawStone)) throw Error("Invalid rock deposit");
-  if (timber !== null && timber !== "Tree" && timber !== "Stump") throw Error("Invalid timber");
+  if (plot.looseStone !== undefined && !count(plot.looseStone, gravel.stone))
+    throw Error("Invalid gravel");
+  if (timber !== null && timber !== "Tree" && timber !== "Felled" && timber !== "Stump")
+    throw Error("Invalid timber");
+  // Timber work under way must fall short of its task. Saves before resumable timber have none.
+  if (plot.worked !== undefined) {
+    const task = timberTask(plot);
+    if (!task || !count(plot.worked, task.total - 1) || !plot.worked) throw Error("Invalid timber");
+  }
   if (site?.kind === "Garden") {
     const c = site.crop;
     if (
@@ -115,6 +135,29 @@ function restorePlot(plot: Plot): Plot {
   return { ...plot, stock: restoreStock(plot.stock) };
 }
 
+function restoreTent(game: Homestead, record: ReturnType<typeof snapshot>["tent"]) {
+  if (record === undefined || record === null) return;
+  const { pitched, campfire } = record;
+  // Loads may be set down beside the tent after it goes up, so only fixed things block it.
+  if (
+    !pitched ||
+    !validPosition(pitched) ||
+    fixedObstruction(game, pitched) ||
+    game.plot(pitched).timber ||
+    game.plot(pitched).rawStone
+  )
+    throw Error("Invalid tent");
+  game.tent.pitched = { x: pitched.x, y: pitched.y };
+  if (campfire === undefined || campfire === null) return;
+  if (
+    !count(campfire.fuel) ||
+    typeof campfire.lit !== "boolean" ||
+    (campfire.lit && !campfire.fuel)
+  )
+    throw Error("Invalid campfire");
+  game.tent.campfire = Object.assign(new Hearth(), { fuel: campfire.fuel, lit: campfire.lit });
+}
+
 export function resumeSpring(encoded: string) {
   return restoreSpring(JSON.parse(encoded));
 }
@@ -134,6 +177,7 @@ export function restoreSpring(
   almanac: Almanac = harvestAlmanac,
 ) {
   if (data.version !== 1 && data.version !== 2) throw Error("Unsupported save version");
+  if (data.woodlot !== undefined && data.woodlot !== true) throw Error("Invalid woodlot");
   if (
     !Array.isArray(data.plots) ||
     data.plots.length !== COLS * ROWS ||
@@ -191,6 +235,8 @@ export function restoreSpring(
       throw Error("Invalid storage area");
     game.storage = data.storage;
   }
+  if (!data.woodlot) plantEdgesInOldSave(game);
+  restoreTent(game, data.tent);
   let haul: WorkOrder | undefined;
   if (data.clearing !== undefined) {
     const site = data.clearing;

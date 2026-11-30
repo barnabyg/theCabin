@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import {
   action,
   clickTile,
+  fellTree,
   hoverTile,
   objects,
   pausedClock,
@@ -15,12 +16,11 @@ const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.star
 const progress = (page: Page, site: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${site}"]`);
 
-// Fell a tree at D4 into four logs and drag two to the cabin, one at a time.
-async function deliverLogs(page: Page, cabinTile = "K4") {
+// Fell a tree, limb and buck it into two logs and drag both to the cabin, one at a time.
+async function deliverLogs(page: Page, cabinTile = "K4", tree = "D4") {
   for (let log = 0; log < 2; log++) {
-    await walkTo(page, "D4");
-    const fell = page.getByRole("button", { name: /^Fell tree/ });
-    if (await fell.count()) await fell.click();
+    await walkTo(page, tree);
+    if (await page.getByRole("button", { name: /^Fell tree/ }).count()) await fellTree(page);
     await action(page, /^Pick up logs/);
     await walkTo(page, cabinTile);
     await action(page, /^Deliver materials/);
@@ -76,7 +76,9 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   await page.clock.runFor(1000);
   await expect(terrain(page)).toHaveAttribute("data-effects", "");
 
-  await deliverLogs(page);
+  await deliverLogs(page, "K4", "J2");
+  // Let the second tree finish falling and its chips settle.
+  await page.clock.runFor(1000);
   await expect(terrain(page)).toHaveAttribute("data-piles", "K4 · 3 logs at L5, 1 stone at M5");
   await expect(label).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");
   await action(page, /^Raise wall posts/);

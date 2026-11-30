@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, reserveOpen, selectTile, walkTo } from "./controls";
+import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
 test("build from a reservation by following the cabin's next action", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -12,9 +12,10 @@ test("build from a reservation by following the cabin's next action", async ({ p
   await selectTile(page, "B7");
   // Each log is dragged to the cabin on its own.
   const logTrip = ["Walk to the logs", "Pick up logs", "Walk to the cabin", "Deliver materials"];
+  // A felled tree is limbed and bucked into two logs, so the cabin's four logs take two trees.
+  const tree = ["Walk to the tree", "Fell tree", "Limb and buck"];
   const steps = [
-    "Walk to the tree",
-    "Fell tree",
+    ...tree,
     "Pick up logs",
     "Walk to the cabin",
     "Deliver materials",
@@ -25,7 +26,10 @@ test("build from a reservation by following the cabin's next action", async ({ p
     "Deliver materials",
     "Set footings and sills",
     ...logTrip,
-    ...logTrip,
+    ...tree,
+    "Pick up logs",
+    "Walk to the cabin",
+    "Deliver materials",
     "Raise wall posts",
     ...logTrip,
     "Frame and shingle roof",
@@ -49,8 +53,9 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await page.goto("/");
   await reserveOpen(page);
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
-  await expect(page.locator("#clock")).toHaveText("10h 02m");
+  await fellTree(page);
+  // Walking five tiles, felling for 35 minutes and limbing and bucking for 90.
+  await expect(page.locator("#clock")).toHaveText("8h 09m");
   // Logs are dragged one at a time, seven tiles at three minutes each, with an empty walk back.
   await action(page, /^Repeat haul · logs to the cabin · 23 min first load, 30 min per repeat$/);
   await expect(page.locator("#cabin-guide")).toBeHidden();
@@ -79,11 +84,21 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await page.clock.resume();
   await expect(page.locator("#haul")).toContainText("Haul complete", { timeout: 40000 });
   await expect(pause).toBeHidden();
-  await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 0 stone");
-  // The first trip and three repeats: 23 + 3 × 30 minutes.
-  await expect(page.locator("#clock")).toHaveText("8h 09m");
+  await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
+  // The first trip and one repeat: 23 + 30 minutes.
+  await expect(page.locator("#clock")).toHaveText("7h 16m");
   await expect(page.getByRole("button", { name: /^Set footings/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Empty");
+  // A second tree gives the other two logs.
+  await walkTo(page, "J2");
+  await fellTree(page);
+  for (let log = 0; log < 2; log++) {
+    await walkTo(page, "J2");
+    await action(page, /^Pick up logs/);
+    await walkTo(page, "K4");
+    await action(page, /^Deliver materials/);
+  }
+  await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 0 stone");
   await walkTo(page, "E5");
   await action(page, /^Work rock with pickaxe/);
   await action(page, /^Pick up stone/);

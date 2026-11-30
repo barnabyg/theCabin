@@ -30,14 +30,14 @@ test("the clock tells the hour and the sun crosses to the date's sunset", async 
   await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "day");
   expect((await look(page)).light).toMatchObject({ dusk: 0, moon: 0, stars: false });
   await expect(page.locator("#daylight-warning")).toBeHidden();
-  // Each committed job moves the hour on by its minutes: a 5-minute walk and a 12-minute fell.
+  // Each committed job moves the hour on by its minutes: a 5-minute walk and a 35-minute fell.
   await walkTo(page, "D4");
   await expect(page.locator("#time-of-day")).toHaveText("6:55 am");
-  await action(page, /^Fell tree · 4 logs · 12 min/);
-  await expect(page.locator("#time-of-day")).toHaveText("7:07 am");
-  await expect(page.locator("#clock")).toHaveText("10h 02m");
-  // Seventeen of the day's 619 minutes are spent.
-  expect(await progress(page)).toBe(3);
+  await action(page, /^Fell tree · 35 min/);
+  await expect(page.locator("#time-of-day")).toHaveText("7:30 am");
+  await expect(page.locator("#clock")).toHaveText("9h 39m");
+  // Forty of the day's 619 minutes are spent.
+  expect(await progress(page)).toBe(6);
   await action(page, /^Wait for nightfall/);
   await expect(page.locator("#time-of-day")).toHaveText("5:09 pm");
   await expect(page.locator("#clock-label")).toHaveText("NIGHT WATCH");

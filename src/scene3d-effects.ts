@@ -318,11 +318,28 @@ export function startEffects3d(
     hearths.delete(cabin);
   }
 
+  // The campfire glows like a hearth, low beside the tent. It has no chimney, so no smoke.
+  const campLight = new THREE.PointLight(0xffa452, 0, 5, 1.6);
+  function drawCampfire(now: number, shown: Set<string>, still: boolean, dusk: number) {
+    const { pitched, campfire } = game.tent;
+    const burning = !!pitched && !!campfire?.lit;
+    if (!burning) {
+      hearthLights.remove(campLight);
+      return;
+    }
+    campLight.position.set(pitched.x + 0.78, 0.3, pitched.y + 0.76);
+    hearthLights.add(campLight);
+    const flicker = still ? 1 : 0.85 + 0.15 * Math.sin(now / 70) * Math.sin(now / 191);
+    campLight.intensity = dusk * flicker * 3;
+    if (dusk > 0) shown.add("glow");
+  }
+
   function drawHearths(now: number, shown: Set<string>) {
     const lit = litCabins();
     for (const [cabin, hearth] of hearths) if (!lit.includes(cabin)) dropHearth(cabin, hearth);
     const still = reducedMotion();
     const dusk = currentDusk();
+    drawCampfire(now, shown, still, dusk);
     for (const cabin of lit) {
       const { light, smoke } = hearthOf(cabin);
       // A gentle flicker, held steady when motion is reduced.

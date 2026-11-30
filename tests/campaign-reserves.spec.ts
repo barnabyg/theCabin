@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, selectTile, walkTo, chooseBuilding } from "./controls";
+import { action, fellTree, selectTile, walkTo, chooseBuilding } from "./controls";
 import { buildPantry, rest } from "./winter-route";
 
 test("compare two pantry meals with a shorter and then a longer covered fuel reserve before winter", async ({
@@ -19,8 +19,11 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Covered woodpile");
   await selectTile(page, "H6");
+  // The pantry took both of C4's logs, so the woodpile's come from D4.
+  await walkTo(page, "D4");
+  await fellTree(page);
   for (let log = 0; log < 2; log++) {
-    await walkTo(page, "C4");
+    await walkTo(page, "D4");
     await action(page, /^Pick up logs/);
     await walkTo(page, "H6");
     await action(page, /^Deliver to covered woodpile/);
@@ -28,11 +31,11 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
   await action(page, /^Finish covered woodpile/);
   const reserves = page.locator("#night");
   await expect(reserves).toContainText("2 meals");
-  await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await walkTo(page, "B5");
+  await fellTree(page);
   await action(page, /^Split 2 logs/);
   for (let trip = 0; trip < 2; trip++) {
-    await walkTo(page, "D4");
+    await walkTo(page, "B5");
     await action(page, /^Pick up firewood/);
     await walkTo(page, "H6");
     await action(page, /^Store firewood/);

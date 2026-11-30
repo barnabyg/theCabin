@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, selectTile, walkTo, chooseBuilding } from "./controls";
+import { action, fellTree, selectTile, walkTo, chooseBuilding } from "./controls";
 import { buildCabin, buildPantry } from "./winter-route";
 
 async function restToWinter(page: Page, fromDay: number) {
@@ -42,10 +42,14 @@ async function stockWater(page: Page) {
   await expect(page.locator("#load")).toContainText("Empty");
 }
 
+// The cabin takes most of a day, so the hearth's firewood waits for the next.
 async function prepareHearth(page: Page) {
   await buildCabin(page);
+  await action(page, /^Rest until tomorrow/);
+  await walkTo(page, "B5");
+  await fellTree(page);
   for (let log = 0; log < 2; log++) {
-    await walkTo(page, "C4");
+    await walkTo(page, "B5");
     await action(page, /^Pick up logs/);
     await walkTo(page, "K4");
     await action(page, /^Split 1 log/);
@@ -61,7 +65,7 @@ test("recover after missing a winter meal and drink by bringing both back to the
   await growTurnips(page);
   await buildPantry(page);
   await prepareHearth(page);
-  for (let day = 3; day < 6; day++) await action(page, /^Rest until tomorrow/);
+  for (let day = 4; day < 6; day++) await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("Winter starts tomorrow");
   await expect(page.locator("#night")).toContainText("first meal and drink");
   await action(page, /^Rest until tomorrow/);

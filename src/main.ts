@@ -56,8 +56,12 @@ import {
   land,
   packCapacity,
   quantity,
+  timberName,
+  timberTask,
   type Point,
 } from "./world";
+import { gravel } from "./woodlot";
+import { hoursDone } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
 const session = openScenario();
@@ -356,8 +360,8 @@ function tileJobs() {
   return jobs;
 }
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
-// picking up a stone pile or felling a tree, the settler does it too. Setting down the load is
-// not a job on the tile, so it does not count.
+// picking up a stone pile or felling a tree, the settler does it too. Setting down the load and
+// making or breaking camp are not jobs on the tile, so they do not count.
 function moveTo(p: Point) {
   if (!walkOrdersAllowed()) return;
   const walk = game.walkJob(p);
@@ -369,7 +373,11 @@ function moveTo(p: Point) {
   game.selected = { ...p };
   if (walk.minutes) game.commit(walk);
   const doable = tileJobs().filter(
-    (job) => job.kind !== "set-down" && job.enabled !== false && job.minutes <= game.daylight,
+    (job) =>
+      job.kind !== "set-down" &&
+      job.kind !== "camp" &&
+      job.enabled !== false &&
+      job.minutes <= game.daylight,
   );
   if (doable.length === 1) game.commit(doable[0]);
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
@@ -525,7 +533,7 @@ function renderCabinGuide() {
     // A blueprint reserved over trees or rock waits for its clearing order.
     const storage = game.storage ?? nearestStorage(game, cabin.origin, cabin.size);
     element("cabin-instruction").textContent =
-      "Fell the trees and break the rock on the footprint before the sills can go down.";
+      "Fell and buck the trees, clear the stumps and break the rock on the footprint before the sills can go down.";
     cabinControls.hidden = !storage;
     if (!storage) return;
     const label = "Clear site";
@@ -604,6 +612,9 @@ function render() {
     if (campaign) campaign.rest();
     else if (spring) nextSpringDay(game, spring);
     else game.beginNight();
+    // A clearing order that ran to dusk keeps its place for the new day.
+    if (haul instanceof ClearArea && !haul.finished && !game.night && !scenarioEnded())
+      game.message = "Dusk paused the clearing. Choose Resume clearing to go on.";
   }
   if (game.night || scenarioEnded()) haltHaul();
   element("build").hidden = !!market || !!game.night || scenarioEnded();
@@ -650,12 +661,31 @@ function render() {
       `Outstanding · ${plan.remaining("logs")} logs, ${plan.remaining("stone")} stone`,
     );
   }
+  if (game.tent.contains(p)) {
+    paragraph(info, "Tent pitched");
+    const fire = game.tent.campfire;
+    paragraph(
+      info,
+      fire ? `Campfire · ${fire.fuel} firewood · ${fire.lit ? "Lit" : "Unlit"}` : "No campfire",
+    );
+  } else if (!game.tent.pitched && !distance(p, game.position))
+    paragraph(info, "Tent · Packed, ready to pitch on open ground");
   paragraph(
     info,
     plot.rawStone
       ? `Raw rock · Yields ${plot.rawStone} stone with a pickaxe`
-      : (plot.timber ?? "Grassland"),
+      : plot.timber
+        ? timberName(plot.timber)
+        : "Grassland",
   );
+  if (plot.looseStone)
+    paragraph(
+      info,
+      `Gravel bar · ${plot.looseStone} loose stone to gather, ${gravel.minutes} min each`,
+    );
+  const timberWork = timberTask(plot);
+  if (timberWork && plot.worked)
+    paragraph(info, `${timberWork.label} · ${hoursDone(plot.worked, timberWork.total)} worked`);
   if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
   const steps = distance(game.position, p);
   paragraph(

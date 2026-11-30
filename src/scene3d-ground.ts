@@ -487,7 +487,8 @@ diffuseColor.rgb *= ground;`,
       const x = (i % COLS) + 0.5,
         z = Math.floor(i / COLS) + 0.5;
       if (plot.timber === "Tree") shadow(ctx, x, z + 0.22, 0.5, 0.55);
-      if (plot.timber === "Stump") shadow(ctx, x, z, 0.32, 0.5);
+      if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, z, 0.32, 0.5);
+      if (plot.timber === "Felled") shadow(ctx, x + 0.55, z - 0.07, 0.3, 0.4);
       if (plot.rawStone) shadow(ctx, x, z, plot.rawStone > 2 ? 0.5 : 0.4, 0.6);
       if (plot.stock.logs || plot.stock.stone || plot.stock.firewood)
         shadow(ctx, x, z + 0.1, 0.4, 0.45);

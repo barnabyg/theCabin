@@ -2,6 +2,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import {
   finishDeliveredCabin,
   action,
+  fellTree,
   reserveOpen,
   selectTile,
   walkTo,
@@ -41,8 +42,12 @@ test("win First harvest from bare ground after reopening a partial well", async 
     await page.goto("/?scenario=harvest");
     await reserveOpen(page);
     await walkTo(page, "D4");
-    await action(page, /^Fell tree/);
-    for (let i = 0; i < 4; i++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
+    await fellTree(page);
+    for (let i = 0; i < 2; i++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
+    // Each tree gives two logs, so the other two come from J2.
+    await walkTo(page, "J2");
+    await fellTree(page);
+    for (let i = 0; i < 2; i++) await deliver(page, "logs", "J2", "K4", /^Deliver materials/);
     await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
     await finishDeliveredCabin(page);
     await plan(page, "Well", "H6");
@@ -68,7 +73,7 @@ test("win First harvest from bare ground after reopening a partial well", async 
     await action(page, /^Harvest turnip/);
     await plan(page, "Pantry", "F6");
     await walkTo(page, "C4");
-    await action(page, /^Fell tree/);
+    await fellTree(page);
     for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
     await action(page, /^Finish pantry/);
     await deliver(page, "food", "G6", "F6", /^Store harvest/);
@@ -88,7 +93,7 @@ test("carried harvest does not count as a pantry reserve at frost", async ({ pag
   await page.goto("/?scenario=harvest");
   await plan(page, "Pantry", "F6");
   await walkTo(page, "C4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
   await action(page, /^Finish pantry/);
   await plan(page, "Garden", "G6");

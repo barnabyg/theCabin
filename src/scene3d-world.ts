@@ -6,14 +6,18 @@ import { lookParams, type SceneLook } from "./scene3d-look";
 import {
   cabinModel3d,
   cabinPiles3d,
+  campfire3d,
   detailed,
   modelLook,
   type Pose,
   pine3d,
   plotModel3d,
+  rock3d,
   settlerRig,
+  tent3d,
   type TreeDetail,
 } from "./scene3d-models";
+import { Mesh } from "./mesh";
 import { COLS, coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
 // Every object from game state, built from the game's own Mesh models.
@@ -29,6 +33,7 @@ function plotSignature(plot: Plot) {
   const parts: string[] = [];
   if (plot.timber) parts.push(plot.timber.toLowerCase());
   if (plot.rawStone) parts.push(`rock ${plot.rawStone}`);
+  if (plot.looseStone) parts.push(`gravel ${plot.looseStone}`);
   for (const material of ["logs", "stone", "firewood"] as const)
     if (plot.stock[material]) parts.push(`${plot.stock[material]} ${material}`);
   const site = plot.site;
@@ -56,6 +61,36 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
     if (blocked.length) parts.push(`clear ${blocked.map(coordinate).join(" ")}`);
   }
   return `${coordinate({ x, y })} ${parts.join(", ")}`;
+}
+
+/** What the camp shows, as "G6 tent, campfire 2 lit", or "" while the tent is packed. */
+function campSignature(game: Homestead) {
+  const { pitched, campfire } = game.tent;
+  if (!pitched) return "";
+  const parts = ["tent"];
+  if (campfire) parts.push(`campfire ${campfire.fuel}${campfire.lit ? " lit" : ""}`);
+  return `${coordinate(pitched)} ${parts.join(", ")}`;
+}
+
+/** Loose stones on a gravel-bar tile, one for each left to gather, near the water's edge. */
+function gravel3d(x: number, z: number, count: number, seed: number) {
+  const mesh = new Mesh();
+  for (let i = 0; i < count; i++) {
+    const a = seed * 2.3 + i * 1.7;
+    const size = 0.07 + (i % 3) * 0.015;
+    rock3d(
+      mesh,
+      x - 0.3 + ((i * 0.37 + seed * 0.13) % 0.6),
+      z + 0.12 + 0.18 * Math.sin(a),
+      -0.03,
+      size * 1.3,
+      size * 0.7,
+      size,
+      seed * 29 + i,
+      0x8a8a80,
+    );
+  }
+  return mesh;
 }
 
 /** The worn paths and contact shadows the ground paints from the game. */
@@ -93,6 +128,7 @@ export function startWorld3d(
       z = Math.floor(i / COLS) + 0.5;
     const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
     if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
+    if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     const body = detailed(geometry);
@@ -133,6 +169,31 @@ export function startWorld3d(
           );
     }
     return { signature, object: group, geometry };
+  }
+
+  // The camp stays among the pickables, hidden while the tent is packed, so picking skips it.
+  const camp: Built = { signature: "", object: new THREE.Group() };
+  camp.object.visible = false;
+  pickables.add(camp.object);
+  function syncCamp() {
+    const signature = campSignature(game);
+    if (camp.signature === signature) return;
+    camp.signature = signature;
+    camp.object.clear();
+    camp.geometry?.dispose();
+    camp.geometry = undefined;
+    const { pitched, campfire } = game.tent;
+    camp.object.visible = !!pitched;
+    if (!pitched) return;
+    const x = pitched.x + 0.5,
+      z = pitched.y + 0.5;
+    const meshes = [tent3d(x, z)];
+    if (campfire)
+      meshes.push(campfire3d(x, z, campfire.fuel, campfire.lit, pitched.x * 31 + pitched.y));
+    camp.geometry = geometryOf(meshes);
+    const body = detailed(camp.geometry);
+    body.userData.tile = { ...pitched };
+    camp.object.add(body);
   }
 
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
@@ -214,6 +275,7 @@ export function startWorld3d(
         replace(cabins, i, buildCabin(cabin, inside, signature));
     }
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
+    syncCamp();
 
     noticeWork();
     rig.carry(carriedItem());
@@ -283,6 +345,7 @@ export function startWorld3d(
     for (const [i, { signature }] of plots)
       list.push(`${coordinate({ x: i % COLS, y: Math.floor(i / COLS) })} ${signature}`);
     for (const { signature } of cabins.values()) list.push(signature);
+    if (camp.signature) list.push(camp.signature);
     list.push(`${coordinate(game.position)} settler`);
     return list.sort();
   }

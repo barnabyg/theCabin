@@ -2,6 +2,7 @@ import { ordinaryNightFuel, autumnRainDay, soakExposedFirewood } from "./firewoo
 import { growGardens } from "./garden";
 import type { WorkOrder } from "./haul";
 import { Market, marketRules } from "./market";
+import { fireOf, watchWarmth } from "./night";
 import { takeNightlyRations } from "./rations";
 import { daylightOn, winterAlmanac } from "./calendar";
 import { Spring } from "./spring";
@@ -59,12 +60,15 @@ export class Campaign {
     if (this.ended) return;
     if (spring.day >= winterDay) {
       this.retreat = takeNightlyRations(game, this.rations);
-      let warm = false;
       const shelter = this.shelter;
-      for (const cabin of game.cabins) {
-        const heated = cabin.hearth.burn(this.fuelTonight);
-        if (cabin === shelter) warm = heated;
+      let heated = false;
+      // Every lit fire burns tonight's fuel, wherever the settler sleeps.
+      for (const fire of [...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire]) {
+        const burning = fire?.burn(this.fuelTonight) ?? false;
+        if (fire && fire === fireOf(shelter)) heated = burning;
       }
+      // A night that costs warmth is unheated: in winter the tent is, even beside a fire.
+      const warm = !!shelter && watchWarmth(shelter, this.season, heated) >= 0;
       if (!warm && this.unheated && !this.retreat) this.retreat = "cold";
       this.unheated = !warm;
     }

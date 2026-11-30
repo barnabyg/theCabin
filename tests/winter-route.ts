@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   finishDeliveredCabin,
   action,
+  fellTree,
   selectTile,
   walkTo,
   chooseBuilding,
@@ -37,7 +38,7 @@ export async function buildPantry(page: Page, tile = "F6") {
   await chooseBuilding(page, "Pantry");
   await selectTile(page, tile);
   await walkTo(page, "C4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   // A log is dragged on its own, so the pantry's two logs take two trips.
   for (let log = 0; log < 2; log++) await deliver(page, "logs", "C4", tile, /^Deliver to pantry/);
   await action(page, /^Finish pantry/);
@@ -48,19 +49,33 @@ export async function buildCabin(page: Page) {
   await chooseBuilding(page, "Cabin");
   await pointDoorAt(page, "L5");
   await action(page, /^Reserve footprint/);
-  await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
-  for (let log = 0; log < 4; log++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
+  // Each tree gives two logs, so the cabin's four come from D4 and J2.
+  for (const tree of ["D4", "J2"]) {
+    await walkTo(page, tree);
+    await fellTree(page);
+    for (let log = 0; log < 2; log++) await deliver(page, "logs", tree, "K4", /^Deliver materials/);
+  }
   await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
   await finishDeliveredCabin(page);
 }
 
+/** Firewood split from one log. */
+export const piecesPerLog = 3;
+
 export async function prepareHearth(page: Page, pieces = 5) {
-  await walkTo(page, "B5");
-  await action(page, /^Fell tree/);
+  const trees = ["B5", "C6"];
+  let tree = "";
+  let logs = 0;
   while (pieces > 0) {
-    await deliver(page, "logs", "B5", "K4", /^Split 1 log/);
-    const batch = Math.min(pieces, 2);
+    if (!logs) {
+      tree = trees.shift() ?? "";
+      await walkTo(page, tree);
+      await fellTree(page);
+      logs = 2;
+    }
+    await deliver(page, "logs", tree, "K4", /^Split 1 log/);
+    logs--;
+    const batch = Math.min(pieces, piecesPerLog);
     pieces -= batch;
     for (let piece = 0; piece < batch; piece++) await action(page, /^Add firewood/);
   }

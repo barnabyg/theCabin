@@ -14,7 +14,8 @@ import {
   stepFrom,
   pickaxeJob,
   room,
-  timberJob,
+  longestFitting,
+  timberJobs,
   type Homestead,
   type Job,
   type Point,
@@ -37,6 +38,10 @@ abstract class Order {
   paused = false;
   finished = false;
   abstract next(game: Homestead): Job | undefined;
+  /** What the settler is told when the next step does not fit in the daylight left. */
+  protected shortOfDaylight(_job: Job) {
+    return "Insufficient daylight for the next haul step.";
+  }
   advance(game: Homestead) {
     if (this.paused || this.finished) return;
     const job = this.next(game);
@@ -47,9 +52,7 @@ abstract class Order {
     if (game.daylight < job.minutes || job.enabled === false) {
       this.paused = true;
       game.message =
-        job.enabled === false
-          ? "Make room in the pack to resume."
-          : "Insufficient daylight for the next haul step.";
+        job.enabled === false ? "Make room in the pack to resume." : this.shortOfDaylight(job);
       return;
     }
     game.commit(job);
@@ -116,6 +119,9 @@ export class ClearArea extends Order {
   get size() {
     return cabinSize(this.facing);
   }
+  protected shortOfDaylight(job: Job) {
+    return `Not enough daylight left for the next step, ${job.label.split(" · ")[0].toLowerCase()} (${job.minutes} min). Resume clearing tomorrow.`;
+  }
 
   next(game: Homestead): Job | undefined {
     if (buildingMaterials.some((m) => game.load[m])) {
@@ -136,7 +142,9 @@ export class ClearArea extends Order {
     }
     for (const tile of footprintTiles(this.origin, this.size)) {
       const plot = game.plot(tile);
-      const timber = timberJob(plot);
+      // Long timber work runs as far as daylight allows; a fresh start waits for a new day.
+      const timbers = timberJobs(plot, game.daylight);
+      const timber = longestFitting(timbers, game.daylight) ?? timbers[0];
       const material = buildingMaterials.find((m) => plot.stock[m]);
       const job =
         timber ?? (material && pickup(game.load, plot.stock, material)) ?? pickaxeJob(plot);

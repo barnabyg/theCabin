@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, pausedClock, walkTo } from "./controls";
+import { action, fellTree, pausedClock, walkTo } from "./controls";
 
 // Labour effects and map labels in the scene. Assertions read DOM state and
 // the scene's test hook, never pixels.
@@ -48,7 +48,7 @@ async function spyOnAudio(page: Page) {
 const soundsStarted = (page: Page) =>
   page.evaluate(() => (window as unknown as { soundsStarted: number }).soundsStarted);
 
-test("felling floats its yield and cost over the scene, topples the tree and chops", async ({
+test("felling floats its cost over the scene and topples the tree, and bucking floats its yield", async ({
   page,
 }) => {
   // This test watches the animation, so it opts out of the suite's reduced motion.
@@ -58,17 +58,18 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
   await page.goto("/");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  await expect(page.locator("#message")).toHaveText("Fell tree · 4 logs");
+  await expect(page.locator("#message")).toHaveText("Fell tree");
+  // Felling makes no logs yet, so only its time floats up.
   await expect(floats(page)).toHaveCount(1);
-  await expect(floatText(page, "+4 logs")).toHaveCount(1);
-  await expect(floatText(page, "−12 min")).toHaveCount(1);
+  await expect(floatText(page, "−35 min")).toHaveCount(1);
+  await expect(floats(page).last().locator("span")).toHaveCount(1);
   await expect(floats(page)).toHaveClass(/rising/);
   await expect(floats(page)).toHaveCSS("pointer-events", "none");
   await expect(page.locator(".scene-labels")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.getByText("+4 logs")).toHaveCount(0);
-  // The pine topples before the stump shows. The game already records the stump.
+  await expect(page.getByText("−35 min")).toHaveCount(0);
+  // The pine topples before the felled tree shows. The game already records it.
   await expect(effects(page)).toHaveAttribute("data-effects", "fall");
-  await expect(page.locator("#inspect")).toContainText("Stump");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
   expect(await soundsStarted(page)).toBeGreaterThan(0);
 
   await page.clock.runFor(1000);
@@ -76,9 +77,16 @@ test("felling floats its yield and cost over the scene, topples the tree and cho
   await page.clock.runFor(1000);
   await expect(floats(page)).toHaveCount(0);
 
+  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await expect(floatText(page, "+2 logs")).toHaveCount(1);
+  await expect(floatText(page, "−90 min")).toHaveCount(1);
+  await expect(effects(page)).toHaveAttribute("data-effects", "chips");
+  await page.clock.runFor(1000);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+
   await action(page, /^Split 1 log/);
-  await expect(floatText(page, "+2 firewood")).toHaveCount(1);
-  await expect(floatText(page, "−4 min")).toHaveCount(1);
+  await expect(floatText(page, "+3 firewood")).toHaveCount(1);
+  await expect(floatText(page, "−105 min")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "chips");
   await page.clock.runFor(1000);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
@@ -99,9 +107,12 @@ test("reduced motion shows gains statically and skips the tree and chips", async
   await page.goto("/");
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  await expect(floatText(page, "−35 min")).toHaveCount(1);
   await expect(floats(page)).not.toHaveClass(/rising/);
   await expect(floats(page)).toHaveCSS("animation-name", "none");
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
   await action(page, /^Split 1 log/);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
@@ -117,8 +128,8 @@ test("labour makes no sound while muted", async ({ page }) => {
   await sounds.click();
   await expect(sounds).toHaveAttribute("aria-pressed", "false");
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
-  await expect(floatText(page, "+4 logs")).toHaveCount(1);
+  await fellTree(page);
+  await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up logs/);
   await action(page, /^Set down load/);
@@ -134,7 +145,7 @@ test("labour makes no sound while muted", async ({ page }) => {
 async function lightMarketHearth(page: Page) {
   await page.goto("/?scenario=market");
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up firewood/);
   await walkTo(page, "K4");

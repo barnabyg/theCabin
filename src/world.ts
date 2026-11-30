@@ -1,9 +1,12 @@
-import { Night } from "./night";
+import { Night, type NightSeason, type Shelter } from "./night";
+import { Tent, tentJobs } from "./tent";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
 import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } from "./cabin";
 
 import { splitJobs } from "./firewood";
+import { gatherStoneJob, plantEdges } from "./woodlot";
+import { workJobs, type Resumable, type Task } from "./work";
 
 export const COLS = 16,
   ROWS = 9,
@@ -16,12 +19,27 @@ export interface Point {
   x: number;
   y: number;
 }
+/**
+ * What stands or lies on a plot. A felled tree lies from its stump until it is limbed and bucked
+ * into logs; the stump then stays until it is cleared.
+ */
+export type Timber = "Tree" | "Felled" | "Stump";
 export interface Plot {
   rawStone?: number;
+  /** Loose stone left to gather on a gravel-bar tile of the stream bank. */
+  looseStone?: number;
   site?: Garden | Outbuilding;
-  timber: "Tree" | "Stump" | null;
+  timber: Timber | null;
+  /**
+   * Minutes already worked on the plot's timber, such as limbing and bucking a felled tree.
+   * Saves made before resumable timber work have none, and none is kept while no work is under
+   * way.
+   */
+  worked?: number;
   stock: Stock;
 }
+/** How a plot's timber reads in field notes and obstruction lists. */
+export const timberName = (timber: Timber) => (timber === "Felled" ? "Felled tree" : timber);
 // Where a plan's preview starts, on open ground at K4. The market day's cabin stands here.
 export const startSite = { x: 10, y: 3 };
 export const freshStock = (): Stock => ({
@@ -78,7 +96,8 @@ export const LAND_ROWS = 7;
 export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
-export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk";
+/** "camp" is pitching or striking the tent or building its campfire. */
+export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk" | "camp";
 export interface Labour {
   kind?: LabourKind;
   /** Where the settler stands once the job is done. */
@@ -96,25 +115,74 @@ export interface Job {
   /** Why the job is unavailable while `enabled` is false. Presentation only. */
   reason?: string;
 }
-export function timberJob(tile: Plot): Job | undefined {
-  if (tile.timber === "Tree")
+/** Minutes of timber work, from the research note's lone-settler figures. */
+export const timberMinutes = { fell: 35, buck: 90, grub: 300 } as const;
+/** Logs a felled tree yields once limbed and bucked. */
+export const logsPerTree = 2;
+/** A plot's timber progress as resumable work. No progress is kept on the plot while it is 0. */
+function timberProgress(plot: Plot): Resumable {
+  return {
+    get worked() {
+      return plot.worked ?? 0;
+    },
+    set worked(minutes: number) {
+      if (minutes) plot.worked = minutes;
+      else delete plot.worked;
+    },
+  };
+}
+/**
+ * The resumable task a plot's timber offers: limbing and bucking a felled tree, or digging out
+ * and cutting the roots of a stump with the spade.
+ */
+export function timberTask(plot: Plot): Task | undefined {
+  if (plot.timber === "Felled")
     return {
-      label: "Fell tree · 4 logs",
-      kind: "fell",
-      minutes: 12,
-      run: () => {
-        tile.timber = "Stump";
-        tile.stock.logs += 4;
+      label: `Limb and buck · ${logsPerTree} logs`,
+      kind: "split",
+      total: timberMinutes.buck,
+      complete: () => {
+        plot.timber = "Stump";
+        plot.stock.logs += logsPerTree;
       },
     };
-  if (tile.timber === "Stump")
+  if (plot.timber === "Stump")
     return {
       label: "Clear stump with spade",
-      minutes: 8,
-      run: () => {
-        tile.timber = null;
+      total: timberMinutes.grub,
+      complete: () => {
+        plot.timber = null;
       },
     };
+}
+/**
+ * The jobs a plot's timber offers. Felling is a single job and leaves the felled tree lying on
+ * the plot. Limbing and bucking it, and clearing the stump, are resumable work, an hour at a
+ * time or until dusk.
+ */
+export function timberJobs(tile: Plot, daylight: number): Job[] {
+  if (tile.timber === "Tree")
+    return [
+      {
+        label: "Fell tree",
+        kind: "fell",
+        minutes: timberMinutes.fell,
+        run: () => {
+          tile.timber = "Felled";
+          delete tile.worked;
+        },
+      },
+    ];
+  const task = timberTask(tile);
+  return task ? workJobs(timberProgress(tile), task, daylight) : [];
+}
+/** The longest job that can run now, such as finishing a task rather than working an hour. */
+export function longestFitting(jobs: Job[], daylight: number) {
+  let best: Job | undefined;
+  for (const job of jobs)
+    if (job.enabled !== false && job.minutes <= daylight && (!best || job.minutes > best.minutes))
+      best = job;
+  return best;
 }
 export function pickaxeJob(plot: Plot): Job | undefined {
   const yieldStone = plot.rawStone;
@@ -155,14 +223,28 @@ export class Homestead {
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
   planFacing: Facing = "south";
   night: Night | undefined;
-  get shelter() {
-    return this.cabins.find((cabin) => cabin.complete && cabin.contains(this.position));
+  /** The settler's tent. Every scenario starts with it in the pack. */
+  tent = new Tent();
+  /** A finished cabin the settler stands in, or else the pitched tent on the settler's tile. */
+  get shelter(): Shelter | undefined {
+    return (
+      this.cabins.find((cabin) => cabin.complete && cabin.contains(this.position)) ??
+      (this.tent.contains(this.position) ? this.tent : undefined)
+    );
   }
-  beginNight() {
+  /** The ground stacks a shelter's fire is fed from: the cabin floor, or the tent's tile. */
+  fireStacks(shelter: Shelter) {
+    return shelter instanceof Tent
+      ? shelter.pitched
+        ? [this.plot(shelter.pitched).stock]
+        : []
+      : this.cabinStacks(shelter);
+  }
+  beginNight(season: NightSeason = "Autumn") {
     this.daylight = 0;
     this.planning = false;
     this.selected = { ...this.position };
-    this.night = new Night(this.shelter);
+    this.night = new Night(this.shelter, season);
     this.message = "Night has fallen on the clearing.";
   }
   cabinStacks(cabin: Cabin) {
@@ -214,6 +296,7 @@ export class Homestead {
       this.plot({ x, y }).timber = "Tree";
     this.plot({ x: 4, y: 4 }).rawStone = 2;
     this.plot({ x: 5, y: 2 }).rawStone = 4;
+    plantEdges(this);
   }
   plot(p: Point) {
     return this.plots[p.y * COLS + p.x];
@@ -282,16 +365,18 @@ export class Homestead {
       here = distance(this.position, p) === 0;
     if (!here) return [this.walkJob(p)];
     const jobs: Job[] = [];
-    const timber = timberJob(tile);
-    if (timber) jobs.push(timber);
+    jobs.push(...timberJobs(tile, this.daylight));
     const quarry = pickaxeJob(tile);
     if (quarry) jobs.push(quarry);
+    const gather = gatherStoneJob(tile);
+    if (gather) jobs.push(gather);
     for (const material of materials)
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
     if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
+    jobs.push(...tentJobs(this));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;
   }

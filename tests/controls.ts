@@ -108,6 +108,12 @@ export async function clickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
   await page.mouse.click(at.x, at.y);
 }
+/** The settler's pose in the scene, such as "walk" or "idle". */
+export const pose = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __cabin3d: { detail(): { pose: string } } }).__cabin3d.detail().pose,
+  );
 /** Right-click a tile's centre, which walks the settler there. */
 export async function rightClickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
@@ -117,4 +123,10 @@ export async function rightClickTile(page: Page, code: string) {
 export async function pausedClock(page: Page) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+}
+
+/** Fell the tree on the settler's tile, then limb and buck it into two logs in one go. */
+export async function fellTree(page: Page) {
+  await action(page, /^Fell tree/);
+  await action(page, /^Limb and buck · 2 logs · Finish/);
 }

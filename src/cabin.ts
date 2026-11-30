@@ -5,6 +5,7 @@ import {
   land,
   COLS,
   LAND_ROWS,
+  timberName,
   type Homestead,
   type Job,
   type Stock,
@@ -225,6 +226,7 @@ export function fixedObstruction(game: Homestead, tile: Point, own?: Cabin) {
   if (game.cabins.some((cabin) => cabin !== own && cabin.contains(tile)))
     return "Reserved blueprint";
   if (game.storage && distance(game.storage, tile) === 0) return "Storage area";
+  if (game.tent.contains(tile)) return "Tent";
   return game.plot(tile).site?.kind;
 }
 export function obstructions(game: Homestead, origin: Point, size = footprint, own?: Cabin) {
@@ -252,14 +254,15 @@ export function blockedSummary(blocked: string[]) {
 }
 
 export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
+  const { timber } = game.plot(tile);
   return (
     fixedObstruction(game, tile, own) ??
-    game.plot(tile).timber ??
+    (timber && timberName(timber)) ??
     (game.plot(tile).rawStone ? "Raw rock" : game.plot(tile).stock.stone ? "Loose stone" : null)
   );
 }
 
-// Trees, stumps, raw rock and loose materials can be cleared. Other obstructions cannot.
+// Trees, felled trees, stumps, raw rock and loose materials can be cleared. Other obstructions cannot.
 export function clearable(game: Homestead, origin: Point, size = footprint, own?: Cabin) {
   const tiles = footprintTiles(origin, size);
   return (

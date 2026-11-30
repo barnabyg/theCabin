@@ -1,6 +1,7 @@
 import { Campaign, campaignKey, winterDay } from "./campaign";
 import { ordinaryNightFuel, autumnRainDay, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
+import { fireOf, isTent } from "./night";
 import { pantryReserves } from "./rations";
 import { marketRules, road } from "./market";
 import { renderMerchant } from "./market-panel";
@@ -101,8 +102,14 @@ export function renderCampaign(
       );
       if (campaign.unheated)
         paragraph(box, "Last night was unheated. Another unheated night will force a retreat.");
-      const hearth = campaign.shelter?.hearth;
-      if (!hearth?.lit || hearth.fuel < fuel)
+      const shelter = campaign.shelter;
+      const hearth = fireOf(shelter);
+      if (isTent(shelter))
+        paragraph(
+          box,
+          "The tent loses warmth on a winter night, even beside a campfire. Sleep in a finished cabin with a lit hearth.",
+        );
+      else if (!hearth?.lit || hearth.fuel < fuel)
         paragraph(
           box,
           "Before resting, return to a finished cabin, add split firewood and light the hearth.",
