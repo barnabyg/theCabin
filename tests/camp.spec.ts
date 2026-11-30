@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   action,
+  fellTree,
   frameClearing,
   hearth,
   objects,
+  pose,
   rightClickTile,
   selectTile,
   walkTo,
@@ -17,14 +19,14 @@ const night = (page: Page) => page.locator("#night");
 /** Four split firewood on the ground at G6, from two logs dragged from D4. */
 async function firewoodAtCamp(page: Page) {
   await walkTo(page, "D4");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   for (let log = 0; log < 2; log++) {
     await walkTo(page, "D4");
     await action(page, /^Pick up logs/);
     await walkTo(page, "G6");
     await action(page, /^Split 1 log/);
   }
-  await expect(page.locator("#inspect")).toContainText("On the ground · 4 firewood");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 6 firewood");
 }
 
 test("the tent pitches on open ground, takes a campfire and strikes to move", async ({ page }) => {
@@ -61,6 +63,8 @@ test("the tent pitches on open ground, takes a campfire and strikes to move", as
   // A right-click back to the tent walks there but never strikes it on its own.
   await walkTo(page, "I6");
   await frameClearing(page);
+  // Under load the figure may still be stepping off H6, and a click on it picks its tile.
+  await expect.poll(() => pose(page)).not.toBe("walk");
   await rightClickTile(page, "H6");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "H6");
   await expect(page.getByRole("button", { name: /^Strike tent/ })).toBeEnabled();

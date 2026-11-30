@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { action, objects, walkTo } from "./controls";
+import { action, fellTree, objects, walkTo } from "./controls";
 
 // The woodlot along the forest edge, and the gravel bar on the stream bank at L7–O7.
 const woodlot = ["C1", "F1", "G1", "I1", "J1", "K1", "L1", "N1"];
@@ -24,7 +24,7 @@ test("fell a woodlot tree at the forest edge and drag a log home", async ({ page
 
   await walkTo(page, "K1");
   await expect(page.locator("#inspect")).toContainText("Tree");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await expect(page.locator("#inspect")).toContainText("Stump");
   await expect.poll(() => shown(page, "K1")).toMatch(/^K1 stump, \d+ logs$/);
   // The neighbouring woodlot trees still stand.
@@ -60,7 +60,7 @@ test("gather river stone on the gravel bar, one at a time until it runs out", as
 test("a saved spring day keeps felled woodlot trees and gathered stone", async ({ page }) => {
   await page.goto("/?scenario=harvest");
   await walkTo(page, "N1");
-  await action(page, /^Fell tree/);
+  await fellTree(page);
   await walkTo(page, "M7");
   await action(page, /^Gather river stone/);
   await action(page, /^Save spring day/);

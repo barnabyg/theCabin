@@ -108,6 +108,12 @@ export async function clickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
   await page.mouse.click(at.x, at.y);
 }
+/** The settler's pose in the scene, such as "walk" or "idle". */
+export const pose = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __cabin3d: { detail(): { pose: string } } }).__cabin3d.detail().pose,
+  );
 /** Right-click a tile's centre, which walks the settler there. */
 export async function rightClickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
