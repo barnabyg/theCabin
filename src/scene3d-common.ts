@@ -18,10 +18,57 @@ export function geometryOf(meshes: Mesh[], transform?: (v: Vertex, mesh: number)
           colors.push(color.r, color.g, color.b);
         }
     }
+  const faceVertices = positions.length / 3;
+  // Foliage cards follow the faces as a second group, drawn with the foliage material.
+  const uvs: number[] = new Array(faceVertices * 2).fill(0),
+    cardNormals: number[] = [];
+  const normal = new THREE.Vector3(),
+    out = new THREE.Vector3();
+  for (const [index, mesh] of meshes.entries())
+    for (const card of mesh.cards) {
+      const move = (v: Vertex) => (transform ? transform(v, index) : v);
+      const centre = move(card.centre);
+      const u0 = card.picture === "needles" ? 0 : 0.5;
+      color.setHex(card.color, THREE.SRGBColorSpace);
+      const corner = (v: Vertex, u: number, t: number) => {
+        const at = move(v);
+        positions.push(at[0], at[1], at[2]);
+        colors.push(color.r, color.g, color.b);
+        uvs.push(u0 + u * 0.5, t);
+        // Lit as one soft volume: outward from the crown's centre, leaning up to the sky.
+        out.set(at[0] - centre[0], (at[1] - centre[1]) * 0.6, at[2] - centre[2]).normalize();
+        normal.set(0, 1, 0).multiplyScalar(0.45).add(out).normalize();
+        cardNormals.push(normal.x, normal.y, normal.z);
+      };
+      const last = card.left.length - 1;
+      for (let i = 0; i < last; i++) {
+        const t0 = i / last,
+          t1 = (i + 1) / last;
+        corner(card.left[i], 0, t0);
+        corner(card.right[i], 1, t0);
+        corner(card.right[i + 1], 1, t1);
+        corner(card.left[i], 0, t0);
+        corner(card.right[i + 1], 1, t1);
+        corner(card.left[i + 1], 0, t1);
+      }
+    }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
+  if (cardNormals.length) {
+    const normals = geometry.getAttribute("normal");
+    for (let i = 0; i < cardNormals.length / 3; i++)
+      normals.setXYZ(
+        faceVertices + i,
+        cardNormals[i * 3],
+        cardNormals[i * 3 + 1],
+        cardNormals[i * 3 + 2],
+      );
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.addGroup(0, faceVertices, 0);
+    geometry.addGroup(faceVertices, cardNormals.length / 3, 1);
+  }
   return geometry;
 }
 // Some faces are modelled for one side only, so draw both.

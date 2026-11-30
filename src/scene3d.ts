@@ -12,6 +12,7 @@ import { startRiver } from "./scene3d-river";
 import { modelMaterial } from "./scene3d-common";
 import { buildTerrain } from "./scene3d-terrain";
 import { startWeather } from "./scene3d-weather";
+import type { TreeDetail } from "./scene3d-models";
 import { startWorld3d } from "./scene3d-world";
 import { type Homestead, land, type Point } from "./world";
 
@@ -77,7 +78,8 @@ export function startScene3d(
   const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
   const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
-  const world = startWorld3d(scene, game, terrain3d.ground);
+  const trees: TreeDetail = software ? "low" : "full";
+  const world = startWorld3d(scene, game, terrain3d.ground, trees);
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain, input.places);
   // Smoke alone redraws slowly, and slower still without a GPU.
@@ -89,6 +91,7 @@ export function startScene3d(
     terrain,
     invalidate,
     software ? 250 : 80,
+    trees,
   );
   const weather = startWeather(scene, software);
 

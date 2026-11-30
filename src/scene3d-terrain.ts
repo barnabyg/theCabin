@@ -3,7 +3,8 @@ import { footprint } from "./cabin";
 import { geometryOf, groundMark, marks, plane, seeded } from "./scene3d-common";
 import { startGround } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
-import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
+import { foliageAtlas } from "./scene3d-foliage";
+import { broadleaf, detailMaterial, modelMaterials, pine3d } from "./scene3d-models";
 import { riverGround } from "./scene3d-river";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
@@ -70,19 +71,38 @@ export function buildTerrain(
   }
   ground.setForest(trees);
   const leafMaterial = new THREE.MeshLambertMaterial({ color: 0x5f8a3c, vertexColors: true });
-  const kinds: { geometry: THREE.BufferGeometry; material: THREE.Material; list: Tree[] }[] = [];
+  // Leaf cards: the leaves of the foliage atlas, in the season's leaf colour.
+  const leafCardMaterial = new THREE.MeshLambertMaterial({
+    color: 0x5f8a3c,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    map: foliageAtlas(),
+    alphaTest: 0.42,
+  });
+  const kinds: {
+    geometry: THREE.BufferGeometry;
+    material: THREE.Material | THREE.Material[];
+    list: Tree[];
+    crown?: boolean;
+  }[] = [];
   for (let v = 0; v < 3; v++) {
     // Undo the variant's own size so every instance scales from one height.
     const geometry = geometryOf([pine3d(0, 0, v * 5, detail)]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93);
     kinds.push({
       geometry,
-      material: detailMaterial,
+      material: modelMaterials(geometry),
       list: trees.filter((t, i) => !t.broad && i % 3 === v),
     });
     const { wood, crown } = broadleaf(v + 3, detail);
     const list = trees.filter((t, i) => t.broad && i % 3 === v);
     kinds.push({ geometry: geometryOf([wood]), material: detailMaterial, list });
-    kinds.push({ geometry: geometryOf([crown]), material: leafMaterial, list });
+    const crownGeometry = geometryOf([crown]);
+    kinds.push({
+      geometry: crownGeometry,
+      material: crownGeometry.groups.length ? [leafMaterial, leafCardMaterial] : leafMaterial,
+      list,
+      crown: true,
+    });
   }
   const matrix = new THREE.Matrix4(),
     turn = new THREE.Quaternion(),
@@ -91,7 +111,7 @@ export function buildTerrain(
     size = new THREE.Vector3(),
     tint = new THREE.Color();
   const crowns: THREE.InstancedMesh[] = [];
-  for (const { geometry, material, list } of kinds) {
+  for (const { geometry, material, list, crown } of kinds) {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     const tone = seeded(list.length + 3);
     for (const [i, tree] of list.entries()) {
@@ -104,7 +124,7 @@ export function buildTerrain(
     }
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
-    if (material === leafMaterial) crowns.push(mesh);
+    if (crown) crowns.push(mesh);
   }
 
   /** Dress the ground, hills and broadleaf crowns for the season and weather. */
@@ -113,7 +133,10 @@ export function buildTerrain(
     ground.setLook(params);
     hillMaterial.color.setHex(params.hills);
     for (const crown of crowns) crown.visible = params.leaves !== null;
-    if (params.leaves !== null) leafMaterial.color.setHex(params.leaves);
+    if (params.leaves !== null) {
+      leafMaterial.color.setHex(params.leaves);
+      leafCardMaterial.color.setHex(params.leaves);
+    }
   }
   setLook(look);
   return {

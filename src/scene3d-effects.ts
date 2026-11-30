@@ -2,11 +2,18 @@ import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
 import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
-import type { Mesh, Vertex } from "./mesh";
+import { Mesh, type Vertex } from "./mesh";
 import { chimneyTop, placeOnCabin } from "./cabin-layout";
 import type { Outbuilding } from "./outbuilding";
 import { canvasTexture, geometryOf } from "./scene3d-common";
-import { cabinModel3d, cabinPiles3d, pine3d, plotModel3d } from "./scene3d-models";
+import {
+  cabinModel3d,
+  cabinPiles3d,
+  needleMaterial,
+  pine3d,
+  plotModel3d,
+  type TreeDetail,
+} from "./scene3d-models";
 import type { startLabels } from "./scene3d-labels";
 import { COLS, type Homestead, type Labour, type Point } from "./world";
 
@@ -77,9 +84,11 @@ function risingModel(after: Mesh[], before: Mesh[]) {
     ? Math.min(...fresh.flatMap((face) => face.vertices.map(([, height]) => height)))
     : 0;
   const group = new THREE.Group();
-  const geometries = [kept, fresh].map((faces) =>
-    geometryOf([{ raw: faces } as Mesh], ([x, height, z]) => [x, height - base, z]),
-  );
+  const geometries = [kept, fresh].map((faces) => {
+    const part = new Mesh();
+    part.raw.push(...faces);
+    return geometryOf([part], ([x, height, z]) => [x, height - base, z]);
+  });
   const [still, growing] = geometries.map((geometry) => new THREE.Mesh(geometry, modelLook));
   still.position.y = growing.position.y = base;
   group.add(still, growing);
@@ -103,6 +112,8 @@ export function startEffects3d(
   invalidate: () => void,
   /** How often drifting smoke redraws, in milliseconds. */
   smokeFrameMs = 80,
+  /** The felled pine matches the clearing's pines. */
+  trees: TreeDetail = "full",
 ) {
   const animations: Animation[] = [];
   const group = new THREE.Group();
@@ -116,9 +127,11 @@ export function startEffects3d(
   function fall(index: number, now: number) {
     const x = (index % COLS) + 0.5,
       z = Math.floor(index / COLS) + 0.72;
-    const geometry = geometryOf([pine3d(0, 0, index)]);
+    const geometry = geometryOf([pine3d(0, 0, index, trees)]);
     const material = fading(modelLook);
-    const tree = new THREE.Mesh(geometry, material);
+    // The needle cards fade with the trunk.
+    const needles = fading(needleMaterial);
+    const tree = new THREE.Mesh(geometry, geometry.groups.length ? [material, needles] : material);
     tree.castShadow = true;
     tree.position.set(x, 0, z);
     start({
@@ -129,12 +142,13 @@ export function startEffects3d(
       step(t) {
         const tipped = t * t;
         tree.rotation.z = -tipped * 1.45;
-        material.opacity = Math.min(1, (1 - tipped) * 6);
+        material.opacity = needles.opacity = Math.min(1, (1 - tipped) * 6);
       },
       hides: () => targets.plotObject(index),
       dispose() {
         geometry.dispose();
         material.dispose();
+        needles.dispose();
       },
     });
   }

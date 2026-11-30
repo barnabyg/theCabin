@@ -12,6 +12,7 @@ import {
   pine3d,
   plotModel3d,
   settlerRig,
+  type TreeDetail,
 } from "./scene3d-models";
 import {
   COLS,
@@ -71,7 +72,13 @@ interface GroundState {
   update(game: Homestead): boolean;
 }
 
-export function startWorld3d(scene: THREE.Scene, game: Homestead, ground?: GroundState) {
+export function startWorld3d(
+  scene: THREE.Scene,
+  game: Homestead,
+  ground?: GroundState,
+  /** Software WebGL draws the clearing's pines lighter, as it does the forest. */
+  trees: TreeDetail = "full",
+) {
   // Objects the pointer can pick. Each carries the tile it selects, if it is not the ground.
   const pickables = new THREE.Group();
   scene.add(pickables);
@@ -94,7 +101,7 @@ export function startWorld3d(scene: THREE.Scene, game: Homestead, ground?: Groun
     const x = (i % COLS) + 0.5,
       z = Math.floor(i / COLS) + 0.5;
     const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
-    if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i));
+    if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     const body = detailed(geometry);
