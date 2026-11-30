@@ -38,7 +38,8 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#cabin-guide")).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs, 2 stone");
-  await expect(page.locator("#clock")).toHaveText("7h 05m");
+  // Clearing the stump alone takes five hours.
+  await expect(page.locator("#clock")).toHaveText("2h 13m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {
@@ -92,11 +93,13 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await action(page, /^Cancel clearing/);
   // Cancelling keeps the blueprint and the guide offers to restart the clearing.
   const guide = page.locator("#cabin-guide");
-  await expect(guide).toContainText("Fell and buck the trees and break the rock");
+  await expect(guide).toContainText("Fell and buck the trees, clear the stumps and break the rock");
   await action(page, /^Next step · Clear site$/);
   await page.clock.runFor(35000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
-  await expect(guide).not.toContainText("Fell and buck the trees and break the rock");
+  await expect(guide).not.toContainText(
+    "Fell and buck the trees, clear the stumps and break the rock",
+  );
   await selectTile(page, storage);
   await expect(page.locator("#inspect")).toContainText("Storage area");
   await expect(page.locator("#inspect")).toContainText("2 logs, 2 stone");

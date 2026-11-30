@@ -55,7 +55,8 @@ test("survive until dawn in the cabin and restore the clearing", async ({ page }
   await furnish(page);
   await walkTo(page, "M1");
   await fellTree(page);
-  await action(page, /^Split 2 logs/);
+  // One log splits into three pieces in an hour and three quarters. No more fits before dusk.
+  await action(page, /^Split 1 log → 3 firewood · 105 min/);
   for (let trip = 0; trip < 2; trip++) {
     await walkTo(page, "M1");
     await action(page, /^Pick up firewood/);
@@ -63,7 +64,7 @@ test("survive until dawn in the cabin and restore the clearing", async ({ page }
     if (!trip) await expect(page.locator("#night")).toContainText("Short by 2 firewood");
     await action(page, /^Set down load/);
   }
-  await expect(page.locator("#night")).toContainText("Enough fuel for all four watches");
+  await expect(page.locator("#night")).toContainText("Short by 1 firewood");
   await action(page, /^Add firewood/);
   await action(page, /^Light hearth/);
   await action(page, /^Wait for nightfall/);
@@ -74,7 +75,7 @@ test("survive until dawn in the cabin and restore the clearing", async ({ page }
   await expect(page.locator("#night")).toContainText("−3 °C");
   await expect(page.locator("#night")).toContainText("Warmth · 3/3");
   await action(page, /^Add firewood/);
-  await action(page, /^Add firewood/);
+  // Three lit watches keep the settler warm enough to bear the cold fourth.
   for (let i = 0; i < 3; i++) await action(page, /^Keep watch/);
   await expect(page.getByRole("heading", { name: "Dawn at the cabin" })).toBeVisible();
   await restart(page);

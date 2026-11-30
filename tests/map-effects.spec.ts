@@ -85,8 +85,8 @@ test("felling floats its cost over the scene and topples the tree, and bucking f
   await expect(effects(page)).toHaveAttribute("data-effects", "");
 
   await action(page, /^Split 1 log/);
-  await expect(floatText(page, "+2 firewood")).toHaveCount(1);
-  await expect(floatText(page, "−4 min")).toHaveCount(1);
+  await expect(floatText(page, "+3 firewood")).toHaveCount(1);
+  await expect(floatText(page, "−105 min")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "chips");
   await page.clock.runFor(1000);
   await expect(effects(page)).toHaveAttribute("data-effects", "");

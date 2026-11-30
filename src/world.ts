@@ -6,7 +6,7 @@ import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } f
 
 import { splitJobs } from "./firewood";
 import { gatherStoneJob, plantEdges } from "./woodlot";
-import { workJobs, type Resumable } from "./work";
+import { workJobs, type Resumable, type Task } from "./work";
 
 export const COLS = 16,
   ROWS = 9,
@@ -116,7 +116,7 @@ export interface Job {
   reason?: string;
 }
 /** Minutes of timber work, from the research note's lone-settler figures. */
-export const timberMinutes = { fell: 35, buck: 90 } as const;
+export const timberMinutes = { fell: 35, buck: 90, grub: 300 } as const;
 /** Logs a felled tree yields once limbed and bucked. */
 export const logsPerTree = 2;
 /** A plot's timber progress as resumable work. No progress is kept on the plot while it is 0. */
@@ -131,22 +131,34 @@ function timberProgress(plot: Plot): Resumable {
     },
   };
 }
-/** The resumable task a plot's timber offers: limbing and bucking a felled tree. */
-export function timberTask(plot: Plot) {
+/**
+ * The resumable task a plot's timber offers: limbing and bucking a felled tree, or digging out
+ * and cutting the roots of a stump with the spade.
+ */
+export function timberTask(plot: Plot): Task | undefined {
   if (plot.timber === "Felled")
     return {
       label: `Limb and buck · ${logsPerTree} logs`,
-      kind: "split" as const,
+      kind: "split",
       total: timberMinutes.buck,
       complete: () => {
         plot.timber = "Stump";
         plot.stock.logs += logsPerTree;
       },
     };
+  if (plot.timber === "Stump")
+    return {
+      label: "Clear stump with spade",
+      total: timberMinutes.grub,
+      complete: () => {
+        plot.timber = null;
+      },
+    };
 }
 /**
  * The jobs a plot's timber offers. Felling is a single job and leaves the felled tree lying on
- * the plot. Limbing and bucking it is resumable work, an hour at a time or until dusk.
+ * the plot. Limbing and bucking it, and clearing the stump, are resumable work, an hour at a
+ * time or until dusk.
  */
 export function timberJobs(tile: Plot, daylight: number): Job[] {
   if (tile.timber === "Tree")
@@ -162,18 +174,7 @@ export function timberJobs(tile: Plot, daylight: number): Job[] {
       },
     ];
   const task = timberTask(tile);
-  if (task) return workJobs(timberProgress(tile), task, daylight);
-  if (tile.timber === "Stump")
-    return [
-      {
-        label: "Clear stump with spade",
-        minutes: 8,
-        run: () => {
-          tile.timber = null;
-        },
-      },
-    ];
-  return [];
+  return task ? workJobs(timberProgress(tile), task, daylight) : [];
 }
 /** The longest job that can run now, such as finishing a task rather than working an hour. */
 export function longestFitting(jobs: Job[], daylight: number) {

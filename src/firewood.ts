@@ -16,8 +16,12 @@ export function soakExposedFirewood(game: Homestead) {
   }
 }
 
-const piecesPerLog = 2;
-const minutesPerLog = 4;
+/**
+ * Splitting a 5–6 m log into stove lengths and splitting those takes about an hour and three
+ * quarters, and gives firewood for three ordinary nights.
+ */
+export const piecesPerLog = 3 * ordinaryNightFuel;
+export const minutesPerLog = 105;
 
 export function splitJobs(load: Stock, ground: Stock): Job[] {
   if (!load.logs && !ground.logs) return [];

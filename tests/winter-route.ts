@@ -60,7 +60,7 @@ export async function buildCabin(page: Page) {
 }
 
 /** Firewood split from one log. */
-export const piecesPerLog = 2;
+export const piecesPerLog = 3;
 
 export async function prepareHearth(page: Page, pieces = 5) {
   const trees = ["B5", "C6"];

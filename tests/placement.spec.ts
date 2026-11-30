@@ -86,7 +86,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await action(page, /^Build menu/);
   await expect(menu).toHaveAttribute("data-blocked", /D4 · Stump/);
   await action(page, /^Return to clearing/);
-  await action(page, /^Clear stump/);
+  await action(page, /^Clear stump with spade · Finish · 300 min/);
   await walkTo(page, "E5");
   await expect(page.getByRole("button", { name: /^Pick up stone/ })).toHaveCount(0);
   await action(page, /^Work rock with pickaxe · 2 stone · 6 min/);
