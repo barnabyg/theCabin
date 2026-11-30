@@ -186,6 +186,8 @@ export class Market {
 
   static resume(encoded: string) {
     const { market } = Market.restore(JSON.parse(encoded));
+    // A save from the older sunrise start resumes no earlier than the afternoon start.
+    market.game.daylight = Math.min(market.game.daylight, marketDaylight);
     market.game.message = "Market day resumed.";
     return market;
   }

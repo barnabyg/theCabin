@@ -12,6 +12,21 @@ test("discard an unreadable market save into the regular starting purse", async 
   await expect(page.locator("#time-of-day")).toHaveText("1:15 pm");
 });
 
+test("a morning save from the sunrise start resumes at the afternoon start", async ({ page }) => {
+  await page.goto("/?scenario=market");
+  await action(page, /^Save market day/);
+  // The older build opened at sunrise with the day's full 871 minutes.
+  await page.evaluate(() => {
+    const key = "the-cabin.market-day";
+    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+    save.homestead.daylight = 800;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  await expect(page.locator("#time-of-day")).toHaveText("1:15 pm");
+});
+
 test("price seed, resume at the merchant and walk home", async ({ baseURL }, testInfo) => {
   const profile = testInfo.outputPath("market-player");
   const launch = () => chromium.launchPersistentContext(profile, { baseURL });
