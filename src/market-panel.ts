@@ -1,6 +1,6 @@
-import { Market, marketKey, marketRules, road, saleOffers, trapline } from "./market";
+import { Market, marketKey, marketRules, road, saleOffers } from "./market";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { CAPACITY, coordinate, distance, minutes, quantity } from "./world";
+import { CAPACITY, distance, minutes, quantity } from "./world";
 
 function restart(penniless = false) {
   try {
@@ -163,7 +163,7 @@ export function renderMarket(market: Market, render: () => void) {
   } else {
     paragraph(
       box,
-      `Town road at ${coordinate(road)} · ${marketRules.roadMinutes} min each way, double with a load. Pantry at F6, garden at G6, trapline at ${coordinate(trapline)}.`,
+      `Town road at the clearing's east edge · ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`,
     );
     if (!distance(game.selected, road) && !distance(game.position, road))
       walk(element("actions"), "Walk to town");

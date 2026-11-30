@@ -9,7 +9,6 @@ import {
 import {
   CAPACITY,
   minutes,
-  coordinate,
   distance,
   quantity,
   pickup,
@@ -25,7 +24,7 @@ function stepToward(game: Homestead, target: Point): Job | undefined {
   if (!distance(game.position, target)) return;
   const next = stepFrom(game.position, target);
   return {
-    label: `Walking toward ${coordinate(target)}`,
+    label: "Walking",
     kind: "walk",
     minutes: game.pace,
     run: () => {

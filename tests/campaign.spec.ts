@@ -49,5 +49,5 @@ test("leave a paused haul at home while visiting town", async ({ page }) => {
   await expect(resume).toBeDisabled();
   await action(page, /^Walk home/);
   await expect(resume).toBeEnabled();
-  await expect(page.locator("#tile-title")).toContainText("P6");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
 });

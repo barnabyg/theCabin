@@ -54,7 +54,8 @@ test("draws the clearing in WebGL and keeps every tile button", async ({ page })
 
 test("selects tiles by keyboard through the hidden tile buttons", async ({ page }) => {
   await selectTile(page, "D4");
-  await expect(page.locator("#tile-title")).toHaveText("Wooded site · D4");
+  await expect(page.locator("#tile-title")).toHaveText("Wooded site");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
   await expect(tile(page, "D4")).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -63,16 +64,19 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
 }) => {
   const j6 = await screenOf(page, "J6");
   await page.mouse.move(j6.x, j6.y);
-  await expect(page.locator("#plan-tip")).toHaveText("J6 · 3 min walk");
+  await expect(page.locator("#plan-tip")).toHaveText("3 min walk");
+  await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "J6");
   expect(await routeShown(page)).toBe(true);
   await page.mouse.click(j6.x, j6.y);
-  await expect(page.locator("#tile-title")).toHaveText("Clearing · J6");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "J6");
   await expect(tile(page, "J6")).toHaveAttribute("aria-pressed", "true");
 
   // High in the D4 pine's crown the ground behind lies in D3, but the tree selects its own tile.
   const crown = await screenAt(page, 3.5, 1, 3.72);
   await page.mouse.click(crown.x, crown.y);
-  await expect(page.locator("#tile-title")).toHaveText("Wooded site · D4");
+  await expect(page.locator("#tile-title")).toHaveText("Wooded site");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
   await expect(page.locator("#inspect")).toContainText("Tree");
 
   await page.mouse.move(5, 5);
@@ -84,7 +88,7 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
   await walkTo(page, "G6");
   const after = await screenAt(page, 3.5, 1, 3.72);
   await page.mouse.click(after.x, after.y);
-  await expect(page.locator("#tile-title")).toContainText("D3");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D3");
 });
 
 test("a drag pans instead of selecting", async ({ page }) => {
@@ -96,7 +100,8 @@ test("a drag pans instead of selecting", async ({ page }) => {
   await page.mouse.up();
   const after = await cameraOf(page);
   expect(after.x).toBeGreaterThan(before.x + 1);
-  await expect(page.locator("#tile-title")).toHaveText("Clearing · G6");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "G6");
 
   await page.mouse.move(j6.x, j6.y);
   await page.mouse.down({ button: "right" });
@@ -109,7 +114,7 @@ test("a drag pans instead of selecting", async ({ page }) => {
 
 test("arrow keys walk the settler while WASD pans the camera", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#message")).toHaveText("Walked to H6");
+  await expect(page.locator("#message")).toHaveText("Walked to the clearing");
   expect(await objects(page)).toContain("H6 settler");
 
   const before = await cameraOf(page);
@@ -119,7 +124,8 @@ test("arrow keys walk the settler while WASD pans the camera", async ({ page }) 
   expect(after.x).toBeGreaterThan(before.x);
   expect(after.z).toBeLessThan(before.z);
   expect(await objects(page)).toContain("H6 settler");
-  await expect(page.locator("#tile-title")).toHaveText("Clearing · H6");
+  await expect(page.locator("#tile-title")).toHaveText("Clearing");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "H6");
 });
 
 test("rotates, tilts and zooms within limits, and Home resets", async ({ page }) => {
@@ -179,11 +185,11 @@ test("pointer picking stays aligned with the ground after the window resizes", a
   }
   await page.getByRole("button", { name: /^Build menu/ }).click();
   await clickTile(page, "E5");
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · D4");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "D4");
   await clickTile(page, "L5");
-  await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
+  await expect(page.locator("#inspect")).toContainText("Blueprint");
   await selectTile(page, "D4");
-  await expect(page.locator("#tile-title")).toContainText("D4");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
   await expect(page.locator("#clock")).toHaveText("6h 00m");
 });
 
@@ -209,7 +215,7 @@ test("the cabin opens on entry and restores its roof on exit", async ({ page }) 
   await walkTo(page, "K4");
   await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5, cutaway");
   await page.keyboard.press("ArrowUp");
-  await expect(page.locator("#tile-title")).toContainText("K3");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "K3");
   await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5");
 });
 

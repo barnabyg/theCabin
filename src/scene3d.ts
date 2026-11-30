@@ -26,6 +26,8 @@ export interface Scene3dInput {
   select(tile: Point): void;
   /** Keys the game has already claimed, such as R to rotate a plan. */
   claimed(event: KeyboardEvent): boolean;
+  /** Named places with nothing built on them, such as the town road, labelled on the map. */
+  places?: { text: string; tile: Point }[];
 }
 
 const dragThreshold = 5;
@@ -77,7 +79,7 @@ export function startScene3d(
   const light = startLight(scene, plainLook);
   const world = startWorld3d(scene, game, terrain3d.ground);
   const ghost = startGhost(scene, game);
-  const labels = startLabels(terrain);
+  const labels = startLabels(terrain, input.places);
   // Smoke alone redraws slowly, and slower still without a GPU.
   const effects = startEffects3d(
     scene,

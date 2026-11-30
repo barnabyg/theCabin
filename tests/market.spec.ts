@@ -40,7 +40,7 @@ test("price seed, resume at the merchant and walk home", async ({ baseURL }, tes
     await expect(page.locator("#purse")).toHaveText("1 coin");
     await expect(page.locator("#clock")).toHaveText("3h 21m");
     await action(page, /^Walk home · 30 min/);
-    await expect(page.locator("#tile-title")).toContainText("P6");
+    await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
     await expect(page.locator("#clock")).toHaveText("2h 51m");
   } finally {
     await context.close();

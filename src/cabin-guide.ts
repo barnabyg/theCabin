@@ -2,7 +2,6 @@ import type { Cabin } from "./cabin";
 import {
   CAPACITY,
   COLS,
-  coordinate,
   distance,
   land,
   pickup,
@@ -26,7 +25,7 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
     note,
     job: distance(game.position, target) ? { ...game.walkJob(target), label: walkLabel } : job,
   });
-  const returnLabel = `Walk to the cabin at ${coordinate(site)}`;
+  const returnLabel = "Walk to the cabin";
   if (build.enabled) return at(site, returnLabel, build, stage.instruction);
 
   const delivery = cabin.delivery(game.load);
@@ -49,19 +48,19 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   if (pile)
     return at(
       pile.tile,
-      `Walk to the ${material} at ${coordinate(pile.tile)}`,
+      `Walk to the ${material}`,
       pickup(game.load, pile.plot.stock, material),
       note,
     );
   const tree = material === "logs" && sources.find(({ plot }) => plot.timber === "Tree");
   if (tree) {
     const fell = timberJob(tree.plot);
-    if (fell) return at(tree.tile, `Walk to the tree at ${coordinate(tree.tile)}`, fell, note);
+    if (fell) return at(tree.tile, "Walk to the tree", fell, note);
   }
   const rock = material === "stone" && sources.find(({ plot }) => plot.rawStone);
   if (rock) {
     const work = pickaxeJob(rock.plot);
-    if (work) return at(rock.tile, `Walk to the rock at ${coordinate(rock.tile)}`, work, note);
+    if (work) return at(rock.tile, "Walk to the rock", work, note);
   }
   return { note: `This stage needs ${material}. The clearing has no more to gather.` };
 }

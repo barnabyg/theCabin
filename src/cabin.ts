@@ -221,6 +221,21 @@ export function obstructions(game: Homestead, origin: Point, size = footprint, o
   return blocked;
 }
 
+/**
+ * What blocks a footprint, without tile names, as "Blocked · 2 × Tree, Raw rock", or "" when
+ * it is clear. `blocked` comes from `obstructions`, as "D4 · Tree".
+ */
+export function blockedSummary(blocked: string[]) {
+  if (!blocked.length) return "";
+  const counts = new Map<string, number>();
+  for (const entry of blocked) {
+    const reason = entry.slice(entry.indexOf(" · ") + 3);
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  const parts = [...counts].map(([reason, n]) => (n > 1 ? `${n} × ${reason}` : reason));
+  return `Blocked · ${parts.join(", ")}`;
+}
+
 export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
   return (
     fixedObstruction(game, tile, own) ??

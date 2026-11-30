@@ -37,12 +37,12 @@ test("the wheel zooms toward the pointer and keeps the ground under it", async (
   const home = await cameraOf(page);
   const before = await screenOf(page, "E5");
   await page.mouse.move(before.x, before.y);
-  await expect(page.locator("#plan-tip")).toContainText("E5 ·");
+  await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "E5");
   await page.mouse.wheel(0, -400);
   await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(home.distance / 1.5);
   // The pointer still rests on E5.
   await page.mouse.move(before.x + 1, before.y);
-  await expect(page.locator("#plan-tip")).toContainText("E5 ·");
+  await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "E5");
   await page.keyboard.press("-");
   await page.keyboard.press("+");
   await page.keyboard.press("0");
@@ -54,7 +54,7 @@ test("dragging pans the map, keeps the grabbed ground under the pointer and sele
 }) => {
   await page.goto("/");
   const title = page.locator("#tile-title");
-  await expect(title).toContainText("G6");
+  await expect(title).toHaveAttribute("data-tile", "G6");
   const before = await screenOf(page, "G5");
   await page.mouse.move(before.x, before.y);
   await page.mouse.down();
@@ -64,10 +64,10 @@ test("dragging pans the map, keeps the grabbed ground under the pointer and sele
   const after = await screenOf(page, "G5");
   expect(after.x).toBeCloseTo(before.x - 120, -1);
   expect(after.y).toBeCloseTo(before.y - 30, -1);
-  await expect(title).toContainText("G6");
+  await expect(title).toHaveAttribute("data-tile", "G6");
   // A plain click after the drag still selects.
   await clickTile(page, "G5");
-  await expect(title).toContainText("G5");
+  await expect(title).toHaveAttribute("data-tile", "G5");
 });
 
 test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
@@ -75,8 +75,8 @@ test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
   await page.getByRole("button", { name: "Zoom in" }).click();
   await action(page, /^Build menu/);
   await hoverTile(page, "L5");
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · K4");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "K4");
   await clickTile(page, "L5");
   await expect(page.locator("#plan-menu")).toBeHidden();
-  await expect(page.locator("#inspect")).toContainText("Blueprint · K4");
+  await expect(page.locator("#inspect")).toContainText("Blueprint");
 });

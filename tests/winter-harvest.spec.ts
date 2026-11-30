@@ -85,7 +85,7 @@ test("recover through the cold spell, reach thaw and start afresh", async ({ pag
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
   await expect(page.locator("#night")).toContainText("0 meals · 0 drinks");
   await expect(page.locator("#night")).toContainText("In hearths · 0 firewood");
-  await expect(page.locator("#tile-title")).toContainText("G6");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "G6");
   await expect(page.locator("#inspect")).not.toContainText("Garden");
   await selectTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Tree");

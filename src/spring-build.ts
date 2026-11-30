@@ -1,23 +1,24 @@
-import { obstructions, singleTile } from "./cabin";
+import { blockedSummary, obstructions, singleTile } from "./cabin";
 import { gardenMinutes } from "./build-bar";
 import { plans } from "./outbuilding";
 import { button, needsTime, paragraph } from "./ui";
-import { coordinate, distance, stockLabel, type Homestead } from "./world";
+import { distance, stockLabel, type Homestead } from "./world";
 
 export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () => void) {
   if (game.planKind === "Cabin") return;
   const p = game.preview;
   const blocked = obstructions(game, p, singleTile);
+  menu.dataset.blocked = blocked.join(" / ");
   if (game.planKind !== "Garden") {
     const kind = game.planKind;
     const plan = plans[kind];
-    paragraph(menu, `${kind} · ${coordinate(p)} · 1 tile · ${plan.purpose}`);
+    paragraph(menu, `${kind} · 1 tile · ${plan.purpose}`);
     paragraph(menu, `Recipe · ${plan.amount} ${plan.material} · Held · ${stockLabel(game.load)}`);
     paragraph(
       menu,
       `Delivered · 0 ${plan.material} · Outstanding · ${plan.amount} ${plan.material}`,
     );
-    paragraph(menu, blocked.join(" / ") || "Footprint clear");
+    paragraph(menu, blockedSummary(blocked) || "Footprint clear");
     return button(
       menu,
       `Reserve ${kind.toLowerCase()}`,
@@ -32,8 +33,8 @@ export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () =
       { reason: "Footprint blocked" },
     );
   }
-  paragraph(menu, `Garden · ${coordinate(p)} · 1 tile · Prepare soil with the spade`);
-  paragraph(menu, blocked.join(" / ") || "Footprint clear");
+  paragraph(menu, "Garden · 1 tile · Prepare soil with the spade");
+  paragraph(menu, blockedSummary(blocked) || "Footprint clear");
   const cost = gardenMinutes + distance(game.position, p) * game.pace;
   paragraph(menu, `Walk and prepare · ${cost} min`);
   return button(

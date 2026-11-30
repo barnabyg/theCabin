@@ -16,11 +16,16 @@ test("the placement ghost follows the pointer, shows why a site is blocked and t
   await expect.poll(() => ghost(page)).toBe("J4 Cabin south allowed");
   await expect(tip(page)).toHaveText("Click to place");
   await expect(tip(page)).not.toHaveClass(/blocked/);
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · J4 · 3 × 2 tiles");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "J4");
+  await expect(page.locator("#plan-menu")).toContainText("Footprint · 3 × 2 tiles");
 
   await hoverTile(page, "D5");
   await expect.poll(() => ghost(page)).toBe("C4 Cabin south blocked");
-  await expect(tip(page)).toHaveText("C4 · Tree · +2 more");
+  await expect(tip(page)).toHaveText(/^Blocked · /);
+  await expect(tip(page)).toHaveAttribute(
+    "data-blocked",
+    /^C4 · Tree( \/ [A-P][1-7] · [A-Za-z ]+){2}$/,
+  );
   await expect(tip(page)).toHaveClass(/blocked/);
   await expect(page.getByRole("button", { name: /^Reserve footprint/ })).toBeDisabled();
 
@@ -66,14 +71,15 @@ test("reserves and clears the wooded site, then hands over to the cabin guide", 
   await action(page, /^Wooded site/);
   await expect.poll(() => ghost(page)).toBe("D4 Cabin south blocked");
   await action(page, /^Reserve and clear/);
-  await expect(page.locator("#haul")).toContainText("Clearing · Cabin site D4");
+  await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
+  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
   await expect.poll(() => ghost(page)).toBe("");
   // The blueprint marks the tiles still to clear until the settler has cleared them.
   expect((await objects(page)).some((o) => o.startsWith("D4 cabin south stage 0, clear "))).toBe(
     true,
   );
   await expect(page.locator("#haul")).toBeHidden({ timeout: 60_000 });
-  await expect(page.locator("#message")).toContainText("Cabin site D4 cleared");
+  await expect(page.locator("#message")).toContainText("Cabin site cleared");
   expect(await objects(page)).toContain("D4 cabin south stage 0");
 });
 

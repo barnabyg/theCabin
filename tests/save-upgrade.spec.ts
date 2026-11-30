@@ -15,7 +15,7 @@ test("resume older harvest and market saves with their original goods", async ({
   await page.goto("/");
   await page.getByRole("link", { name: "Resume First harvest" }).click();
   await expect(page.locator("#calendar")).toContainText("Day 2");
-  await expect(page.locator("#tile-title")).toContainText("E5");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
   await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
   await page.getByRole("link", { name: "Resume Market day" }).click();
   await expect(page.locator("#town")).toContainText("Food portions purchased · 1");

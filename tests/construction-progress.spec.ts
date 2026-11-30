@@ -109,7 +109,8 @@ test("an east-facing cabin keeps its piles at its east doorway side", async ({ p
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
   await hoverTile(page, "L5");
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · K4 · 2 × 3 tiles");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "K4");
+  await expect(page.locator("#plan-menu")).toContainText("Footprint · 2 × 3 tiles");
   await clickTile(page, "L5");
   // Materials go to the delivery spot at K6.
   await deliverLogs(page, "K6");
@@ -125,7 +126,7 @@ test("a blueprint still to clear asks for clearing once its materials are in", a
   await action(page, /^Build menu/);
   // E3 covers raw rock at F3 and a tree, so it needs clearing.
   await hoverTile(page, "F4");
-  await expect(page.locator("#plan-menu")).toContainText("Footprint · E3");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "E3");
   await action(page, /^Reserve and clear/);
   await action(page, /^Pause clearing/);
   await expect(progress(page, "E3")).toHaveAttribute(

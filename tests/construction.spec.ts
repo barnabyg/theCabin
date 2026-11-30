@@ -7,7 +7,8 @@ test("build from a reservation by following the cabin's next action", async ({ p
   const guide = page.locator("#cabin-guide");
   const next = guide.getByRole("button");
   await expect(next).toBeFocused();
-  await expect(guide).toContainText("Cabin at K4");
+  await expect(guide).toContainText("Cabin · ");
+  await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "K4");
   await selectTile(page, "B7");
   const steps = [
     "Walk to the tree",
@@ -48,7 +49,7 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await reserveOpen(page);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  await action(page, /^Repeat haul · logs to K4/);
+  await action(page, /^Repeat haul · logs to the cabin/);
   await expect(page.locator("#cabin-guide")).toBeHidden();
   const pause = page.getByRole("button", { name: "Pause haul" });
   await pause.focus();
