@@ -72,17 +72,13 @@ export function buildTerrain(
   const kinds: { geometry: THREE.BufferGeometry; material: THREE.Material; list: Tree[] }[] = [];
   for (let v = 0; v < 3; v++) {
     // Undo the variant's own size so every instance scales from one height.
-    const geometry = geometryOf([pine3d(0, 0, v * 5, detail === "full" ? 5 : 3)]).scale(
-      1 / 0.93,
-      1 / 0.93,
-      1 / 0.93,
-    );
+    const geometry = geometryOf([pine3d(0, 0, v * 5, detail)]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93);
     kinds.push({
       geometry,
       material: detailMaterial,
       list: trees.filter((t, i) => !t.broad && i % 3 === v),
     });
-    const { wood, crown } = broadleaf(v + 3);
+    const { wood, crown } = broadleaf(v + 3, detail);
     const list = trees.filter((t, i) => t.broad && i % 3 === v);
     kinds.push({ geometry: geometryOf([wood]), material: detailMaterial, list });
     kinds.push({ geometry: geometryOf([crown]), material: leafMaterial, list });
