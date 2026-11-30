@@ -225,6 +225,7 @@ export function fixedObstruction(game: Homestead, tile: Point, own?: Cabin) {
   if (game.cabins.some((cabin) => cabin !== own && cabin.contains(tile)))
     return "Reserved blueprint";
   if (game.storage && distance(game.storage, tile) === 0) return "Storage area";
+  if (game.tent.contains(tile)) return "Tent";
   return game.plot(tile).site?.kind;
 }
 export function obstructions(game: Homestead, origin: Point, size = footprint, own?: Cabin) {

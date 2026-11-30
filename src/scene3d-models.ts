@@ -220,6 +220,95 @@ function firewood3d(mesh: Mesh, x: number, z: number, floor: number, count: numb
   }
 }
 
+// --- Camp -------------------------------------------------------------------------------------
+/**
+ * A canvas ridge tent on the back half of the tile at centre (x, z): two pitched sheets over a
+ * ridge pole running east to west, a closed west gable and a dark open door at the east end.
+ */
+export function tent3d(x: number, z: number) {
+  const mesh = new Mesh();
+  const half = 0.3,
+    north = z - 0.44,
+    south = z - 0.02,
+    ridge = 0.42,
+    mid = (north + south) / 2;
+  const canvas = 0xd9cfb4;
+  // The sheets run east to west, with the ridge along x at the tile's back half.
+  mesh.face(shade(canvas, 0.86), [
+    [x - half, 0, north],
+    [x + half, 0, north],
+    [x + half, ridge, mid],
+    [x - half, ridge, mid],
+  ]);
+  mesh.face(canvas, [
+    [x - half, ridge, mid],
+    [x + half, ridge, mid],
+    [x + half, 0, south],
+    [x - half, 0, south],
+  ]);
+  // Gable ends: the west one closed, the east one a door flap drawn open.
+  mesh.face(shade(canvas, 0.78), [
+    [x - half, 0, north],
+    [x - half, ridge, mid],
+    [x - half, 0, south],
+  ]);
+  mesh.face(shade(canvas, 0.78), [
+    [x + half, 0, north],
+    [x + half, ridge, mid],
+    [x + half, 0, mid],
+  ]);
+  mesh.face(0x3b3428, [
+    [x + half, 0, mid],
+    [x + half, ridge, mid],
+    [x + half, 0, south],
+  ]);
+  // Poles at each end and a short ridge overhang.
+  for (const end of [-1, 1])
+    mesh.box(0x6e5238, x + end * (half + 0.02) - 0.012, mid - 0.012, 0, 0.024, 0.024, ridge + 0.05);
+  mesh.box(0x6e5238, x - half - 0.04, mid - 0.01, ridge + 0.01, 2 * half + 0.08, 0.02, 0.02);
+  return mesh;
+}
+
+/**
+ * A campfire in a ring of stones at the front corner of the tile at centre (x, z), with its
+ * unburnt pieces crossed in the ring and, while lit, a low flame.
+ */
+export function campfire3d(x: number, z: number, fuel: number, lit: boolean, seed: number) {
+  const mesh = new Mesh();
+  const cx = x + 0.28,
+    cz = z + 0.26;
+  const random = rng(seed);
+  for (let i = 0; i < 7; i++) {
+    const a = (i * 2 * Math.PI) / 7;
+    const r = 0.035 + random() * 0.015;
+    mesh.round(
+      shade(0x8f9284, 0.75 + random() * 0.35),
+      cx + Math.cos(a) * 0.13,
+      cz + Math.sin(a) * 0.13,
+      0,
+      r,
+      r * 0.6,
+      0.045,
+      5,
+      random(),
+    );
+  }
+  mesh.round(0x2e2a25, cx, cz, 0.002, 0.1, 0.1, 0.008, 8);
+  for (let i = 0; i < Math.min(3, fuel); i++) {
+    const a = (i * Math.PI) / 3 + 0.3;
+    const dx = Math.cos(a) * 0.09,
+      dz = Math.sin(a) * 0.09;
+    mesh.face(0x6b4c33, [
+      [cx - dx, 0.02, cz - dz],
+      [cx + dx, 0.02, cz + dz],
+      [cx + dx, 0.05, cz + dz],
+      [cx - dx, 0.05, cz - dz],
+    ]);
+  }
+  if (lit) mesh.round(0xffaf49, cx, cz, 0.03, 0.06, 0.005, 0.14, 5);
+  return mesh;
+}
+
 // --- Stone ------------------------------------------------------------------------------------
 const icosahedron = (() => {
   const geometry = new THREE.IcosahedronGeometry(1, 1);

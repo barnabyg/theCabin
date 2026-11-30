@@ -6,12 +6,14 @@ import { lookParams, type SceneLook } from "./scene3d-look";
 import {
   cabinModel3d,
   cabinPiles3d,
+  campfire3d,
   detailed,
   modelLook,
   type Pose,
   pine3d,
   plotModel3d,
   settlerRig,
+  tent3d,
   type TreeDetail,
 } from "./scene3d-models";
 import { COLS, coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
@@ -56,6 +58,15 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
     if (blocked.length) parts.push(`clear ${blocked.map(coordinate).join(" ")}`);
   }
   return `${coordinate({ x, y })} ${parts.join(", ")}`;
+}
+
+/** What the camp shows, as "G6 tent, campfire 2 lit", or "" while the tent is packed. */
+function campSignature(game: Homestead) {
+  const { pitched, campfire } = game.tent;
+  if (!pitched) return "";
+  const parts = ["tent"];
+  if (campfire) parts.push(`campfire ${campfire.fuel}${campfire.lit ? " lit" : ""}`);
+  return `${coordinate(pitched)} ${parts.join(", ")}`;
 }
 
 /** The worn paths and contact shadows the ground paints from the game. */
@@ -133,6 +144,31 @@ export function startWorld3d(
           );
     }
     return { signature, object: group, geometry };
+  }
+
+  // The camp stays among the pickables, hidden while the tent is packed, so picking skips it.
+  const camp: Built = { signature: "", object: new THREE.Group() };
+  camp.object.visible = false;
+  pickables.add(camp.object);
+  function syncCamp() {
+    const signature = campSignature(game);
+    if (camp.signature === signature) return;
+    camp.signature = signature;
+    camp.object.clear();
+    camp.geometry?.dispose();
+    camp.geometry = undefined;
+    const { pitched, campfire } = game.tent;
+    camp.object.visible = !!pitched;
+    if (!pitched) return;
+    const x = pitched.x + 0.5,
+      z = pitched.y + 0.5;
+    const meshes = [tent3d(x, z)];
+    if (campfire)
+      meshes.push(campfire3d(x, z, campfire.fuel, campfire.lit, pitched.x * 31 + pitched.y));
+    camp.geometry = geometryOf(meshes);
+    const body = detailed(camp.geometry);
+    body.userData.tile = { ...pitched };
+    camp.object.add(body);
   }
 
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
@@ -214,6 +250,7 @@ export function startWorld3d(
         replace(cabins, i, buildCabin(cabin, inside, signature));
     }
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
+    syncCamp();
 
     noticeWork();
     rig.carry(carriedItem());
@@ -283,6 +320,7 @@ export function startWorld3d(
     for (const [i, { signature }] of plots)
       list.push(`${coordinate({ x: i % COLS, y: Math.floor(i / COLS) })} ${signature}`);
     for (const { signature } of cabins.values()) list.push(signature);
+    if (camp.signature) list.push(camp.signature);
     list.push(`${coordinate(game.position)} settler`);
     return list.sort();
   }

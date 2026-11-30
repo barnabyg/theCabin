@@ -1,4 +1,5 @@
-import { Night } from "./night";
+import { Night, type NightSeason, type Shelter } from "./night";
+import { Tent, tentJobs } from "./tent";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
 import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } from "./cabin";
@@ -78,7 +79,8 @@ export const LAND_ROWS = 7;
 export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
-export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk";
+/** "camp" is pitching or striking the tent or building its campfire. */
+export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk" | "camp";
 export interface Labour {
   kind?: LabourKind;
   /** Where the settler stands once the job is done. */
@@ -155,14 +157,28 @@ export class Homestead {
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
   planFacing: Facing = "south";
   night: Night | undefined;
-  get shelter() {
-    return this.cabins.find((cabin) => cabin.complete && cabin.contains(this.position));
+  /** The settler's tent. Every scenario starts with it in the pack. */
+  tent = new Tent();
+  /** A finished cabin the settler stands in, or else the pitched tent on the settler's tile. */
+  get shelter(): Shelter | undefined {
+    return (
+      this.cabins.find((cabin) => cabin.complete && cabin.contains(this.position)) ??
+      (this.tent.contains(this.position) ? this.tent : undefined)
+    );
   }
-  beginNight() {
+  /** The ground stacks a shelter's fire is fed from: the cabin floor, or the tent's tile. */
+  fireStacks(shelter: Shelter) {
+    return shelter instanceof Tent
+      ? shelter.pitched
+        ? [this.plot(shelter.pitched).stock]
+        : []
+      : this.cabinStacks(shelter);
+  }
+  beginNight(season: NightSeason = "Autumn") {
     this.daylight = 0;
     this.planning = false;
     this.selected = { ...this.position };
-    this.night = new Night(this.shelter);
+    this.night = new Night(this.shelter, season);
     this.message = "Night has fallen on the clearing.";
   }
   cabinStacks(cabin: Cabin) {
@@ -292,6 +308,7 @@ export class Homestead {
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
     if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
+    jobs.push(...tentJobs(this));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;
   }

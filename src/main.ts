@@ -356,8 +356,8 @@ function tileJobs() {
   return jobs;
 }
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
-// picking up a stone pile or felling a tree, the settler does it too. Setting down the load is
-// not a job on the tile, so it does not count.
+// picking up a stone pile or felling a tree, the settler does it too. Setting down the load and
+// making or breaking camp are not jobs on the tile, so they do not count.
 function moveTo(p: Point) {
   if (!walkOrdersAllowed()) return;
   const walk = game.walkJob(p);
@@ -369,7 +369,11 @@ function moveTo(p: Point) {
   game.selected = { ...p };
   if (walk.minutes) game.commit(walk);
   const doable = tileJobs().filter(
-    (job) => job.kind !== "set-down" && job.enabled !== false && job.minutes <= game.daylight,
+    (job) =>
+      job.kind !== "set-down" &&
+      job.kind !== "camp" &&
+      job.enabled !== false &&
+      job.minutes <= game.daylight,
   );
   if (doable.length === 1) game.commit(doable[0]);
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
@@ -650,6 +654,15 @@ function render() {
       `Outstanding · ${plan.remaining("logs")} logs, ${plan.remaining("stone")} stone`,
     );
   }
+  if (game.tent.contains(p)) {
+    paragraph(info, "Tent pitched");
+    const fire = game.tent.campfire;
+    paragraph(
+      info,
+      fire ? `Campfire · ${fire.fuel} firewood · ${fire.lit ? "Lit" : "Unlit"}` : "No campfire",
+    );
+  } else if (!game.tent.pitched && !distance(p, game.position))
+    paragraph(info, "Tent · Packed, ready to pitch on open ground");
   paragraph(
     info,
     plot.rawStone

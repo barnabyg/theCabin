@@ -12,6 +12,7 @@ import { crops } from "./garden";
 import { plans } from "./outbuilding";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
+import { Hearth } from "./night";
 import { Spring, springDays } from "./spring";
 import {
   CAPACITY,
@@ -52,6 +53,13 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
       progress: worked as number | undefined,
       hearth,
     })),
+    // The pitched tent and its campfire. Saves without them have the tent in the pack.
+    tent: game.tent.pitched
+      ? {
+          pitched: game.tent.pitched,
+          campfire: game.tent.campfire as { fuel: number; lit: boolean } | undefined,
+        }
+      : undefined,
     haul:
       haul instanceof Haul && !haul.finished
         ? {
@@ -113,6 +121,29 @@ function restorePlot(plot: Plot): Plot {
       throw Error("Invalid building");
   }
   return { ...plot, stock: restoreStock(plot.stock) };
+}
+
+function restoreTent(game: Homestead, record: ReturnType<typeof snapshot>["tent"]) {
+  if (record === undefined || record === null) return;
+  const { pitched, campfire } = record;
+  // Loads may be set down beside the tent after it goes up, so only fixed things block it.
+  if (
+    !pitched ||
+    !validPosition(pitched) ||
+    fixedObstruction(game, pitched) ||
+    game.plot(pitched).timber ||
+    game.plot(pitched).rawStone
+  )
+    throw Error("Invalid tent");
+  game.tent.pitched = { x: pitched.x, y: pitched.y };
+  if (campfire === undefined || campfire === null) return;
+  if (
+    !count(campfire.fuel) ||
+    typeof campfire.lit !== "boolean" ||
+    (campfire.lit && !campfire.fuel)
+  )
+    throw Error("Invalid campfire");
+  game.tent.campfire = Object.assign(new Hearth(), { fuel: campfire.fuel, lit: campfire.lit });
 }
 
 export function resumeSpring(encoded: string) {
@@ -191,6 +222,7 @@ export function restoreSpring(
       throw Error("Invalid storage area");
     game.storage = data.storage;
   }
+  restoreTent(game, data.tent);
   let haul: WorkOrder | undefined;
   if (data.clearing !== undefined) {
     const site = data.clearing;

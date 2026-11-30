@@ -19,7 +19,7 @@ A single-player homesteading game set near a fictional river town in the Illinoi
 | Tab to a coordinate button, then Enter | Select that tile from the keyboard                               |
 | **Esc**                                | Leave the build menu                                             |
 
-Pointing at a tile outlines it and shows the walk time beside the pointer. Right-click a tile to walk there. If the tile offers exactly one job you can do now, such as felling a tree, working rock or picking up a stone pile, the settler does it on arrival. Setting down the load does not count, and a log pile waits for a choice because it can be picked up or split. The coordinate buttons stay available to the keyboard and screen readers, and the scene rings the focused tile. The roof and walls open into a cutaway while the settler is inside a cabin. The clock in the top bar shows the scenario's date, the time of day, such as 2:40 pm, and the daylight left before sunset. A small sun beside it travels from sunrise to sunset. Dawn and dusk follow the date at the clearing's latitude, about 38.6° N: a June day has about 14 h 40 min of light and a December day about 9 h 20 min. Each committed action moves the clock on by its minutes, and each night watch by three hours. In the last two hours before sunset the scene's light turns amber, from an hour and a half before it dims towards night, and the clock warns when under an hour of daylight remains.
+Pointing at a tile outlines it and shows the walk time beside the pointer. Right-click a tile to walk there. If the tile offers exactly one job you can do now, such as felling a tree, working rock or picking up a stone pile, the settler does it on arrival. Setting down the load and the camp jobs (pitching or striking the tent and building its campfire) do not count, and a log pile waits for a choice because it can be picked up or split. The coordinate buttons stay available to the keyboard and screen readers, and the scene rings the focused tile. The roof and walls open into a cutaway while the settler is inside a cabin. The clock in the top bar shows the scenario's date, the time of day, such as 2:40 pm, and the daylight left before sunset. A small sun beside it travels from sunrise to sunset. Dawn and dusk follow the date at the clearing's latitude, about 38.6° N: a June day has about 14 h 40 min of light and a December day about 9 h 20 min. Each committed action moves the clock on by its minutes, and each night watch by three hours. In the last two hours before sunset the scene's light turns amber, from an hour and a half before it dims towards night, and the clock warns when under an hour of daylight remains.
 
 ## Play
 
@@ -71,6 +71,20 @@ Each stage is long work that keeps its progress. Once a stage has its materials 
 
 To ferry several loads at once, fell the tree at D4 and choose **Repeat haul**. **Pause haul** holds the settler and load in place, and **Resume haul** continues the route. When the haul finishes, the cabin card shows the next step.
 
+### The tent
+
+The settler starts every scenario with a canvas ridge tent in the pack. The tent is gear, not a material: it rides with the pack without using any of its room, and the pack line beside the map shows only materials. Field Notes on the settler's tile show "Tent · Packed" until it goes up. Stand on open ground (no tree, stump, rock, loose stone or logs, site, blueprint or storage area) and choose **Pitch tent** (45 min). The tent stands on that tile and blocks building there. On the tent's tile, **Build campfire** (15 min, no materials) lays a ring of stones in front of it. **Add firewood** feeds it from the pack or the split firewood on the tent's tile, and **Light campfire** sets it burning; it burns a piece a watch, as a hearth does, and glows after dusk. **Strike tent** (20 min) packs the tent again so it can be pitched elsewhere; the campfire is put out and its unburnt pieces are left on the ground. Market day also starts with the tent packed. The pitched tent and its campfire are saved with First harvest, Market day and First winter; saves from before the tent start with it in the pack.
+
+At night the settler shelters in a finished cabin or the pitched tent. Each shelter keeps warmth differently, so a finished cabin with a lit hearth stays the warmest:
+
+| Night in           | Spring, summer | Autumn       | Winter       |
+| ------------------ | -------------- | ------------ | ------------ |
+| Cabin, lit hearth  | +1 a watch     | +1 a watch   | +1, heated   |
+| Cabin, cold hearth | −2 a watch     | −2 a watch   | −2, unheated |
+| Tent, lit campfire | +1 a watch     | Holds warmth | −1, unheated |
+| Tent, no fire      | Holds warmth   | −2 a watch   | −2, unheated |
+| No shelter         | −2 a watch     | −2 a watch   | −2, unheated |
+
 ## Survive the first night
 
 1. Reserve the open ground at K4. Fell the tree at D4 and repeat-haul its four logs to K4. Work the rock and pick up two stone at E5, walk to K4 and deliver them.
@@ -78,6 +92,7 @@ To ferry several loads at once, fell the tree at D4 and choose **Repeat haul**. 
 3. **Add firewood** once, **Light hearth**, then **Wait for nightfall** while inside the cabin. With one piece burning, the low-fuel warning appears. Add the other three pieces over the four watches. Each lit watch burns one piece. Keeping warm through the fourth watch reaches **Dawn at the cabin**.
 4. Choose **Start again at daybreak**. For the wooded route, fell D4, clear its stump, gather the stone at E5, then reserve D4. Deliver the stone and pick up and deliver the logs at the footprint. Build and tend the hearth as above. The same timber travels seven loaded steps to K4 and zero to D4.
 5. For the retreat ending, finish either cabin and wait for nightfall inside with an empty hearth. Two cold watches exhaust your warmth. **Start again** restores the original clearing, tools, purse and daylight.
+6. To camp instead, choose **Pitch tent** where the settler starts at G6, then **Build campfire**. Fell D4, drag two of its logs to G6 one at a time and **Split 1 log** each time for four firewood beside the tent. **Add firewood**, **Light campfire** and **Wait for nightfall** at G6. The 1 November night is autumn: a lit campfire only holds your warmth at 3/3, so add a piece before each watch to reach **Dawn at the camp**. Without a campfire, or once it goes out, each watch costs two warmth and the second cold watch forces the retreat.
 
 ## First harvest
 
@@ -122,6 +137,8 @@ Before winter, inspect a finished pantry to see how many meals its portions prov
 **Keep winter fuel dry.** From the repository root run `npm.cmd run play`, open http://127.0.0.1:43187 and choose **First winter**. Reserve a **Covered woodpile** at H6. Fell D4, deliver two logs to H6 and finish the woodpile. Split the other two logs at D4, carry two pieces to H6 and choose **Store firewood**. Leave two pieces at D4. Rest through the rain on day six. On day seven, D4 holds one piece and H6 still holds two ordinary nights of fuel. At H6, withdraw a piece to carry to a finished cabin and add to its hearth.
 
 **Reach thaw on the harvest.** Buy a squash seed, sow at G6 on day one, and water it on each of the first four days. Use the remaining daylight to build a cabin and pantry. Harvest on day five and store at least four portions and four drinks. Split three logs and load at least five pieces into the hearth. Winter starts on day seven, 1 December, with about 9 h 30 min of daylight. Spend the four nights inside the cabin with the hearth lit. The cold spell on day eight burns two pieces. Reaching day eleven shows **Spring thaw** and offers a fresh start. For the cold retreat, stock food and water but leave the hearth empty for two consecutive winter nights.
+
+**Winter in the tent.** The tent cannot carry the settler through winter. From day seven a night in the tent counts as unheated even beside a lit campfire, which still burns its fuel. Two such nights in a row force the cold retreat, as two nights in a cabin with a cold hearth do. Before winter, nights in the tent have no warmth rules.
 
 **Reach thaw on trade.** Start a fresh First winter. Build a pantry at F6, collect two furs at I7 and sell them in town. Your purse should hold ten coins. Buy two food portions, carry them home and store them. Rest and make a second trip for two more. With four meals and two coins left, build the cabin and store four drinks. Load five firewood, light the hearth and spend each winter night in the cabin. You should reach **Spring thaw** without planting a crop.
 
