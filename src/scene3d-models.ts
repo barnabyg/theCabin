@@ -3,6 +3,7 @@ import { type Cabin, footprint } from "./cabin";
 import { Mesh, type Vertex } from "./mesh";
 import { cabinPlace, pileSpot } from "./cabin-layout";
 import { geometryOf } from "./scene3d-common";
+import { foliageAtlas } from "./scene3d-foliage";
 import { plans } from "./outbuilding";
 import type { Plot } from "./world";
 
@@ -51,7 +52,8 @@ export const detailMaterial = new THREE.MeshLambertMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
 });
-detailMaterial.onBeforeCompile = (shader) => {
+/** Snow, rain and cold on a model material's diffuse colour. */
+function wearLook(shader: THREE.WebGLProgramParametersWithUniforms) {
   Object.assign(shader.uniforms, modelLook);
   shader.vertexShader = shader.vertexShader
     .replace(
@@ -87,12 +89,31 @@ if (modelSnow > 0.0) {
 diffuseColor.rgb *= 1.0 - modelWet * 0.28;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
     );
-};
+}
+detailMaterial.onBeforeCompile = wearLook;
+/**
+ * Pine needle cards: the foliage atlas, cut out where it is transparent, tinted by vertex
+ * colour, and dressed for the season like the rest of the model.
+ */
+export const needleMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  side: THREE.DoubleSide,
+  map: foliageAtlas(),
+  alphaTest: 0.42,
+});
+needleMaterial.onBeforeCompile = wearLook;
+/** The materials for a model's geometry: its faces, then any foliage cards. */
+export function modelMaterials(
+  geometry: THREE.BufferGeometry,
+  faces: THREE.Material = detailMaterial,
+) {
+  return geometry.groups.length ? [faces, needleMaterial] : faces;
+}
 export function detailed(
   geometry: THREE.BufferGeometry,
   material: THREE.Material = detailMaterial,
 ) {
-  const object = new THREE.Mesh(geometry, material);
+  const object = new THREE.Mesh(geometry, modelMaterials(geometry, material));
   object.castShadow = object.receiveShadow = true;
   return object;
 }
@@ -333,10 +354,28 @@ const pineGreens = [
   [0x2f5a4d, 0x3c6957, 0x497961, 0x5a896a, 0x6e9a72],
   [0x31533f, 0x3d6249, 0x4a7153, 0x5b805d, 0x6c8f66],
 ];
+/** Turn `v` about the unit axis `k` by `angle` (Rodrigues). */
+function rotateAbout(v: Vertex, k: Vertex, angle: number): Vertex {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  const cross: Vertex = [
+    k[1] * v[2] - k[2] * v[1],
+    k[2] * v[0] - k[0] * v[2],
+    k[0] * v[1] - k[1] * v[0],
+  ];
+  const dot = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+  return [0, 1, 2].map((i) => v[i] * c + cross[i] * s + k[i] * dot * (1 - c)) as Vertex;
+}
+const unit = (v: Vertex): Vertex => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
 /**
- * A pine about a tile tall: a bare foot, then drooping tiers of ridged needle sprays with a
- * darker, shorter layer tucked between them, ragged at the edge and ending in a leader.
- * `low` keeps the outline with fewer tiers of plain sprays.
+ * A pine about a tile tall. A bare foot, then whorls of branches: each a thin limb from the
+ * trunk carrying crossed needle cards that droop towards the tip, over a darker solid core
+ * of sprays so the crown never looks hollow, ending in a leader. `low` keeps the outline
+ * with fewer whorls of solid sprays and no cards.
  */
 export function pine3d(x: number, z: number, variation: number, detail: TreeDetail = "full") {
   const mesh = new Mesh();
@@ -348,66 +387,88 @@ export function pine3d(x: number, z: number, variation: number, detail: TreeDeta
   const green = (index: number, f: number) =>
     shade(greens[Math.max(0, Math.min(4, index))], f + random() * 0.14);
   const turn = variation * 0.7;
-  const tiers = full ? 7 : 4;
+  const tiers = full ? 8 : 4;
   let top = 0;
   for (let tier = 0; tier < tiers; tier++) {
     const t = tier / (tiers - 1);
     const base = (0.24 + t * 0.78 + (random() - 0.5) * 0.03) * size;
-    const rise = (full ? 0.28 - t * 0.08 : 0.44 - t * 0.14) * size;
+    const rise = (full ? 0.26 - t * 0.08 : 0.44 - t * 0.14) * size;
     const apex: Vertex = [x, base + rise, z];
     top = Math.max(top, apex[1]);
-    const radius = (0.47 - t * 0.33) * (0.92 + random() * 0.16) * size;
-    const n = full ? Math.round(11 - t * 6) : Math.round(9 - t * 4);
+    const radius = (0.5 - t * 0.36) * (0.92 + random() * 0.16) * size;
+    const n = full ? Math.round(10 - t * 5) : Math.round(7 - t * 3);
     const shift = turn + tier * 0.9 + random();
     const shade0 = Math.round(t * 3);
+    const centre: Vertex = [x, base + rise * 0.3, z];
     for (let i = 0; i < n; i++) {
       const a = shift + (i * 2 * Math.PI) / n + (random() - 0.5) * 0.35;
       // A ragged edge: most branches near the tier's reach, the odd one long or short.
       const odd = random();
-      const reach = radius * (odd < 0.12 ? 1.2 : odd > 0.9 ? 0.72 : 0.86 + random() * 0.2);
+      const reach = radius * (odd < 0.12 ? 1.18 : odd > 0.9 ? 0.74 : 0.86 + random() * 0.2);
       const at = (angle: number, r: number, y: number): Vertex => [
         x + Math.cos(angle) * r,
         y,
         z + Math.sin(angle) * r,
       ];
-      const tip = at(a, reach, base - (0.04 + random() * 0.07) * size);
-      // Along the branch from the apex, the spine rides up and the sides hang below it.
-      const along = (f: number) => apex[1] + (tip[1] - apex[1]) * f;
-      const width = Math.PI / n;
-      const left = at(a - width, reach * 0.52, along(0.5) - 0.025 * size);
-      const right = at(a + width, reach * 0.52, along(0.5) - 0.025 * size);
+      const droop = (0.05 + random() * 0.08) * size;
+      const tip = at(a, reach, base - droop);
       const index = shade0 + (random() < 0.35 ? 1 : 0);
-      if (full) {
-        const spine = at(a, reach * 0.58, along(0.58) + 0.06 * size);
-        mesh.face(green(index, 0.84), [apex, left, spine]);
-        mesh.face(green(index, 1), [apex, spine, right]);
-        // Fresh, paler needles towards the tip.
-        mesh.face(green(index + 2, 0.86), [left, tip, spine]);
-        mesh.face(green(index + 1, 1.06), [spine, tip, right]);
-      } else {
-        mesh.face(green(index, 0.92), [apex, left, tip]);
-        mesh.face(green(index, 1.06), [apex, tip, right]);
-      }
-    }
-    if (!full) continue;
-    // A darker, shorter layer of needles between the sprays gives the tier its depth.
-    const inner = Math.ceil(n / 2);
-    for (let i = 0; i < inner; i++) {
-      const a = shift + ((i + 0.5) * 2 * Math.PI) / inner + (random() - 0.5) * 0.3;
-      const reach = radius * (0.58 + random() * 0.16);
-      const low: Vertex = [x + Math.cos(a) * reach, base + rise * 0.22, z + Math.sin(a) * reach];
-      const side = (da: number): Vertex => [
-        x + Math.cos(a + da) * reach * 0.45,
-        base + rise * 0.5,
-        z + Math.sin(a + da) * reach * 0.45,
+
+      // The core: a darker, shorter spray filling the space behind the cards.
+      const coreReach = reach * (full ? 0.72 : 1);
+      const coreTip = at(a, coreReach, base - droop * 0.6);
+      const width = Math.PI / n;
+      const side = (da: number): Vertex => at(a + da, coreReach * 0.55, base + rise * 0.35);
+      mesh.face(green(full ? index - 1 : index, full ? 0.66 : 0.92), [apex, side(-width), coreTip]);
+      mesh.face(green(full ? index - 1 : index, full ? 0.76 : 1.06), [apex, coreTip, side(width)]);
+
+      // Software WebGL pays heavily for cut-out cards, so `low` keeps to the solid sprays.
+      if (!full) continue;
+      // The branch: from the whorl on the trunk out to the tip, bowing up a little first.
+      const root: Vertex = [x, base + rise * 0.45, z];
+      const along = (f: number, lift: number): Vertex => {
+        const p = lerp(root, tip, f);
+        return [p[0], p[1] + lift * Math.sin(f * Math.PI) * size, p[2]];
+      };
+      limb(mesh, root, along(0.92, 0.02), 0.014 * size, 0x5e4330);
+      const dir = unit(add(tip, root, -1));
+      const flat: Vertex = [-Math.sin(a), 0, Math.cos(a)];
+      const w = reach * 0.62;
+      const past: Vertex = add(tip, dir, reach * 0.08);
+      const spine: Vertex[] = [
+        along(0.12, 0.02),
+        along(0.55, 0.04),
+        [past[0], past[1] - 0.02 * size, past[2]],
       ];
-      const width = (Math.PI * 1.3) / inner;
-      mesh.face(green(shade0 - 1, 0.78), [apex, side(-width), low]);
-      mesh.face(green(shade0 - 1, 0.9), [apex, low, side(width)]);
+      const widths = [w * 0.5, w, w * 0.62];
+      mesh.card("needles", green(index + 1, 1.3), spine, flat, widths, centre);
+      // A crossed card, turned about the branch, gives the bough its thickness.
+      const crossed = rotateAbout(flat, dir, 1.2 + (random() - 0.5) * 0.4);
+      mesh.card(
+        "needles",
+        green(index, 1.18),
+        spine,
+        crossed,
+        widths.map((v) => v * 0.72),
+        centre,
+      );
+      // A side spray hangs from midway, down and out.
+      const from = along(0.45, 0.03);
+      const sa = a + (random() < 0.5 ? -1 : 1) * (0.35 + random() * 0.25);
+      const hang = at(sa, reach * 0.95, base - droop - (0.06 + random() * 0.06) * size);
+      const hangDir = unit(add(hang, from, -1));
+      mesh.card(
+        "needles",
+        green(index + 1, 1.22),
+        [from, lerp(from, hang, 0.55), hang],
+        unit([-hangDir[2], 0, hangDir[0]]),
+        [w * 0.35, w * 0.6, w * 0.42],
+        centre,
+      );
     }
   }
-  // The leader: a thin spire above the top tier.
-  const leader: Vertex = [x, top + 0.13 * size, z];
+  // The leader: a thin spire above the top whorl, tufted with two crossed cards.
+  const leader: Vertex = [x, top + 0.14 * size, z];
   for (let i = 0; i < (full ? 3 : 2); i++) {
     const a = turn + (i * 2 * Math.PI) / 3;
     const foot = (da: number): Vertex => [
@@ -416,6 +477,20 @@ export function pine3d(x: number, z: number, variation: number, detail: TreeDeta
       z + Math.sin(a + da) * 0.05 * size,
     ];
     mesh.face(green(4, 0.9), [foot(0), foot((2 * Math.PI) / 3), leader]);
+  }
+  for (let k = 0; k < (full ? 2 : 0); k++) {
+    const a = turn + (k * Math.PI) / 2;
+    mesh.card(
+      "needles",
+      green(4, 1.25),
+      [
+        [x, top - 0.12 * size, z],
+        [x, leader[1] + 0.03 * size, z],
+      ],
+      [Math.cos(a), 0, Math.sin(a)],
+      [0.16 * size, 0.07 * size],
+      [x, top - 0.1 * size, z],
+    );
   }
   return mesh;
 }
@@ -498,6 +573,31 @@ function leafMass(
 }
 
 /**
+ * Leaf cards bursting from a leaf mass: each a cluster of the atlas's leaves, turned at
+ * random about its own line out from the mass, so the crown's edge is all leaves.
+ */
+function leafCards(
+  crown: Mesh,
+  centre: Vertex,
+  size: number,
+  count: number,
+  random: () => number,
+  middle: Vertex,
+) {
+  for (let k = 0; k < count; k++) {
+    // Outwards from the mass, more to the sides and top than underneath.
+    const a = random() * Math.PI * 2,
+      up = random() * 1.5 - 0.45;
+    const dir = unit([Math.cos(a), up, Math.sin(a)]);
+    const across = rotateAbout(unit([-dir[2], 0, dir[0]]), dir, (random() - 0.5) * 2.4);
+    const from = add(centre, dir, size * 0.15),
+      to = add(centre, dir, size * (1.6 + random() * 0.5));
+    const tone = shade(random() < 0.25 ? 0xf2f6d8 : 0xffffff, 1.05 + random() * 0.3);
+    crown.card("leaves", tone, [from, to], across, [size * 1.5, size * 2], middle);
+  }
+}
+
+/**
  * A broadleaf tree for the surrounding forest. The wood is a trunk that forks into limbs
  * and twigs, bare in winter; the crown is apart, a cluster of leaf masses over the limbs.
  */
@@ -507,6 +607,13 @@ export function broadleaf(seed: number, detail: TreeDetail = "full") {
   const wood = new Mesh();
   const crown = new Mesh();
   const height = 0.95 + random() * 0.3;
+  const middle: Vertex = [0, height * 0.85, 0];
+  // Each leaf mass is the crown's shaded inner volume, with leaf cards bursting from it.
+  const mass = (centre: Vertex, width: number, h: number, r: () => number, depth: number) => {
+    if (!full) return leafMass(crown, centre, width, h, r, depth);
+    leafMass(crown, centre, width * 0.62, h * 0.62, r, depth + 2);
+    leafCards(crown, centre, width, 11, r, middle);
+  };
   const bark = 0x857a6c;
   trunk(wood, 0, 0, 0.06, height * 0.86, seed, bark, detail);
   const limbs = full ? 5 : 4;
@@ -523,30 +630,40 @@ export function broadleaf(seed: number, detail: TreeDetail = "full") {
     ];
     limb(wood, from, to, 0.026, shade(bark, 0.9), 0.009);
     // Twigs fork from the end of each limb.
-    for (let k = 0; k < (full ? 2 : 1); k++) {
-      const ta = a + (k ? 0.5 : -0.5) + (random() - 0.5) * 0.3;
+    for (let k = 0; k < (full ? 3 : 1); k++) {
+      const ta = a + (k - (full ? 1 : 0)) * 0.55 + (random() - 0.5) * 0.3;
       const twig: Vertex = [
         to[0] + Math.cos(ta) * 0.13,
         to[1] + 0.08 + random() * 0.08,
         to[2] + Math.sin(ta) * 0.13,
       ];
       limb(wood, to, twig, 0.009, shade(bark, 0.82));
+      // Fine twigs fan from each twig's end, the tracery a bare winter crown shows.
+      if (full)
+        for (let f = 0; f < 3; f++) {
+          const fa = ta + (f - 1) * 0.7 + (random() - 0.5) * 0.4;
+          const fine: Vertex = [
+            twig[0] + Math.cos(fa) * (0.06 + random() * 0.04),
+            twig[1] + 0.04 + random() * 0.06,
+            twig[2] + Math.sin(fa) * (0.06 + random() * 0.04),
+          ];
+          limb(wood, twig, fine, 0.004, shade(bark, 0.78));
+        }
       // In full detail a smaller mass hangs on the first twig, breaking up the outline.
       if (full && k === 0) {
         const s = 0.11 + random() * 0.04;
-        leafMass(crown, [twig[0] * 1.1, twig[1], twig[2] * 1.1], s, s * 0.8, random, 0);
+        mass([twig[0] * 1.1, twig[1], twig[2] * 1.1], s, s * 0.8, random, 0);
       }
     }
     const size = 0.16 + random() * 0.06;
-    leafMass(crown, [to[0] * 1.15, to[1] + 0.08, to[2] * 1.15], size, size * 0.78, random, 0);
+    mass([to[0] * 1.15, to[1] + 0.08, to[2] * 1.15], size, size * 0.78, random, 0);
   }
   // A mass at the top and, in full detail, lower ones between the limbs for a ragged hem.
-  leafMass(crown, [0, height * 0.98, 0], 0.24, 0.2, random, 0);
+  mass([0, height * 0.98, 0], 0.24, 0.2, random, 0);
   if (full)
     for (let k = 0; k < 2; k++) {
       const a = turn + Math.PI / limbs + k * Math.PI + (random() - 0.5) * 0.5;
-      leafMass(
-        crown,
+      mass(
         [Math.cos(a) * 0.2, height * (0.7 + random() * 0.08), Math.sin(a) * 0.2],
         0.17,
         0.13,
