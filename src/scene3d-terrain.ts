@@ -34,7 +34,6 @@ export function buildTerrain(
     scene.add(hill);
   }
 
-
   // The forest around the clearing: a few pine and broadleaf shapes, each drawn once for
   // every tree that uses it, turned, scaled and tinted per tree.
   // `s` is the height scale and `w` the spread, both relative to a clearing pine.

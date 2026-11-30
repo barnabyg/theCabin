@@ -106,10 +106,7 @@ export function startLabels(terrain: HTMLElement, places: { text: string; tile: 
     for (const [element, at] of pins) {
       projected.copy(at).applyMatrix4(seen);
       // Points behind the camera project beyond the far plane.
-      const off =
-        projected.z > 1 ||
-        Math.abs(projected.x) > 1.15 ||
-        Math.abs(projected.y) > 1.15;
+      const off = projected.z > 1 || Math.abs(projected.x) > 1.15 || Math.abs(projected.y) > 1.15;
       element.style.display = off ? "none" : "";
       if (off) continue;
       element.style.left = `${(((projected.x + 1) / 2) * width).toFixed(1)}px`;
