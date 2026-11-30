@@ -44,7 +44,7 @@ test("recover after missing a winter meal and drink by bringing both back to the
   await expect(page.locator("#night")).toContainText("2 drinks");
   await walkTo(page, "K4");
   await rest(page);
-  await expect(page.locator("#calendar")).toContainText("Day 94");
+  await expect(page.locator("#calendar")).toContainText(`Day ${day.winter + 2}`);
   await expect(page.locator("#night")).toContainText("1 meal");
   await expect(page.locator("#night")).toContainText("1 drink");
   await expect(page.locator("#night")).not.toContainText("Hungry");

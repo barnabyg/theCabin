@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { action, walkTo } from "./controls";
 import {
+  day,
   editSave,
   finishedCabin,
   finishedPantry,
@@ -46,7 +47,7 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
   // The cabin, water and firewood come from an edited save on the last autumn day.
   await editSave(page, ({ market }) => {
     const home = market.homestead;
-    setDay(home, 91);
+    setDay(home, day.winter - 1);
     finishedCabin(home, 22, true);
     const pantry = plotAt(home, "F6").site;
     if (pantry) pantry.water = 21;

@@ -27,14 +27,15 @@ export interface Growing {
 }
 export const springGrowing: Growing = { crops };
 /**
- * First winter's autumn garden. Autumn turnips sown in late summer take about 60 days, and a
- * 2 m bed gives about 16 kg of roots: eight winter meals. A watering and weeding keeps the bed
- * growing for a week. Winter squash needs about 100 frost-free days, more than an autumn sowing
- * gets, so the merchant sells none; the rule only grows squash carried over from older saves.
+ * First winter's autumn garden. An early turnip sown in mid-October takes about 45 days, so a
+ * bed sown in the campaign's first week can be lifted before 1 December, and a 2 m bed gives
+ * about 16 kg of roots: eight winter meals. A watering and weeding keeps the bed growing for a
+ * week. Winter squash needs about 100 frost-free days, more than an autumn sowing gets, so the
+ * merchant sells none; the rule only grows squash carried over from older saves.
  */
 export const autumnGrowing: Growing = {
   crops: {
-    turnip: { name: "Turnip", days: 60, yield: 8 },
+    turnip: { name: "Turnip", days: 45, yield: 8 },
     squash: { name: "Squash", days: 100, yield: 12 },
   },
   moistDays: 7,

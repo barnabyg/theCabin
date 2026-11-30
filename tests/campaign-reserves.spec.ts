@@ -34,7 +34,7 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
       await action(page, /^Store firewood/);
     }
   }
-  await expect(page.locator("#calendar")).toContainText("Summer · Day 1");
+  await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
   await expect(reserves).toContainText("2 meals");
   await expect(reserves).toContainText("Covered woodpiles · 4 pieces · 4 ordinary nights");
   await expect(page.locator("#inspect")).toContainText("4 pieces · 4 ordinary nights");
