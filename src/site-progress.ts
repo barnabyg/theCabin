@@ -1,6 +1,7 @@
 import { buildingMaterials, cabinStageCount, siteCleared, type Cabin } from "./cabin";
 import type { Vertex } from "./mesh";
-import { plans, type Outbuilding } from "./outbuilding";
+import { sitePlan, type Outbuilding } from "./outbuilding";
+import { hoursDone } from "./work";
 import { COLS, coordinate, type Homestead } from "./world";
 
 // A small label over each reserved site: its next stage's materials delivered against needed,
@@ -39,10 +40,13 @@ export function cabinProgress(game: Homestead, cabin: Cabin): Progress | undefin
 
 function outbuildingProgress(site: Outbuilding, index: number): Progress | undefined {
   if (site.complete) return;
-  const { material, amount } = plans[site.kind];
+  const { material, amount, minutes } = sitePlan(site);
+  const ready = readiness(site.delivered >= amount, true);
+  // A realistic site, once supplied, counts its hours done against hours needed.
+  const work = ready && site.rules ? hoursDone(site.worked ?? 0, minutes) : ready;
   return {
     at: [(index % COLS) + 0.5, 0.75, Math.floor(index / COLS) + 0.5],
-    text: readiness(site.delivered >= amount, true) ?? `${site.delivered}/${amount} ${material}`,
+    text: work ?? `${site.delivered}/${amount} ${material}`,
     share: site.delivered / amount,
   };
 }

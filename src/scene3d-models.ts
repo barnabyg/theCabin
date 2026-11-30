@@ -167,7 +167,11 @@ export function log3d(
   if (ends[1]) endCap(mesh, end, centre(length), axis);
 }
 
-/** Up to four logs laid in pairs. */
+/**
+ * Logs laid in pairs, four on the ground and two more stacked in the grooves above. A larger pile,
+ * such as 30 logs for a realistic cabin stage, draws as these six, so it stays cheap; labels give
+ * the count.
+ */
 export function logPile3d(
   mesh: Mesh,
   x: number,
@@ -177,11 +181,14 @@ export function logPile3d(
   seed: number,
   alongX = false,
 ) {
-  for (let j = 0; j < Math.min(4, count); j++) {
-    const across = 0.09 + (j % 2) * 0.13,
-      along = 0.05 + Math.floor(j / 2) * 0.18;
-    if (alongX) log3d(mesh, x + along - 0.16, z + across - 0.15, floor, 0.32, 0.06, true, seed + j);
-    else log3d(mesh, x + across, z + along, floor, 0.32, 0.06, false, seed + j);
+  for (let j = 0; j < Math.min(6, count); j++) {
+    // The top tier rests between the two logs of each pair below it.
+    const top = j >= 4;
+    const across = top ? 0.155 : 0.09 + (j % 2) * 0.13,
+      along = 0.05 + Math.floor((top ? (j - 4) * 2 : j) / 2) * 0.18,
+      base = floor + (top ? 0.1 : 0);
+    if (alongX) log3d(mesh, x + along - 0.16, z + across - 0.15, base, 0.32, 0.06, true, seed + j);
+    else log3d(mesh, x + across, z + along, base, 0.32, 0.06, false, seed + j);
   }
 }
 
@@ -364,15 +371,17 @@ export function rock3d(
   }
 }
 
+/** Up to three stones on the ground, and a fourth on top of a larger pile. */
 function stonePile3d(mesh: Mesh, x: number, z: number, floor: number, count: number, seed: number) {
-  for (const [i, [dx, dz, r]] of [
-    [-0.14, 0.05, 0.19],
-    [0.13, 0.09, 0.15],
-    [0.04, -0.16, 0.12],
+  for (const [i, [dx, dz, r, lift]] of [
+    [-0.14, 0.05, 0.19, 0],
+    [0.13, 0.09, 0.15, 0],
+    [0.04, -0.16, 0.12, 0],
+    [-0.02, 0.02, 0.12, 0.07],
   ]
     .slice(0, count)
     .entries())
-    rock3d(mesh, x + dx, z + dz, floor, r * 0.8, r * 0.42, r * 0.62, seed + i * 7, 0x8d9387);
+    rock3d(mesh, x + dx, z + dz, floor + lift, r * 0.8, r * 0.42, r * 0.62, seed + i * 7, 0x8d9387);
 }
 
 // --- Trees --------------------------------------------------------------------------------------

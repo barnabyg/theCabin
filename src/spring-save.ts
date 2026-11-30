@@ -6,10 +6,12 @@ import {
   fixedObstruction,
   footprintTiles,
   recipe,
+  recipeFor,
   type Facing,
 } from "./cabin";
+import { restoreRules, savedRules } from "./rules";
 import { crops } from "./garden";
-import { plans } from "./outbuilding";
+import { plans, sitePlan } from "./outbuilding";
 import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
 import { Hearth } from "./night";
@@ -36,6 +38,8 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
   return {
     version: 2,
     spring: { day: spring.day, seeds: spring.seeds },
+    // The recipe new buildings follow. Saves without it were made under the quick rules.
+    rules: savedRules(game.rules),
     position: game.position,
     selected: game.selected,
     daylight: game.daylight,
@@ -48,9 +52,11 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
     load: game.load,
-    cabins: game.cabins.map(({ origin, facing, delivered, stage, worked, hearth }) => ({
+    cabins: game.cabins.map(({ origin, facing, rules, delivered, stage, worked, hearth }) => ({
       origin,
       facing,
+      // A cabin saved without rules was begun under the quick rules, and stays quick.
+      rules: savedRules(rules),
       delivered,
       stage,
       // Minutes worked on the next stage. Saves made before resumable work have none.
@@ -125,7 +131,11 @@ function restorePlot(plot: Plot): Plot {
   } else if (site) {
     if (
       !Object.hasOwn(plans, site.kind) ||
-      !count(site.delivered, plans[site.kind].amount) ||
+      (site.rules !== undefined && site.rules !== "realistic") ||
+      !count(site.delivered, sitePlan(site).amount) ||
+      // Only realistic sites keep partial work, and it falls short of the whole.
+      (site.worked !== undefined &&
+        (!site.rules || !site.worked || !count(site.worked, sitePlan(site).minutes - 1))) ||
       typeof site.complete !== "boolean" ||
       (site.kind !== "Well" && !count(site.stored)) ||
       (site.kind === "Pantry" && site.water !== undefined && !count(site.water))
@@ -193,6 +203,7 @@ export function restoreSpring(
   const spring = new Spring(lastDay);
   spring.day = data.spring.day;
   spring.seeds = data.spring.seeds;
+  game.rules = restoreRules(data.rules);
   game.position = data.position;
   game.selected = data.selected;
   game.daylight = restoreDaylight(data, almanac);
@@ -201,6 +212,7 @@ export function restoreSpring(
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {
     const facing = restoreFacing(record.facing);
+    const rules = restoreRules(record.rules);
     const size = cabinSize(facing);
     if (
       !validPosition(record.origin) ||
@@ -208,14 +220,14 @@ export function restoreSpring(
         x: record.origin.x + size.width - 1,
         y: record.origin.y + size.height - 1,
       }) ||
-      !count(record.delivered.logs, recipe.logs) ||
-      !count(record.delivered.stone, recipe.stone) ||
+      !count(record.delivered.logs, recipeFor(rules).logs) ||
+      !count(record.delivered.stone, recipeFor(rules).stone) ||
       !count(record.stage, data.version === 1 ? 3 : cabinStageCount) ||
       !count(record.hearth.fuel) ||
       typeof record.hearth.lit !== "boolean"
     )
       throw Error("Invalid cabin");
-    const cabin = new Cabin(record.origin, facing);
+    const cabin = new Cabin(record.origin, facing, rules);
     cabin.delivered = record.delivered;
     // Released v1 saves numbered the finished roof and hearth as stage three.
     cabin.stage = data.version === 1 && record.stage === 3 ? cabinStageCount : record.stage;

@@ -1,6 +1,7 @@
 import { blockedSummary, obstructions, singleTile } from "./cabin";
 import { gardenMinutes } from "./build-bar";
-import { plans } from "./outbuilding";
+import { planFor } from "./outbuilding";
+import { clockHours } from "./work";
 import { button, needsTime, paragraph } from "./ui";
 import { distance, stockLabel, type Homestead } from "./world";
 
@@ -11,9 +12,14 @@ export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () =
   menu.dataset.blocked = blocked.join(" / ");
   if (game.planKind !== "Garden") {
     const kind = game.planKind;
-    const plan = plans[kind];
+    const plan = planFor(kind, game.rules);
     paragraph(menu, `${kind} · 1 tile · ${plan.purpose}`);
-    paragraph(menu, `Recipe · ${plan.amount} ${plan.material} · Held · ${stockLabel(game.load)}`);
+    // Realistic outbuildings take hours of work, so their recipe gives them.
+    const hours = game.rules === "realistic" ? ` · ${clockHours(plan.minutes)} h of work` : "";
+    paragraph(
+      menu,
+      `Recipe · ${plan.amount} ${plan.material}${hours} · Held · ${stockLabel(game.load)}`,
+    );
     paragraph(
       menu,
       `Delivered · 0 ${plan.material} · Outstanding · ${plan.amount} ${plan.material}`,
@@ -24,7 +30,8 @@ export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () =
       `Reserve ${kind.toLowerCase()}`,
       () => {
         const building = kind === "Well" ? { kind } : { kind, stored: 0 };
-        game.plot(p).site = { ...building, delivered: 0, complete: false };
+        const rules = game.rules === "realistic" ? { rules: game.rules } : {};
+        game.plot(p).site = { ...building, delivered: 0, complete: false, ...rules };
         game.selected = { ...p };
         game.planning = false;
         render();

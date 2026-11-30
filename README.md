@@ -151,6 +151,25 @@ Before winter, inspect a finished pantry to see how many meals its portions prov
 
 Both routes have been played through with the same prices, daylight and weather. The existing costs let the harvest route trade daily watering for fewer road trips and let the trade route skip growing time by spending more daylight hauling. The last autumn day now warns about a missing first meal or drink while the whole day remains at dawn. The ten days fall on 20 April, 10 and 31 May, 21 June, 25 July, 1 October and 1, 8, 15 and 21 December 1750, and each lasts from that date's sunrise to sunset, from about 14 h 40 min at midsummer to 9 h 20 min at midwinter. The longer days make the campaign easier than when every day had six hours and every winter day three; the rules are otherwise unchanged. One missed winter ration or unheated night leaves time to recover. A second consecutive miss of the same kind forces retreat.
 
+## Realistic building rules
+
+Every scenario still builds to the quick recipe above. Add `?rules=realistic` to the address (for example http://127.0.0.1:43187/?scenario=harvest&rules=realistic) to build new cabins and outbuildings to the realistic recipe instead. It follows the lone-settler research in `docs/research/lone-settler-labour.md`, with the researched hours scaled by 0.55 (`realisticScale` in `src/rules.ts`), so a cabin takes about 267 h of work. Materials are cumulative, as each stage's delivered totals.
+
+| Building                 | Work    | Materials (total) |
+| ------------------------ | ------- | ----------------- |
+| Set footings and sills   | 22:00 h | 4 logs, 6 stone   |
+| Raise wall posts         | 49:30 h | 16 logs, 6 stone  |
+| Frame and shingle roof   | 90:45 h | 30 logs, 6 stone  |
+| Daub joints and fit door | 74:15 h | 40 logs, 6 stone  |
+| Build hearth and chimney | 30:15 h | 40 logs, 20 stone |
+| Well                     | 33:00 h | 4 stone           |
+| Pantry                   | 22:00 h | 6 logs            |
+| Covered woodpile         | 8:15 h  | 3 logs            |
+
+Each stage and outbuilding is worked an hour at a time or until dusk, and the hours done stay with it through rest and saving. The build bar, build menu, Field Notes and site labels show the realistic needs and hours. A save records the rules, so a realistic game resumes realistic without the switch. Saves without them, and every cabin or outbuilding begun under the quick recipe, stay quick. The map's 37 trees give 74 logs, so the cabin's 40 logs leave enough for firewood and outbuildings. Later tickets move the scenarios onto the realistic rules and then retire the quick recipe.
+
+To try it, open First harvest with `?rules=realistic`, choose **Build menu** and check that the Cabin card reads "Recipe · 40 logs, 20 stone · 267 h". Reserve the cabin at K4 and deliver a log: its label should read "Stage 1/5 · 1/4 logs · 0/6 stone".
+
 ## Verify
 
 From the repository root, run these commands in PowerShell:

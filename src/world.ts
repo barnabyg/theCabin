@@ -3,6 +3,7 @@ import { Tent, tentJobs } from "./tent";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
 import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } from "./cabin";
+import type { Rules } from "./rules";
 
 import { splitJobs } from "./firewood";
 import { gatherStoneJob, plantEdges } from "./woodlot";
@@ -218,6 +219,8 @@ export class Homestead {
     stock: freshStock(),
   }));
   cabins: Cabin[] = [];
+  /** The recipe new cabins and outbuildings are built to. Each keeps the rules it began under. */
+  rules: Rules = "quick";
   preview: Point = { ...startSite };
   planning = false;
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
@@ -261,7 +264,7 @@ export class Homestead {
         : obstructions(this, this.preview, size).length
     )
       return;
-    this.cabins.push(new Cabin({ ...this.preview }, this.planFacing));
+    this.cabins.push(new Cabin({ ...this.preview }, this.planFacing, this.rules));
     this.selected = { ...this.preview };
     this.planning = false;
     this.message = "Cabin footprint reserved.";

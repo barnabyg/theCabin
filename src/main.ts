@@ -38,7 +38,8 @@ import {
   nearestStorage,
   siteCleared,
   buildingMaterials,
-  recipe,
+  cabinMinutes,
+  recipeFor,
   blockedSummary,
   obstructions,
   obstructionAt,
@@ -61,6 +62,7 @@ import {
   type Point,
 } from "./world";
 import { gravel } from "./woodlot";
+import { requestedRules } from "./rules";
 import { hoursDone } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
@@ -79,6 +81,9 @@ const almanac = campaign
       ? harvestAlmanac
       : nightAlmanac;
 const game = trader?.game ?? session?.game ?? freshHomestead();
+// `?rules=realistic` builds new buildings to the realistic recipe. Without it, a resumed game
+// keeps the rules it was saved with. Buildings already begun always keep theirs.
+if (requestedRules(location.search)) game.rules = "realistic";
 // A fresh clearing starts at sunrise on the scenario's first date.
 function freshHomestead() {
   const fresh = new Homestead();
@@ -356,7 +361,7 @@ function tileJobs() {
   if (here && campaign) jobs.push(...storeDrinkingWater(game));
   if (here && trader) jobs.push(...trader.jobs());
   if (here && plot.site && plot.site.kind !== "Garden")
-    jobs.push(...buildingJobs(plot.site, game.load));
+    jobs.push(...buildingJobs(plot.site, game.load, game.daylight));
   return jobs;
 }
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
@@ -416,7 +421,11 @@ function renderMenu() {
   h.textContent = "Cabin & stone hearth";
   menu.append(h);
   paragraph(menu, "Shelter for the night. The hearth burns split firewood.");
-  paragraph(menu, `Recipe · ${recipe.logs} logs, ${recipe.stone} stone`);
+  const recipe = recipeFor(game.rules);
+  // Realistic cabins take weeks, so their recipe gives the hours of work too.
+  const hours =
+    game.rules === "realistic" ? ` · ${Math.round(cabinMinutes(game.rules) / 60)} h of work` : "";
+  paragraph(menu, `Recipe · ${recipe.logs} logs, ${recipe.stone} stone${hours}`);
   paragraph(menu, `Held · ${stockLabel(game.load)}`);
   paragraph(
     menu,
@@ -647,7 +656,8 @@ function render() {
     for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
   if (plan) {
     paragraph(info, plan.progress);
-    if (plan.worked && plan.nextStage)
+    // A realistic stage takes days, so its hours show from the start.
+    if ((plan.worked || plan.rules === "realistic") && plan.nextStage)
       paragraph(info, `${plan.nextStage.label} · ${plan.stageWork} worked`);
     if (plan.complete)
       paragraph(
