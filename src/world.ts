@@ -269,7 +269,7 @@ export class Homestead {
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
-    if (plan) jobs.push(...plan.jobs(this.load, siteCleared(this, plan)));
+    if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
     jobs.push(...splitJobs(this.load, tile.stock));
     return jobs;

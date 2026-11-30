@@ -17,7 +17,9 @@ type CabinStep = { note: string; job?: Job };
 
 export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const stage = cabin.nextStage;
-  const build = cabin.buildJob();
+  // Work an hour at a time, or what daylight allows when the hour no longer fits before dusk.
+  const builds = cabin.buildJobs(game.daylight);
+  const build = builds.find((job) => job.minutes <= game.daylight) ?? builds[0];
   if (!stage || !build) return { note: "Your cabin is built and the stone hearth is ready." };
 
   const site = cabin.contains(game.position) ? game.position : cabin.deliverySpot;

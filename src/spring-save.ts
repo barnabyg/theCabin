@@ -40,11 +40,13 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
     load: game.load,
-    cabins: game.cabins.map(({ origin, facing, delivered, stage, hearth }) => ({
+    cabins: game.cabins.map(({ origin, facing, delivered, stage, worked, hearth }) => ({
       origin,
       facing,
       delivered,
       stage,
+      // Minutes worked on the next stage. Saves made before resumable work have none.
+      progress: worked as number | undefined,
       hearth,
     })),
     haul:
@@ -158,6 +160,10 @@ export function restoreSpring(data: ReturnType<typeof snapshot>, lastDay = sprin
     cabin.delivered = record.delivered;
     // Released v1 saves numbered the finished roof and hearth as stage three.
     cabin.stage = data.version === 1 && record.stage === 3 ? cabinStageCount : record.stage;
+    // Partial work must fall short of its stage, so a finished cabin has none.
+    const worked = record.progress ?? 0;
+    if (!count(worked, (cabin.nextStage?.minutes ?? 1) - 1)) throw Error("Invalid cabin");
+    cabin.worked = worked;
     Object.assign(cabin.hearth, record.hearth);
     return cabin;
   });

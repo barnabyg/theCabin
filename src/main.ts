@@ -490,8 +490,10 @@ function renderCabinGuide() {
     (cabin.complete && !cabin.contains(game.selected));
   if (!cabin || guide.hidden) return;
   element("cabin-stage").dataset.origin = coordinate(cabin.origin);
+  // Once the stage has its materials and a clear site, count its hours done against needed.
+  const work = cabin.stageSupplied && siteCleared(game, cabin) ? ` · ${cabin.stageWork}` : "";
   element("cabin-stage").textContent =
-    `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}`}`;
+    `Cabin · ${cabin.complete ? "Complete" : `Stage ${cabin.stage + 1} of ${cabinStageCount}${work}`}`;
   element("cabin-heading").textContent = cabin.nextStage?.label ?? "Cabin complete";
   if (!siteCleared(game, cabin)) {
     // A blueprint reserved over trees or rock waits for its clearing order.
@@ -587,6 +589,8 @@ function render() {
     for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
   if (plan) {
     paragraph(info, plan.progress);
+    if (plan.worked && plan.nextStage)
+      paragraph(info, `${plan.nextStage.label} · ${plan.stageWork} worked`);
     if (plan.complete)
       paragraph(
         info,
