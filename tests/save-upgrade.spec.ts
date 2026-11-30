@@ -29,6 +29,9 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.getByRole("button", { name: /^Take order/ })).toBeVisible();
   await expect(page.locator("#purse")).toHaveText("3 coins");
   await expect(page.locator("#load")).toHaveText("1 food (1/2)");
+  // Its fixed four-hour day matches the new afternoon start, so its 157 minutes carry over.
+  await expect(page.locator("#clock")).toHaveText("2h 37m");
+  await expect(page.locator("#time-of-day")).toHaveText("4:38 pm");
   await action(page, /^Walk home/);
   await walkTo(page, "K4");
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");

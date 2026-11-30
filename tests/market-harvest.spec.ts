@@ -32,7 +32,7 @@ for (const portions of [1, 2]) {
     if (portions === 2)
       await expect(page.locator("#night")).toContainText("only 2 of the required 3 portions");
     await action(page, /^Start a fresh market day/);
-    await expect(page.locator("#clock")).toHaveText("14h 31m");
+    await expect(page.locator("#clock")).toHaveText("6h 00m");
   });
 }
 test("four minutes left is too late to finish sowing before sundown", async ({ page }) => {
@@ -49,7 +49,7 @@ test("four minutes left is too late to finish sowing before sundown", async ({ p
   await action(page, /^Draw well water/);
   await action(page, /^Set down load/);
   await walkTo(page, "G6");
-  // A June day is long, so skip to four minutes before sunset through the save.
+  // Skip to four minutes before sunset through the save.
   await action(page, /^Save market day/);
   await page.evaluate(() => {
     const key = "the-cabin.market-day";

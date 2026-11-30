@@ -1,6 +1,6 @@
 import type { WorkOrder } from "./haul";
 import { Cabin, cabinStageCount, recipe } from "./cabin";
-import { type Almanac, daylightOn, marketAlmanac } from "./calendar";
+import { type Almanac, marketAlmanac } from "./calendar";
 import { type Growing, sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
@@ -24,6 +24,13 @@ export const marketRules = {
   roadMinutes: 30,
   order: { firewood: 2, payment: 3 },
 };
+/**
+ * Market day opens in the afternoon with six hours of daylight left, so the town round trip
+ * (30 minutes empty, 60 loaded each way) still weighs on the day. Six hours is about the least
+ * that fits the empty-purse route: felling, bucking and splitting one tree take 230 minutes,
+ * and its shortest round leaves a quarter of an hour to spare.
+ */
+export const marketDaylight = 360;
 export const trapline = { x: 8, y: 6 };
 export const road = { x: 15, y: 5 };
 export const pantry = { x: 5, y: 5 };
@@ -50,7 +57,7 @@ export class Market {
     const game = new Homestead();
     const spring = new Spring();
     spring.seeds = { turnip: 0, squash: 0 };
-    game.daylight = daylightOn(marketAlmanac, spring.day);
+    game.daylight = marketDaylight;
     const cabin = new Cabin({ ...startSite });
     cabin.delivered = { ...recipe };
     cabin.stage = cabinStageCount;

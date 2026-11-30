@@ -87,10 +87,12 @@ export const harvestAlmanac: Almanac = {
   legacyMinutes: () => 360,
 };
 
-/** Market day: a June day the year after the cabin went up. */
+/** Market day: a June afternoon the year after the cabin went up. */
 export const marketAlmanac: Almanac = {
   dates: [date(1, 6, 1751)],
-  legacyMinutes: () => 240,
+  // Every older Market day save, from the fixed four-hour day or the sunrise start, counts its
+  // daylight to this date's sunset, so its minutes left carry over unchanged.
+  legacyMinutes: (day) => daylightOn(marketAlmanac, day),
 };
 
 /** The date `days` after `from`. */

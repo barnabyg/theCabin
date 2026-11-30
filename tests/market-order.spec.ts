@@ -7,18 +7,16 @@ test("a penniless settler fulfils the firewood order and sows before sundown", a
   page.once("dialog", (dialog) => dialog.accept());
   await action(page, /^Start with an empty purse/);
   await expect(page.locator("#purse")).toHaveText("0 coins");
-  await walkTo(page, "P6");
-  await action(page, /^Walk to town/);
-  await action(page, /^Take order · 2 firewood for 3 coins · no fee/);
-  await expect(page.locator("#purse")).toHaveText("0 coins");
-  await expect(page.getByRole("button", { name: /^Deliver 2 firewood/ })).toBeDisabled();
-  await action(page, /^Walk home/);
-  await walkTo(page, "D4");
+  await expect(page.locator("#clock")).toHaveText("6h 00m");
+  // The shortest route fells the tree at P7 beside the road and takes the order on delivery.
+  await walkTo(page, "P7");
   await fellTree(page);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up firewood/);
   await walkTo(page, "P6");
-  await action(page, /^Walk to town/);
+  await action(page, /^Walk to town · 60 min/);
+  await action(page, /^Take order · 2 firewood for 3 coins · no fee/);
+  await expect(page.locator("#purse")).toHaveText("0 coins");
   await action(page, /^Deliver 2 firewood · receive 3 coins/);
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.locator("#purse")).toHaveText("3 coins");
@@ -34,6 +32,8 @@ test("a penniless settler fulfils the firewood order and sows before sundown", a
   await action(page, /^Walk home/);
   await walkTo(page, "G6");
   await action(page, /^Sow turnip/);
+  // Six hours leave a quarter of an hour to spare on this route.
+  await expect(page.locator("#clock")).toHaveText("0h 14m");
   await action(page, /^Wait until sundown/);
   await expect(page.getByRole("heading", { name: "Sowing secured" })).toBeVisible();
 });
