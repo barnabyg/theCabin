@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { action, walkTo } from "./controls";
 
 // Browser saves captured through player controls in a54285f (harvest) and c49fe2b (market).
@@ -29,6 +29,9 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.getByRole("button", { name: /^Take order/ })).toBeVisible();
   await expect(page.locator("#purse")).toHaveText("3 coins");
   await expect(page.locator("#load")).toHaveText("1 food (1/2)");
+  // Its fixed four-hour day matches the new afternoon start, so its 157 minutes carry over.
+  await expect(page.locator("#clock")).toHaveText("2h 37m");
+  await expect(page.locator("#time-of-day")).toHaveText("4:38 pm");
   await action(page, /^Walk home/);
   await walkTo(page, "K4");
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
@@ -135,12 +138,13 @@ test.describe("a ten-day First winter save", () => {
       await use({ cookies: [], origins: [{ origin: baseURL, localStorage }] });
     },
   });
-  test("maps onto the 90-day calendar and keeps its quick cabin", async ({ page }) => {
+  test("maps onto the current calendar and keeps its quick cabin", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: "Resume First winter" }).click();
-    // Old day 4 becomes day 46, 16 October, with the whole day's daylight it had.
+    // Old day 4 becomes 16 October, day 6 of the calendar that begins on 11 October, with the
+    // whole day's daylight it had.
     await expect(page.locator("#calendar")).toHaveText(
-      "Autumn · Day 46 · Winter begins 1 December, in 46 days",
+      "Autumn · Day 6 · Winter begins 1 December, in 46 days",
     );
     await expect(page.locator("#clock-date")).toHaveText("16 October 1750");
     await expect(page.locator("#clock")).toHaveText("10h 56m");
@@ -157,6 +161,67 @@ test.describe("a ten-day First winter save", () => {
     await expect(page.locator("#town")).toContainText("4 turnip seeds in stock");
     await action(page, /^Save First winter/);
     await page.reload();
-    await expect(page.locator("#calendar")).toContainText("Day 46");
+    await expect(page.locator("#calendar")).toContainText("Day 6 ");
+  });
+});
+
+// Version 1 First winter saves counted their days from 1 September 1750.
+test.describe("a First winter save from the calendar that began on 1 September", () => {
+  /** Rewrite a fresh campaign save as version 1 on old day `day`, then reload into it. */
+  async function resumeOldDay(page: Page, day: number, daylight: number) {
+    await page.goto("/?scenario=winter");
+    await action(page, /^Save First winter/);
+    await page.evaluate(
+      ({ day, daylight }) => {
+        const key = "the-cabin.first-winter";
+        const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+        Object.assign(saved, { version: 1, calendar: "90-day" });
+        const home = saved.market.homestead;
+        home.spring.day = day;
+        Object.assign(home, { daylight, clock: "sunset" });
+        // A turnip bed half grown on the older 60-day crop time, at G6.
+        home.plots[5 * 16 + 6].site = {
+          kind: "Garden",
+          crop: { variety: "turnip", days: 30, watered: false, moist: 3 },
+        };
+        localStorage.setItem(key, JSON.stringify(saved));
+      },
+      { day, daylight },
+    );
+    await page.reload();
+    await expect(page.locator("#objective")).toContainText("thaw");
+  }
+
+  test("resumes on the same date, 40 days earlier in the count", async ({ page }) => {
+    // Old day 76 is 15 November, the rain day, with 4 h 40 min of daylight left.
+    await resumeOldDay(page, 76, 280);
+    await expect(page.locator("#clock-date")).toHaveText("15 November 1750");
+    await expect(page.locator("#calendar")).toHaveText(
+      "Autumn · Day 36 · Winter begins 1 December, in 16 days · Rain tonight",
+    );
+    await expect(page.locator("#clock")).toHaveText("4h 40m");
+    // The bed keeps its share of the growth it needs on the 45-day crop time.
+    await walkTo(page, "G6");
+    await expect(page.locator("#inspect")).toContainText("Turnip · 23/45 growing days");
+    // The resumed campaign saves on the current calendar.
+    await action(page, /^Save First winter/);
+    const resaved = await page.evaluate(() => localStorage.getItem("the-cabin.first-winter"));
+    expect(JSON.parse(resaved ?? "{}")).toMatchObject({
+      version: 2,
+      market: { homestead: { spring: { day: 36 } } },
+    });
+    await page.reload();
+    await expect(page.locator("#clock-date")).toHaveText("15 November 1750");
+    await expect(page.locator("#calendar")).toContainText("Autumn · Day 36 ");
+  });
+
+  test("a day before 11 October resumes on day 1 with its share of the day", async ({ page }) => {
+    // Old day 2 is 2 September, 12 h 47 min long; 400 min left is the same share of 11 October.
+    await resumeOldDay(page, 2, 400);
+    await expect(page.locator("#clock-date")).toHaveText("11 October 1750");
+    await expect(page.locator("#calendar")).toHaveText(
+      "Autumn · Day 1 · Winter begins 1 December, in 51 days",
+    );
+    await expect(page.locator("#clock")).toHaveText("5h 48m");
   });
 });

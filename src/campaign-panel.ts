@@ -1,5 +1,4 @@
 import {
-  autumnDay,
   autumnRainDay,
   Campaign,
   campaignKey,
@@ -141,10 +140,11 @@ export function renderCampaign(
           `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fetch stream or well water and store it in a finished pantry before resting.`,
         );
     }
-    if (spring.day < autumnDay)
+    const sowBy = winterDay - 1 - spring.growing.crops.turnip.days;
+    if (spring.day <= sowBy)
       paragraph(
         box,
-        `Autumn turnips need ${spring.growing.crops.turnip.days} growing days. Sow by ${shortDate(winterDay - 1 - spring.growing.crops.turnip.days)} to lift them before winter, and water each bed once a week.`,
+        `Autumn turnips need ${spring.growing.crops.turnip.days} growing days. Sow by ${shortDate(sowBy)} to lift them before winter, and water each bed once a week.`,
       );
     if (spring.day >= coldSpellDay - restWeekNights && spring.day < coldSpellDay)
       paragraph(

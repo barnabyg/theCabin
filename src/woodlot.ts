@@ -1,3 +1,4 @@
+import type { Cabin } from "./cabin";
 import type { Homestead, Job, Plot, Point } from "./world";
 
 // The woodlot and the gravel bar: timber and stone beyond the clearing's own trees and rocks.
@@ -62,6 +63,29 @@ export function plantEdgesInOldSave(game: Homestead) {
   }
   for (const p of gravelBar)
     if (open(p) && game.plot(p).looseStone === undefined) game.plot(p).looseStone = gravel.stone;
+}
+
+/**
+ * Saves made before the gravel bar blocked building may hold a cabin begun over its stone. Its
+ * sills already stand there, so the stone under a cabin with work begun is moved to a pile on
+ * the open tile `pileFor` names, where it can still be picked up. A blueprint not yet begun keeps
+ * its stone, which its clearing order gathers.
+ */
+export function moveGravelFromUnderCabins(
+  game: Homestead,
+  pileFor: (cabin: Cabin) => Point | undefined,
+) {
+  for (const cabin of game.cabins) {
+    if (!cabin.stage && !cabin.worked) continue;
+    let moved = 0;
+    for (const p of gravelBar) {
+      if (!cabin.contains(p)) continue;
+      moved += game.plot(p).looseStone ?? 0;
+      game.plot(p).looseStone = 0;
+    }
+    const pile = moved ? pileFor(cabin) : undefined;
+    if (pile) game.plot(pile).stock.stone = (game.plot(pile).stock.stone ?? 0) + moved;
+  }
 }
 
 /** Gather one loose stone from the gravel bar onto the tile. The bar runs out. */

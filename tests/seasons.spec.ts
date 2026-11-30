@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { look } from "./controls";
-import { finishedCabin, finishedPantry, openWinter, restWeek, standAt } from "./winter-route";
+import { day, finishedCabin, finishedPantry, openWinter, restWeek, standAt } from "./winter-route";
 
 /** Rest a week at a time until the calendar shows `text`, as the rest stops on each change. */
 async function restUntil(page: Page, text: string, weeks: number) {
@@ -13,7 +13,7 @@ for (const muted of [false, true]) {
   test(`seasonal clearing and weather warnings with sound ${muted ? "off" : "on"}`, async ({
     page,
   }) => {
-    // A homestead ready for winter on 1 September, so a week's rest runs to each change.
+    // A homestead ready for winter on 11 October, so a week's rest runs to each change.
     await openWinter(page, ({ market }) => {
       const home = market.homestead;
       finishedCabin(home, 22, true);
@@ -40,32 +40,27 @@ for (const muted of [false, true]) {
     const expectClips = (count: number) =>
       expect.poll(async () => new Set(await played.jsonValue()).size).toBe(muted ? 0 : count);
     const season = async () => (await look(page)).season;
-    await expect.poll(season).toBe("Summer");
-    // Three weeks to the autumn equinox on 22 September. Autumn has no cue of its own.
-    await restUntil(page, "Autumn · Day 22", 3);
-    await expect(page.locator("#message")).toHaveText(
-      "Autumn · 22 September. The leaves are turning.",
-    );
+    // The campaign opens in autumn, which has no cue of its own.
+    await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
     await expect.poll(season).toBe("Autumn");
-    await expectClips(1);
-    // The rest stops at dawn on the rain day, 15 November.
-    await restUntil(page, "Day 76", 8);
+    // The rest stops at dawn on the rain day, 15 November, five weeks on.
+    await restUntil(page, `Day ${day.rain}`, 5);
     await expect(page.locator("#calendar")).toContainText("Rain tonight");
     await expect(page.locator("#night")).toContainText(/will spoil.*covered woodpile/);
     await expect(page.locator("#message")).toHaveText("Rain tonight · Cover your firewood.");
     expect((await look(page)).rain).toBe(true);
-    await expectClips(2);
-    await restUntil(page, "Winter · Day 92", 3);
+    await expectClips(1);
+    await restUntil(page, `Winter · Day ${day.winter}`, 3);
     await expect.poll(season).toBe("Winter");
-    await expectClips(3);
+    await expectClips(2);
     await restUntil(page, "Cold spell", 3);
-    await expect(page.locator("#calendar")).toContainText("Day 110");
+    await expect(page.locator("#calendar")).toContainText(`Day ${day.coldSpell}`);
     await expect(page.locator("#night")).toContainText(/2 firewood tonight/);
-    await expectClips(4);
+    await expectClips(3);
     await restWeek(page);
     await expect(page.getByRole("heading", { name: "Spring thaw" })).toBeVisible();
     await expect.poll(season).toBe("Thaw");
-    await expectClips(5);
+    await expectClips(4);
     if (muted) {
       await page.reload();
       await expect(sounds).toHaveAttribute("aria-pressed", "false");

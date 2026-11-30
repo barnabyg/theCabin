@@ -5,11 +5,14 @@ import { Market, marketRules } from "./market";
 import { fireOf, type Shelter, watchWarmth } from "./night";
 import { pantryReserves, takeNightlyRations } from "./rations";
 import {
+  dateAfter,
   dateLabel,
   dateOf,
+  dayLength,
   daylightOn,
   firstWinterDates,
   firstWinterDay,
+  septemberStart,
   tenDayWinterAlmanac,
   winterAlmanac,
 } from "./calendar";
@@ -17,8 +20,7 @@ import { Spring } from "./spring";
 import { COLS, coordinate, Homestead } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
-/** Day 1 is 1 September 1750; autumn from 22 September, winter from 1 December. */
-export const autumnDay = firstWinterDay(firstWinterDates.autumn);
+/** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
 export const winterDay = firstWinterDay(firstWinterDates.winter);
 export const autumnRainDay = firstWinterDay(firstWinterDates.rain);
 export const coldSpellDay = firstWinterDay(firstWinterDates.coldSpell);
@@ -26,8 +28,15 @@ export const coldSpellDay = firstWinterDay(firstWinterDates.coldSpell);
 export const finalDay = firstWinterDay(firstWinterDates.last);
 /** The longest stretch one Rest a week command sleeps through. */
 export const restWeekNights = 7;
-/** Marks saves made on the 90-day calendar. Saves without it used the ten-day calendar. */
-const calendarMark = "90-day";
+/**
+ * Version 1 saves mark the calendar that began on 1 September with it. Version 1 saves without it
+ * used the ten-day calendar. Version 2 saves use the calendar that begins on 11 October.
+ */
+const septemberMark = "90-day";
+/** The last winter night, 21 December, counted from 1 on 1 September as version 1 saves count. */
+const septemberFinalDay = finalDay - firstWinterDay(septemberStart) + 1;
+/** The growing days autumn crops needed in version 1 saves. */
+const septemberCropDays: Record<Crop["variety"], number> = { turnip: 60, squash: 100 };
 
 export const shortDate = (day: number) => dateLabel(dateOf(winterAlmanac, day)).slice(0, -5);
 
@@ -79,8 +88,7 @@ export class Campaign {
   get season() {
     const day = this.market.spring.day;
     if (day > finalDay) return "Thaw";
-    if (day >= winterDay) return "Winter";
-    return day >= autumnDay ? "Autumn" : "Summer";
+    return day >= winterDay ? "Winter" : "Autumn";
   }
 
   /**
@@ -173,9 +181,7 @@ export class Campaign {
       this.rest();
       if (this.ended) break;
       if (this.season !== season)
-        return this.season === "Winter"
-          ? `Winter · ${shortDate(spring.day)}. From tonight each night needs a stored meal and drink and firewood in a lit cabin hearth.`
-          : `Autumn · ${shortDate(spring.day)}. The leaves are turning.`;
+        return `Winter · ${shortDate(spring.day)}. From tonight each night needs a stored meal and drink and firewood in a lit cabin hearth.`;
       const news = this.weatherNews();
       if (news) return news;
       for (const before of beds) {
@@ -204,8 +210,7 @@ export class Campaign {
     localStorage.setItem(
       campaignKey,
       JSON.stringify({
-        version: 1,
-        calendar: calendarMark,
+        version: 2,
         market: this.market.record(haul),
         rations: this.rations,
         retreat: this.retreat,
@@ -216,9 +221,11 @@ export class Campaign {
 
   static resume(encoded: string) {
     const data = JSON.parse(encoded);
-    if (data.version !== 1) throw Error("Unknown campaign save");
-    if (data.calendar === undefined) fromTenDayCalendar(data.market);
-    else if (data.calendar !== calendarMark) throw Error("Unknown campaign calendar");
+    if (data.version === 1) {
+      if (data.calendar === undefined) fromTenDayCalendar(data.market);
+      else if (data.calendar !== septemberMark) throw Error("Unknown campaign calendar");
+      fromSeptemberCalendar(data.market);
+    } else if (data.version !== 2) throw Error("Unknown campaign save");
     const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac, autumnGrowing);
     const campaign = new Campaign(market);
     if (data.rations !== undefined) {
@@ -238,21 +245,17 @@ export class Campaign {
   }
 }
 
-/** The 90-day day an older ten-day campaign day becomes. See `fromTenDayCalendar`. */
-export function fromTenDayDay(day: number) {
-  return day < 7 ? 15 * day - 14 : day - 7 + (finalDay - 3);
+/** The date of a day counted from 1 on 1 September, as version 1 saves count. */
+const septemberDate = (day: number) =>
+  dateAfter(septemberStart, Math.min(day, septemberFinalDay) - 1);
+
+/** The September-count day an older ten-day campaign day becomes. See `fromTenDayCalendar`. */
+function fromTenDayDay(day: number) {
+  return day < 7 ? 15 * day - 14 : day - 7 + (septemberFinalDay - 3);
 }
 
-/**
- * Map a market record saved on the ten-day calendar onto the 90-day one, in place. The six days
- * before winter spread over the autumn a fortnight apart, from 1 September to 15 November, so
- * the old rain day lands on the new one. The winter days keep the nights left before the thaw:
- * the old first winter night becomes 18 December and the old cold spell 19 December. Daylight
- * keeps its share of the day. Growing crops keep their share of the growth they need, and the
- * merchant's food and seed stock gain what the new rules add. Values that do not fit are left
- * alone for the restore to refuse.
- */
-function fromTenDayCalendar(market: {
+/** The parts of an older campaign save's market record that the calendar mappings rewrite. */
+interface OldMarket {
   homestead: {
     spring: { day: number };
     daylight: number;
@@ -262,7 +265,19 @@ function fromTenDayCalendar(market: {
   foodStock?: number;
   seedStock: number;
   squashStock?: number;
-}) {
+}
+
+/**
+ * Map a market record saved on the ten-day calendar onto the version 1 calendar that began on
+ * 1 September, in place; `fromSeptemberCalendar` then brings it to the current one. The six days
+ * before winter spread over the autumn a fortnight apart, from 1 September to 15 November, so
+ * the old rain day lands on the new one. The winter days keep the nights left before the thaw:
+ * the old first winter night becomes 18 December and the old cold spell 19 December. Daylight
+ * keeps its share of the day. Growing crops keep their share of the growth they need, and the
+ * merchant's food and seed stock gain what the new rules add. Values that do not fit are left
+ * alone for the restore to refuse.
+ */
+function fromTenDayCalendar(market: OldMarket) {
   const home = market.homestead;
   const old = home.spring?.day;
   if (!Number.isInteger(old) || old < 1 || old > tenDayWinterAlmanac.dates.length + 1) return;
@@ -272,7 +287,7 @@ function fromTenDayCalendar(market: {
       ? daylightOn(tenDayWinterAlmanac, old)
       : tenDayWinterAlmanac.legacyMinutes(old);
     if (home.daylight <= length) {
-      home.daylight = Math.round((home.daylight * daylightOn(winterAlmanac, day)) / length);
+      home.daylight = Math.round((home.daylight * dayLength(septemberDate(day))) / length);
       home.clock = "sunset";
     }
   }
@@ -281,7 +296,7 @@ function fromTenDayCalendar(market: {
     const crop = plot?.site?.kind === "Garden" ? plot.site.crop : undefined;
     if (!crop || !Object.hasOwn(crops, crop.variety)) continue;
     const share = crop.days / crops[crop.variety].days;
-    crop.days = Math.round(share * autumnGrowing.crops[crop.variety].days);
+    crop.days = Math.round(share * septemberCropDays[crop.variety]);
     crop.moist = crop.watered ? autumnGrowing.moistDays : 0;
   }
   if (Number.isSafeInteger(market.foodStock))
@@ -289,4 +304,33 @@ function fromTenDayCalendar(market: {
   if (Number.isSafeInteger(market.seedStock))
     market.seedStock += marketRules.autumnSeedStock - marketRules.seedStock;
   market.squashStock = 0;
+}
+
+/**
+ * Map a market record saved on the version 1 calendar, which began on 1 September, onto the
+ * current one that begins on 11 October, in place. A day keeps its date, 40 days earlier in the
+ * count, and keeps its daylight. A day before 11 October resumes on day 1 with its share of the
+ * day. Growing crops keep their share of the growth they need on the current crop times. Values
+ * that do not fit are left alone for the restore to refuse.
+ */
+function fromSeptemberCalendar(market: OldMarket) {
+  const home = market.homestead;
+  const old = home.spring?.day;
+  if (!Number.isInteger(old) || old < 1 || old > septemberFinalDay + 1) return;
+  const day = Math.max(1, old + firstWinterDay(septemberStart) - 1);
+  if (typeof home.daylight === "number") {
+    // Version 1 days ran from sunrise to sunset, with or without the clock mark.
+    const length = dayLength(septemberDate(old));
+    if (home.daylight <= length) {
+      home.daylight = Math.round((home.daylight * daylightOn(winterAlmanac, day)) / length);
+      home.clock = "sunset";
+    }
+  }
+  home.spring.day = day;
+  for (const plot of home.plots ?? []) {
+    const crop = plot?.site?.kind === "Garden" ? plot.site.crop : undefined;
+    if (!crop || !Object.hasOwn(crops, crop.variety) || !Number.isFinite(crop.days)) continue;
+    const share = crop.days / septemberCropDays[crop.variety];
+    crop.days = Math.round(share * autumnGrowing.crops[crop.variety].days);
+  }
 }

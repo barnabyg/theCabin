@@ -1,11 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 import { action, look, walkTo } from "./controls";
 
-// First winter runs 112 days, so tests start mid-campaign from an edited save rather than
-// playing every day. Day 1 is 1 September 1750, winter begins on day 92 (1 December), the rain
-// falls on day 76 (15 November), the cold spell on day 110 (19 December) and the thaw comes on
-// day 113, after 21 December.
-export const day = { rain: 76, winter: 92, coldSpell: 110, last: 112, thaw: 113 };
+// First winter runs 72 days, so tests start mid-campaign from an edited save rather than
+// playing every day. Day 1 is 11 October 1750, winter begins on day 52 (1 December), the rain
+// falls on day 36 (15 November), the cold spell on day 70 (19 December) and the thaw comes on
+// day 73, after 21 December.
+export const day = { rain: 36, winter: 52, coldSpell: 70, last: 72, thaw: 73 };
 export const campaignKey = "the-cabin.first-winter";
 
 type Point = { x: number; y: number };
@@ -145,18 +145,20 @@ export async function winterToThaw(page: Page, meals: number) {
   const calendar = page.locator("#calendar");
   const message = page.locator("#message");
   const night = page.locator("#night");
-  await expect(calendar).toContainText("Autumn · Day 91 · Winter begins 1 December, in 1 day");
+  await expect(calendar).toContainText(
+    `Autumn · Day ${day.winter - 1} · Winter begins 1 December, in 1 day`,
+  );
   await restWeek(page);
   // The rest stops at the first winter dawn.
   await expect(calendar).toContainText(`Winter · Day ${day.winter}`);
   await expect(message).toContainText("Winter · 1 December");
   await expect(night).toContainText(`${meals} meals`);
   await restWeek(page);
-  await expect(calendar).toContainText("Day 99");
+  await expect(calendar).toContainText(`Day ${day.winter + 7}`);
   await expect(message).toHaveText("Rested until 8 December.");
   await expect(night).toContainText(`${meals - 7} meals`);
   await restWeek(page);
-  await expect(calendar).toContainText("Day 106");
+  await expect(calendar).toContainText(`Day ${day.winter + 14}`);
   // The rest stops at dawn on the cold spell, four nights on.
   await restWeek(page);
   await expect(calendar).toContainText(`Day ${day.coldSpell}`);

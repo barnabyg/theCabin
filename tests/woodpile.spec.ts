@@ -1,6 +1,7 @@
 import { chromium, expect, test } from "@playwright/test";
 import { action, chooseBuilding, selectTile, walkTo } from "./controls";
 import {
+  day,
   editSave,
   finishedCabin,
   finishedWoodpile,
@@ -37,7 +38,7 @@ test("autumn rain spoils loose fuel while covered firewood survives reopening an
     // loose pieces lie split beside the stump at B5, the day before the rain.
     await editSave(page, ({ market }) => {
       const home = market.homestead;
-      setDay(home, 75);
+      setDay(home, day.rain - 1);
       finishedWoodpile(home, "H6", 2);
       finishedCabin(home);
       const loose = plotAt(home, "B5");

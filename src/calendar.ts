@@ -87,10 +87,12 @@ export const harvestAlmanac: Almanac = {
   legacyMinutes: () => 360,
 };
 
-/** Market day: a June day the year after the cabin went up. */
+/** Market day: a June afternoon the year after the cabin went up. */
 export const marketAlmanac: Almanac = {
   dates: [date(1, 6, 1751)],
-  legacyMinutes: () => 240,
+  // Every older Market day save, from the fixed four-hour day or the sunrise start, counts its
+  // daylight to this date's sunset, so its minutes left carry over unchanged.
+  legacyMinutes: (day) => daylightOn(marketAlmanac, day),
 };
 
 /** The date `days` after `from`. */
@@ -100,25 +102,29 @@ export function dateAfter(from: CalendarDate, days: number): CalendarDate {
 }
 
 /**
- * First winter's key dates. The campaign runs from 1 September 1750 through three months of late
- * summer and autumn to build and provision, then a three-week December winter. Winter is kept to
- * three weeks so its 21 nights need a real stockpile of food, water and firewood without turning
- * it into a long run of idle nights; the thaw comes after the solstice.
+ * First winter's key dates. The campaign runs from 11 October 1750 through seven weeks of autumn
+ * to build and provision, then a three-week December winter. The 51 autumn days hold about 521 h
+ * of daylight, about a quarter more than the 385 to 410 h either route to the thaw needs, so the
+ * cabin is finished only with steady work. Winter is kept to three weeks so its 21 nights need a
+ * real stockpile of food, water and firewood without turning it into a long run of idle nights;
+ * the thaw comes after the solstice.
  */
 export const firstWinterDates = {
-  start: date(1, 9),
-  autumn: date(22, 9),
+  start: date(11, 10),
   rain: date(15, 11),
   winter: date(1, 12),
   coldSpell: date(19, 12),
   last: date(21, 12),
 };
 
-/** The First winter day, from 1 on 1 September, that falls on `on`. */
+/** The first day of First winter in version 1 campaign saves. Only their saves use it. */
+export const septemberStart = date(1, 9);
+
+/** The First winter day, from 1 on 11 October, that falls on `on`. */
 export const firstWinterDay = (on: CalendarDate) =>
   dayOfYear(on) - dayOfYear(firstWinterDates.start) + 1;
 
-/** First winter: every day from 1 September to 21 December 1750. */
+/** First winter: every day from 11 October to 21 December 1750. */
 export const winterAlmanac: Almanac = {
   dates: Array.from({ length: firstWinterDay(firstWinterDates.last) }, (_, i) =>
     dateAfter(firstWinterDates.start, i),

@@ -40,12 +40,11 @@ async function openOnDay(page: Page, day: number) {
 
 test("each campaign season and weather dresses the scene differently", async ({ page }) => {
   const days = [
-    { day: 1, season: "Summer", weather: "Clear" },
-    { day: 30, season: "Autumn", weather: "Clear" },
-    { day: 76, season: "Autumn", weather: "Rain" },
-    { day: 92, season: "Winter", weather: "Clear" },
-    { day: 110, season: "Winter", weather: "Cold spell" },
-    { day: 113, season: "Thaw", weather: "Clear" },
+    { day: 1, season: "Autumn", weather: "Clear" },
+    { day: 36, season: "Autumn", weather: "Rain" },
+    { day: 52, season: "Winter", weather: "Clear" },
+    { day: 70, season: "Winter", weather: "Cold spell" },
+    { day: 73, season: "Thaw", weather: "Clear" },
   ];
   const seen: Record<string, Look> = {};
   for (const { day, season, weather } of days) {
@@ -61,21 +60,19 @@ test("each campaign season and weather dresses the scene differently", async ({ 
   );
   expect(new Set(dressed).size).toBe(days.length);
 
-  const summer = seen["Summer Clear"],
-    autumn = seen["Autumn Clear"],
+  const autumn = seen["Autumn Clear"],
     rain = seen["Autumn Rain"],
     winter = seen["Winter Clear"],
     cold = seen["Winter Cold spell"],
     thaw = seen["Thaw Clear"];
-  // Summer green, then turning leaves; bare branches from winter to the thaw.
-  for (const leafy of [summer, autumn, rain]) {
+  // Turning leaves in autumn; bare branches from winter to the thaw.
+  for (const leafy of [autumn, rain]) {
     expect(leafy.ground.snow).toBe(0);
     expect(leafy.ground.leaves).not.toBeNull();
   }
-  expect(summer.ground.leaves).not.toBe(autumn.ground.leaves);
   expect(rain.rain).toBe(true);
   expect(rain.ground.wet).toBeGreaterThan(0.5);
-  for (const dry of [summer, autumn, winter, cold, thaw]) expect(dry.rain).toBe(false);
+  for (const dry of [autumn, winter, cold, thaw]) expect(dry.rain).toBe(false);
   expect(winter.ground).toMatchObject({ snow: 1, tufts: false, leaves: null });
   expect(cold.ground.cold).toBe(1);
   expect(cold.light.sky).not.toBe(winter.light.sky);
@@ -85,11 +82,11 @@ test("each campaign season and weather dresses the scene differently", async ({ 
 });
 
 test("resting carries the 3D scene into the next season", async ({ page }) => {
-  await openOnDay(page, 21);
-  expect((await look(page)).season).toBe("Summer");
+  await openOnDay(page, 51);
+  expect((await look(page)).season).toBe("Autumn");
   await action(page, /^Rest until tomorrow/);
-  await expect(page.locator("#calendar")).toContainText("Autumn");
-  await expect.poll(async () => (await look(page)).season).toBe("Autumn");
+  await expect(page.locator("#calendar")).toContainText("Winter");
+  await expect.poll(async () => (await look(page)).season).toBe("Winter");
 });
 
 test("night darkens the scene under the moon", async ({ page }) => {

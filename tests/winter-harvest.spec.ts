@@ -44,11 +44,11 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     await page.getByRole("link", { name: "First winter" }).click();
     // Wait for the new page so the next click does not land on the old one.
     await expect(page.locator("#objective")).toContainText("thaw");
-    await expect(page.locator("#clock-date")).toHaveText("1 September 1750");
+    await expect(page.locator("#clock-date")).toHaveText("11 October 1750");
     await expect(page.locator("#calendar")).toHaveText(
-      "Summer · Day 1 · Winter begins 1 December, in 91 days",
+      "Autumn · Day 1 · Winter begins 1 December, in 51 days",
     );
-    await expect(page.locator("#night")).toContainText("Sow by 1 October");
+    await expect(page.locator("#night")).toContainText("Sow by 16 October");
     await walkTo(page, "I7");
     await spendDaylight(page, /^Collect 1 fur/, 15);
     // The trapline holds one fur a day.
@@ -72,12 +72,12 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
       await chooseBuilding(page, "Garden");
       await selectTile(page, bed);
       await expect(page.locator("#inspect")).toContainText(
-        `Turnip · ${3 - sown} seeds · 60 growing days · 1 water keeps it moist 7 days · 8 food`,
+        `Turnip · ${3 - sown} seeds · 45 growing days · 1 water keeps it moist 7 days · 8 food`,
       );
       await spendDaylight(page, /^Sow turnip/, 4);
     }
     await expect(page.locator("#inspect")).toContainText(
-      "Turnip · 0/60 growing days · Dry · Needs 1 water to grow",
+      "Turnip · 0/45 growing days · Dry · Needs 1 water to grow",
     );
     await drawWater(page);
     for (const bed of beds) {
@@ -86,16 +86,16 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
       await spendDaylight(page, /^Water crop/, 2);
     }
     await expect(page.locator("#inspect")).toContainText(
-      "Turnip · 0/60 growing days · Watered today · Moist 7 days",
+      "Turnip · 0/45 growing days · Watered today · Moist 7 days",
     );
     // One watering keeps the beds growing for a week; the rest stops when they dry out.
     await restWeek(page);
-    await expect(page.locator("#calendar")).toContainText("Summer · Day 9");
+    await expect(page.locator("#calendar")).toContainText("Autumn · Day 9");
     await expect(page.locator("#message")).toHaveText(
       "The turnip bed at G6 has dried out. Water it to keep it growing.",
     );
     await expect(page.locator("#inspect")).toContainText(
-      "Turnip · 7/60 growing days · Dry · Needs 1 water to grow",
+      "Turnip · 7/45 growing days · Dry · Needs 1 water to grow",
     );
     const before = await Promise.all(
       ["#clock", "#calendar", "#inspect"].map((id) => page.locator(id).textContent()),
@@ -117,18 +117,18 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
 test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) => {
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
-    setDay(home, 60);
+    setDay(home, 46);
     for (const bed of beds)
       plotAt(home, bed).site = {
         kind: "Garden",
-        crop: { variety: "turnip", days: 59, watered: false, moist: 1 },
+        crop: { variety: "turnip", days: 44, watered: false, moist: 1 },
       };
     finishedPantry(home);
     standAt(home, "G6");
   });
-  await expect(page.locator("#inspect")).toContainText("Turnip · 59/60 growing days · Moist 1");
+  await expect(page.locator("#inspect")).toContainText("Turnip · 44/45 growing days · Moist 1");
   await restWeek(page);
-  await expect(page.locator("#calendar")).toContainText("Autumn · Day 61");
+  await expect(page.locator("#calendar")).toContainText("Autumn · Day 47");
   await expect(page.locator("#message")).toHaveText("The turnip bed at G6 is ready to harvest.");
   for (const bed of beds) {
     await walkTo(page, bed);
@@ -150,7 +150,7 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
 }) => {
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
-    setDay(home, 91);
+    setDay(home, day.winter - 1);
     finishedCabin(home, 22, true);
     finishedPantry(home, "F6", 24, 21);
     standAt(home, "K4");
@@ -164,10 +164,10 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await selectTile(page, "K4");
   await expect(page.locator("#inspect")).toContainText("0 firewood · Unlit");
   await action(page, /^Start a fresh First winter/);
-  await expect(page.locator("#calendar")).toContainText("Summer · Day 1");
-  await expect(page.locator("#clock-date")).toHaveText("1 September 1750");
+  await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
+  await expect(page.locator("#clock-date")).toHaveText("11 October 1750");
   await expect(page.locator("#purse")).toHaveText("4 coins");
-  await expect(page.locator("#clock")).toHaveText("12h 50m");
+  await expect(page.locator("#clock")).toHaveText("11h 08m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
   await expect(page.locator("#night")).toContainText("0 meals · 0 drinks");
@@ -186,7 +186,7 @@ test("an older ten-day save at the cold spell maps onto 19 December and reaches 
   await resume(page, "winter-cold-spell-lit");
   await expect(page.locator("#clock-date")).toHaveText("19 December 1750");
   await expect(page.locator("#calendar")).toContainText(
-    "Winter · Day 110 · Thaw after 21 December, 3 nights left · Cold spell tonight",
+    `Winter · Day ${day.coldSpell} · Thaw after 21 December, 3 nights left · Cold spell tonight`,
   );
   // A quick cabin from the older rules stays quick.
   await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 2 stone");

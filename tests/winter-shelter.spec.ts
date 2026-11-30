@@ -25,7 +25,7 @@ for (const site of ["open ground", "wooded ground"]) {
     const tree = page.getByRole("button", { name: "D4", exact: true });
     await expect(tree).toHaveAccessibleDescription("Tree blocks this footprint");
     await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-    await expect(page.locator("#clock")).toHaveText("12h 50m");
+    await expect(page.locator("#clock")).toHaveText("11h 08m");
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     await expect(page.locator("#purse")).toHaveText("4 coins");
     if (site === "wooded ground") {
@@ -62,13 +62,13 @@ test("wintering in the tent without a cabin ends in the cold retreat", async ({ 
       tent: { pitched: camp, campfire: { fuel: 6, lit: true } },
     });
   });
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 92");
+  await expect(page.locator("#calendar")).toContainText(`Winter · Day ${day.winter}`);
   await expect(page.locator("#clock-date")).toHaveText("1 December 1750");
   await expect(page.locator("#night")).toContainText("The tent loses warmth on a winter night");
   // A week's rest will not sleep through a night that would leave the settler cold.
   await restWeek(page);
   await expect(page.locator("#message")).toHaveText(/^Not resting · Cold night ahead/);
-  await expect(page.locator("#calendar")).toContainText("Day 92");
+  await expect(page.locator("#calendar")).toContainText(`Day ${day.winter}`);
   await rest(page);
   await expect(page.locator("#inspect")).toContainText("Campfire · 5 firewood · Lit");
   await expect(page.locator("#night")).toContainText("Last night was unheated");

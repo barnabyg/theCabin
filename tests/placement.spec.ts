@@ -9,6 +9,7 @@ import {
   pointDoorAt,
   reserveOpen,
   selectTile,
+  tile,
   walkTo,
 } from "./controls";
 
@@ -132,4 +133,51 @@ test("the pointer tooltip names the first obstruction or invites placement", asy
   await expect(tip).toHaveText("Click to place");
   await clickTile(page, "L5");
   await expect(tip).toBeHidden();
+});
+
+test("the gravel bar blocks a cabin while its loose stone remains", async ({ page }) => {
+  await page.goto("/?build=cabin");
+  await action(page, /^Build menu/);
+  await frameClearing(page);
+  const menu = page.locator("#plan-menu");
+  const tip = page.locator("#plan-tip");
+  // A south door at M7 puts the cabin at L6, its back row on the gravel bar at L7–N7.
+  await hoverTile(page, "M7");
+  await expect(menu).toHaveAttribute("data-origin", "L6");
+  await expect(menu).toHaveAttribute("data-blocked", /L7 · Gravel bar/);
+  await expect(menu).toContainText("Blocked · 3 × Gravel bar");
+  await expect(tip).toHaveText("Blocked · 3 × Gravel bar");
+  await expect(tip).toHaveClass(/blocked/);
+  await expect(tile(page, "M7")).toHaveAccessibleDescription("Gravel bar blocks this footprint");
+  await expect.poll(() => ghost(page)).toBe("L6 Cabin south blocked");
+  await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
+});
+
+test("a gathered-out gravel tile can be built on", async ({ page }) => {
+  await page.goto("/?scenario=harvest&rules=quick");
+  await action(page, /^Build menu/);
+  await chooseBuilding(page, "Well");
+  await pointDoorAt(page, "L7");
+  const menu = page.locator("#plan-menu");
+  await expect(menu).toHaveAttribute("data-blocked", "L7 · Gravel bar");
+  await expect(page.getByRole("button", { name: "Reserve well" })).toBeDisabled();
+  // Leave L7 with one stone to gather, through the save.
+  await page.keyboard.press("Escape");
+  await action(page, /^Save spring day/);
+  await page.evaluate(() => {
+    const key = "the-cabin.first-harvest";
+    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+    save.plots[6 * 16 + 11].looseStone = 1;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await walkTo(page, "L7");
+  await action(page, /^Gather river stone · 1 of 1/);
+  await action(page, /^Pick up stone/);
+  await action(page, /^Build menu/);
+  await chooseBuilding(page, "Well");
+  await pointDoorAt(page, "L7");
+  await expect(menu).toContainText("Footprint clear");
+  await action(page, /^Reserve well/);
+  await expect(page.locator("#inspect")).toContainText("Well · Blueprint");
 });

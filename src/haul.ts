@@ -9,6 +9,7 @@ import {
 } from "./cabin";
 import type { Shelter } from "./night";
 import { tentMinutes } from "./tent";
+import { gatherStoneJob } from "./woodlot";
 import {
   loadedStepFor,
   minutes,
@@ -150,8 +151,12 @@ export class ClearArea extends Order {
       const timbers = timberJobs(plot, game.daylight);
       const timber = longestFitting(timbers, game.daylight) ?? timbers[0];
       const material = buildingMaterials.find((m) => plot.stock[m]);
+      // Gravel-bar stone is gathered one at a time onto the tile, then stored like quarried rock.
       const job =
-        timber ?? (material && pickup(game.load, plot.stock, material)) ?? pickaxeJob(plot);
+        timber ??
+        (material && pickup(game.load, plot.stock, material)) ??
+        pickaxeJob(plot) ??
+        gatherStoneJob(plot);
       if (job) return stepToward(game, tile) ?? job;
     }
   }
