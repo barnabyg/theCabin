@@ -25,6 +25,8 @@ export interface Scene3dInput {
   leave(): void;
   /** A click without a drag chose this tile. */
   select(tile: Point): void;
+  /** A right-click without a drag sent the settler to this tile. */
+  move(tile: Point): void;
   /** Keys the game has already claimed, such as R to rotate a plan. */
   claimed(event: KeyboardEvent): boolean;
   /** Named places with nothing built on them, such as the town road, labelled on the map. */
@@ -298,13 +300,16 @@ export function startScene3d(
   });
   const endDrag = (event: PointerEvent) => {
     if (!drag || drag.id !== event.pointerId) return;
-    const click = drag.button === 0 && drag.moved < dragThreshold && event.type === "pointerup";
+    const { button } = drag;
+    const click = drag.moved < dragThreshold && event.type === "pointerup";
     drag = undefined;
     canvas.classList.remove("dragging");
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-    if (!click) return;
+    if (!click || (button !== 0 && button !== 2)) return;
     const tile = tileAt(event.clientX, event.clientY);
-    if (tile) input.select(tile);
+    if (!tile) return;
+    if (button === 0) input.select(tile);
+    else input.move(tile);
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
@@ -397,7 +402,6 @@ export function startScene3d(
         moved();
       },
       objects: world.objects,
-      route: world.routeVisible,
       river: river.hook,
       ghost: ghost.describe,
       hearth: effects.hearthGlow,

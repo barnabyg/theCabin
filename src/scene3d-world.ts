@@ -14,16 +14,7 @@ import {
   settlerRig,
   type TreeDetail,
 } from "./scene3d-models";
-import {
-  COLS,
-  coordinate,
-  type Homestead,
-  LAND_ROWS,
-  type Material,
-  type Plot,
-  type Point,
-  walkRoute,
-} from "./world";
+import { COLS, coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
 // Every object from game state, built from the game's own Mesh models.
 
@@ -203,56 +194,6 @@ export function startWorld3d(
     scene.add(mark);
   }
 
-  // The walk preview: short dashes along the route, written into a fixed buffer.
-  const dashesPerStep = 3,
-    maxSteps = COLS + LAND_ROWS;
-  const routePositions = new Float32Array(maxSteps * dashesPerStep * 18);
-  const routeGeometry = new THREE.BufferGeometry();
-  routeGeometry.setAttribute("position", new THREE.BufferAttribute(routePositions, 3));
-  const route = new THREE.Mesh(routeGeometry, marks.route);
-  route.frustumCulled = false;
-  route.renderOrder = 2;
-  route.visible = false;
-  scene.add(route);
-  function drawRoute(tile: Point) {
-    const steps = walkRoute(game.position, tile);
-    let n = 0;
-    const half = 0.045,
-      y = 0.022;
-    for (let i = 1; i < steps.length && i <= maxSteps; i++) {
-      const a = steps[i - 1],
-        b = steps[i];
-      const dx = b.x - a.x,
-        dz = b.y - a.y;
-      for (let d = 0; d < dashesPerStep; d++) {
-        const t0 = (d + 0.2) / dashesPerStep,
-          t1 = (d + 0.65) / dashesPerStep;
-        const x0 = a.x + 0.5 + dx * t0,
-          z0 = a.y + 0.5 + dz * t0,
-          x1 = a.x + 0.5 + dx * t1,
-          z1 = a.y + 0.5 + dz * t1;
-        // Widen across the direction of travel.
-        const wx = -dz * half,
-          wz = dx * half;
-        for (const [px, pz] of [
-          [x0 - wx, z0 - wz],
-          [x1 - wx, z1 - wz],
-          [x1 + wx, z1 + wz],
-          [x0 - wx, z0 - wz],
-          [x1 + wx, z1 + wz],
-          [x0 + wx, z0 + wz],
-        ]) {
-          routePositions[n++] = px;
-          routePositions[n++] = y;
-          routePositions[n++] = pz;
-        }
-      }
-    }
-    routeGeometry.attributes.position.needsUpdate = true;
-    routeGeometry.setDrawRange(0, n / 3);
-    route.visible = n > 0;
-  }
-
   /** Bring the scene in line with the game. Rebuilds only the plots and cabins that changed. */
   function sync() {
     const stagedCabinAt = (tile: Point) => game.cabins.find((c) => c.stage && c.contains(tile));
@@ -287,8 +228,6 @@ export function startWorld3d(
     if (game.storage) storage.position.set(game.storage.x, storage.position.y, game.storage.y);
     selected.visible = !game.planning;
     selected.position.set(game.selected.x, selected.position.y, game.selected.y);
-    // The route starts wherever the settler now stands.
-    setHover(hovered);
   }
 
   /**
@@ -327,15 +266,9 @@ export function startWorld3d(
     return changed;
   }
 
-  let hovered: Point | undefined;
   function setHover(tile?: Point) {
-    hovered = tile;
     hover.visible = !!tile;
-    route.visible = false;
-    if (!tile) return;
-    hover.position.set(tile.x, hover.position.y, tile.y);
-    const { minutes } = game.walkJob(tile);
-    if (minutes && minutes <= game.daylight) drawRoute(tile);
+    if (tile) hover.position.set(tile.x, hover.position.y, tile.y);
   }
   function setFocus(tile?: Point) {
     focus.visible = !!tile;
@@ -370,7 +303,6 @@ export function startWorld3d(
     setHover,
     setFocus,
     objects,
-    routeVisible: () => route.visible,
     /** What the settler is doing, for tests: "walk", "carry", "chop", "lift" or "idle". */
     pose: () => pose,
   };

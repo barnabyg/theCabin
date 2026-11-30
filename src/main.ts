@@ -68,6 +68,7 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
   hover: (point, x, y) => pointerOver(point, x, y),
   leave: pointerLeft,
   select: selectFromScene,
+  move: moveTo,
   claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
   places: trader
     ? [
@@ -244,8 +245,8 @@ function hidePointerModel() {
 const planTip = element("plan-tip");
 let pointer: { x: number; y: number } | undefined;
 let hoveredPoint: Point | undefined;
-// The walk preview stays off whenever the settler cannot take a walk order.
-function walkPreviewAllowed() {
+// The walk preview and right-click walks stay off whenever the settler cannot take a walk order.
+function walkOrdersAllowed() {
   return !(
     game.planning ||
     game.night ||
@@ -257,7 +258,7 @@ function walkPreviewAllowed() {
 }
 // Repaint only when the hovered tile changes, not on every pointer move.
 function hoverTile(point?: Point) {
-  const next = point && walkPreviewAllowed() ? point : undefined;
+  const next = point && walkOrdersAllowed() ? point : undefined;
   if (next === hoveredPoint || (next && hoveredPoint && !distance(next, hoveredPoint))) return;
   hoveredPoint = next;
   scene3d.setHover(next);
@@ -314,6 +315,40 @@ function pointerLeft() {
   hidePointerModel();
   hoverTile();
   showPointerTip();
+}
+// Every job the actions panel offers for the selected tile.
+function tileJobs() {
+  const p = game.selected,
+    plot = game.plot(p),
+    here = !distance(game.position, p);
+  const jobs = game.jobs();
+  if (here && growingSeason) jobs.push(...springJobs(game, growingSeason, market?.sowingOpen));
+  if (here && campaign) jobs.push(...storeDrinkingWater(game));
+  if (here && trader) jobs.push(...trader.jobs());
+  if (here && plot.site && plot.site.kind !== "Garden")
+    jobs.push(...buildingJobs(plot.site, game.load));
+  return jobs;
+}
+// A right-click walks the settler to the tile. When only one job there can be done now, such as
+// picking up a stone pile or felling a tree, the settler does it too. Setting down the load is
+// not a job on the tile, so it does not count.
+function moveTo(p: Point) {
+  if (!walkOrdersAllowed()) return;
+  const walk = game.walkJob(p);
+  if (walk.minutes > game.daylight) {
+    game.message = "Not enough daylight to walk there";
+    render();
+    return;
+  }
+  game.selected = { ...p };
+  if (walk.minutes) game.commit(walk);
+  const doable = tileJobs().filter(
+    (job) => job.kind !== "set-down" && job.enabled !== false && job.minutes <= game.daylight,
+  );
+  if (doable.length === 1) game.commit(doable[0]);
+  const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
+  if (cabin) guidedCabin = cabin;
+  render();
 }
 function siteName(p: Point) {
   if (trader && !distance(p, road)) return "Town road";
@@ -595,12 +630,7 @@ function render() {
       render();
     });
   }
-  const jobs = game.jobs();
-  if (!steps && growingSeason) jobs.push(...springJobs(game, growingSeason, market?.sowingOpen));
-  if (!steps && campaign) jobs.push(...storeDrinkingWater(game));
-  if (!steps && trader) jobs.push(...trader.jobs());
-  if (!steps && plot.site && plot.site.kind !== "Garden")
-    jobs.push(...buildingJobs(plot.site, game.load));
+  const jobs = tileJobs();
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)
     button(
       actions,
@@ -663,7 +693,7 @@ function render() {
     revealed = { ...game.position };
     mapCamera.reveal(game.position);
   }
-  if (!walkPreviewAllowed()) {
+  if (!walkOrdersAllowed()) {
     hoveredPoint = undefined;
     scene3d.setHover();
   }

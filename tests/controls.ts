@@ -57,7 +57,6 @@ interface Hook {
   camera(): Framing;
   setCamera(framing: Partial<Framing>): void;
   objects(): string[];
-  route(): boolean;
   ghost(): string;
   hearth(): number[];
   look(): SceneLook;
@@ -88,9 +87,6 @@ export const setCamera = (page: Page, framing: Partial<Framing>) =>
 /** What the scene shows, such as "G6 settler" or "K4 cabin south stage 1". */
 export const objects = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.objects());
-/** Whether the settler's walk route is drawn on the ground. */
-export const routeShown = (page: Page) =>
-  page.evaluate(() => (window as unknown as Scene).__cabin3d.route());
 /** The placement ghost, such as "K4 Cabin south allowed", or "" when none shows. */
 export const ghost = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.ghost());
@@ -111,6 +107,11 @@ export async function hoverTile(page: Page, code: string) {
 export async function clickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
   await page.mouse.click(at.x, at.y);
+}
+/** Right-click a tile's centre, which walks the settler there. */
+export async function rightClickTile(page: Page, code: string) {
+  const at = await screenOf(page, code);
+  await page.mouse.click(at.x, at.y, { button: "right" });
 }
 /** Stop the page's timers, so short-lived labels and animations hold still. */
 export async function pausedClock(page: Page) {
