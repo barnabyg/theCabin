@@ -215,3 +215,30 @@ test("work until done clears a stump over two days", async ({ page }) => {
   await expect(page.locator("#message")).toHaveText("Clear stump done.");
   await expect(page.locator("#inspect")).toContainText("Grassland");
 });
+
+test("a work order carries a realistic stage of many hours over several days", async ({ page }) => {
+  // Set footings and sills under the realistic rules: 22 h of work, about two long May days.
+  await setUp(page, "harvest", (home) => {
+    Object.assign(home, {
+      rules: "realistic",
+      cabins: [{ ...cabinRecord(0, { logs: 4, stone: 6 }), rules: "realistic" }],
+    });
+    withTent(home);
+  });
+  await workOrder(page).click();
+  await expect(page.locator("#haul-summary")).toHaveText(
+    "Working · Set footings and sills · Until done",
+  );
+  await expect
+    .poll(
+      async () => {
+        await ticks(page, 10);
+        return page.locator("#message").textContent();
+      },
+      { timeout: 60_000 },
+    )
+    .toBe("Set footings and sills done.");
+  // A May day holds about 13 h of work, so the stage finishes on the second day.
+  await expect(page.locator("#calendar")).toContainText("Day 2");
+  await expect(page.locator("#inspect")).toContainText("Sills set");
+});
