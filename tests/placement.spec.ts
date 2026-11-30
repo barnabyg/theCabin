@@ -6,6 +6,7 @@ import {
   frameClearing,
   ghost,
   hoverTile,
+  pointDoorAt,
   reserveOpen,
   selectTile,
   walkTo,
@@ -56,7 +57,7 @@ test("reserve open ground immediately and reject an overlapping plan", async ({ 
   await reserveOpen(page);
   await expect(page.getByText("Blueprint", { exact: true })).toBeVisible();
   await action(page, /^Build menu/);
-  await action(page, /^Open site/);
+  await pointDoorAt(page, "L5");
   await expect(page.locator("#plan-menu")).toHaveAttribute(
     "data-blocked",
     /K4 · Reserved blueprint/,
@@ -67,7 +68,7 @@ test("reserve open ground immediately and reject an overlapping plan", async ({ 
 test("keep the wooded footprint while clearing the tree, stump and stone", async ({ page }) => {
   await page.goto("/");
   await action(page, /^Build menu/);
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   const menu = page.locator("#plan-menu");
   await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
   await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);

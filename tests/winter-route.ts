@@ -1,5 +1,12 @@
 import { expect, type Page } from "@playwright/test";
-import { finishDeliveredCabin, action, selectTile, walkTo, chooseBuilding } from "./controls";
+import {
+  finishDeliveredCabin,
+  action,
+  selectTile,
+  walkTo,
+  chooseBuilding,
+  pointDoorAt,
+} from "./controls";
 
 /** Check the price on the control against the visible daylight clock. */
 export async function spendDaylight(page: Page, name: RegExp, minutes: number) {
@@ -38,7 +45,7 @@ export async function buildPantry(page: Page, tile = "F6") {
 export async function buildCabin(page: Page) {
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Cabin");
-  await action(page, /^Open site/);
+  await pointDoorAt(page, "L5");
   await action(page, /^Reserve footprint/);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);

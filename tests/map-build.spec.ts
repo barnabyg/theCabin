@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, cameraOf, ghost, hoverTile, objects, screenOf, setCamera } from "./controls";
+import {
+  action,
+  cameraOf,
+  ghost,
+  hoverTile,
+  objects,
+  screenOf,
+  setCamera,
+  pointDoorAt,
+} from "./controls";
 
 // Placing and building on the map. Assertions read DOM state and the scene's test hook,
 // never pixels.
@@ -68,7 +77,7 @@ test("reserves and clears the wooded site, then hands over to the cabin guide", 
 }) => {
   await page.goto("/");
   await action(page, /^Build menu/);
-  await action(page, /^Wooded site/);
+  await pointDoorAt(page, "E5");
   await expect.poll(() => ghost(page)).toBe("D4 Cabin south blocked");
   await action(page, /^Reserve and clear/);
   await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");

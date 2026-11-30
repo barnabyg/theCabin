@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { finishDeliveredCabin, action, reserveOpen, selectTile, walkTo } from "./controls";
+import {
+  finishDeliveredCabin,
+  action,
+  reserveOpen,
+  selectTile,
+  walkTo,
+  pointDoorAt,
+} from "./controls";
 
 async function furnish(page: Page, site: "K4" | "D4") {
   await page.goto("/");
@@ -12,7 +19,7 @@ async function furnish(page: Page, site: "K4" | "D4") {
     await action(page, /^Work rock with pickaxe/);
     await action(page, /^Pick up stone/);
     await action(page, /^Build menu/);
-    await action(page, /^Wooded site/);
+    await pointDoorAt(page, "E5");
     await action(page, /^Reserve footprint/);
     await walkTo(page, site);
     await action(page, /^Deliver materials/);

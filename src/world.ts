@@ -22,8 +22,8 @@ export interface Plot {
   timber: "Tree" | "Stump" | null;
   stock: Stock;
 }
-export const wooded = { x: 3, y: 3 },
-  openSite = { x: 10, y: 3 };
+// Where a plan's preview starts, on open ground at K4. The market day's cabin stands here.
+export const startSite = { x: 10, y: 3 };
 export const freshStock = (): Stock => ({
   logs: 0,
   stone: 0,
@@ -129,7 +129,7 @@ export class Homestead {
     stock: freshStock(),
   }));
   cabins: Cabin[] = [];
-  preview: Point = { ...openSite };
+  preview: Point = { ...startSite };
   planning = false;
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
   planFacing: Facing = "south";

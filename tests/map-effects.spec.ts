@@ -174,22 +174,20 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   await page.goto("/");
   // The map shows no grid letters or numbers (#85).
   await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(0);
-  const wooded = mapLabel(page, "WOODED SITE");
-  await expect(wooded).toBeVisible();
-  await expect(mapLabel(page, "OPEN SITE")).toBeVisible();
-  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
+  const river = mapLabel(page, "RIVER TO TOWN →");
+  await expect(river).toBeVisible();
   const centre = async () => {
-    const box = await wooded.boundingBox();
+    const box = await river.boundingBox();
     return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: 0, y: 0 };
   };
-  // The label's centre sits just north of the wooded site.
+  // The label's centre sits on the river bank, where it is pinned.
   const pinnedThere = async () => {
-    const [at, spot] = [await centre(), await screenAt(page, 4.7, 2.85)];
+    const [at, spot] = [await centre(), await screenAt(page, 14, 8.65)];
     return Math.hypot(at.x - spot.x, at.y - spot.y);
   };
   await expect.poll(pinnedThere).toBeLessThan(2);
   const before = await centre();
-  await setCamera(page, { yaw: 0.9, pitch: 1.1, distance: 12 });
+  await setCamera(page, { x: 12, z: 7, yaw: 0.9, pitch: 1.1, distance: 12 });
   await expect.poll(pinnedThere).toBeLessThan(2);
   const after = await centre();
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(40);
@@ -199,11 +197,4 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeHidden();
   await page.keyboard.press("Home");
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
-});
-
-test("a cabin raised on a site covers that site's name", async ({ page }) => {
-  await page.goto("/?scenario=market");
-  // The market day starts with a finished cabin on the open site.
-  await expect(mapLabel(page, "OPEN SITE")).toBeHidden();
-  await expect(mapLabel(page, "WOODED SITE")).toBeVisible();
 });

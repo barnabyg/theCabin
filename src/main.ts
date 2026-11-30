@@ -42,9 +42,7 @@ import {
   distance,
   Homestead,
   land,
-  openSite,
   quantity,
-  wooded,
   type Point,
 } from "./world";
 import { road, trapline } from "./market";
@@ -320,11 +318,6 @@ function pointerLeft() {
 function siteName(p: Point) {
   if (trader && !distance(p, road)) return "Town road";
   if (trader && !distance(p, trapline)) return "Trapline";
-  for (const [site, name] of [
-    [wooded, "Wooded site"],
-    [openSite, "Open site"],
-  ] as const)
-    if (withinFootprint(site, p)) return name;
   return "Clearing";
 }
 element("build").onclick = () => {
@@ -339,10 +332,7 @@ element("build").onclick = () => {
   render();
 };
 function renderMenu() {
-  element("build").textContent =
-    campaign && !game.cabins.length && game.planKind === "Cabin" && !game.planning
-      ? "Build menu · Compare cabin sites"
-      : "Build menu";
+  element("build").textContent = "Build menu";
   const menu = element("plan-menu");
   menu.hidden = !game.planning;
   menu.replaceChildren();
@@ -363,21 +353,7 @@ function renderMenu() {
     menu,
     `Shortfall · ${Math.max(0, recipe.logs - game.load.logs)} logs, ${Math.max(0, recipe.stone - game.load.stone)} stone`,
   );
-  if (campaign && !game.cabins.length)
-    paragraph(
-      menu,
-      "Clear the wooded site to gather timber and stone there, or make the longer haul to the open site and skip clearing.",
-    );
-  paragraph(menu, "Point where the cabin door should stand, or choose a site below.");
-  for (const [name, site] of [
-    ["Open site", openSite],
-    ["Wooded site", wooded],
-  ] as const)
-    button(menu, name, () => {
-      game.preview = { ...site };
-      game.planFacing = "south";
-      render();
-    });
+  paragraph(menu, "Point where the cabin door should stand.");
   const size = planSize("Cabin", game.planFacing);
   paragraph(
     menu,
