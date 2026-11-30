@@ -4,7 +4,6 @@ import {
   cameraOf,
   clickTile,
   objects,
-  routeShown,
   screenAt,
   screenOf,
   selectTile,
@@ -66,7 +65,6 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
   await page.mouse.move(j6.x, j6.y);
   await expect(page.locator("#plan-tip")).toHaveText("3 min walk");
   await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "J6");
-  expect(await routeShown(page)).toBe(true);
   await page.mouse.click(j6.x, j6.y);
   await expect(page.locator("#tile-title")).toHaveText("Clearing");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "J6");

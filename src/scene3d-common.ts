@@ -187,5 +187,4 @@ export const marks = {
   hoverFill: flat(0xfff4c4, 0.2),
   hoverEdge: flat(0xfff8dc, 1),
   focus: flat(0xfff3bc, 1),
-  route: flat(0xfff8dc, 0.95),
 };

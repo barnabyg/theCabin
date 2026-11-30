@@ -1,0 +1,67 @@
+import { expect, test } from "@playwright/test";
+import { action, objects, rightClickTile, screenOf, walkTo } from "./controls";
+
+const clock = (page: import("@playwright/test").Page) => page.locator("#clock");
+
+test("a right-click walks the settler to an empty tile without doing anything there", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const before = await clock(page).textContent();
+  await rightClickTile(page, "G4");
+  await expect.poll(() => objects(page)).toContain("G4 settler");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "G4");
+  await expect(clock(page)).not.toHaveText(before ?? "");
+  await expect(page.locator("#load")).toContainText("(0/");
+});
+
+test("a right-click on rock works it, and on the stone pile picks the stone up", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await rightClickTile(page, "E5");
+  await expect.poll(() => objects(page)).toContain("E5 settler");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 2 stone");
+  // The stone pile offers only one job, so the settler does it.
+  await rightClickTile(page, "E5");
+  await expect(page.locator("#load")).toContainText("2 stone");
+});
+
+test("a right-click on a tree fells it, but logs offer several jobs so none runs", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await rightClickTile(page, "D4");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await rightClickTile(page, "D4");
+  // Picking up and splitting are all on offer, so the settler waits for a choice.
+  await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeVisible();
+  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await expect(page.locator("#load")).toContainText("(0/");
+});
+
+test("a carried load does not stop a right-click picking up a lone pile", async ({ page }) => {
+  await page.goto("/");
+  await walkTo(page, "E5");
+  await action(page, /^Work rock/);
+  await action(page, /^Pick up stone/);
+  await rightClickTile(page, "D4");
+  // Felling is the only job on the tree; setting down the stone is not a job on the tile.
+  await expect(page.locator("#inspect")).toContainText("On the ground · 4 logs");
+  await expect(page.locator("#load")).toContainText("2 stone");
+});
+
+test("a right-drag turns the camera without walking, and the build menu stops right-click walks", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const g4 = await screenOf(page, "G4");
+  await page.mouse.move(g4.x, g4.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(g4.x + 60, g4.y, { steps: 5 });
+  await page.mouse.up({ button: "right" });
+  expect(await objects(page)).toContain("G6 settler");
+  await action(page, /^Build menu/);
+  await rightClickTile(page, "G4");
+  expect(await objects(page)).toContain("G6 settler");
+});

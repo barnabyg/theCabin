@@ -1,20 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { action, hoverTile, pausedClock, reserveOpen, routeShown, walkTo } from "./controls";
+import { action, hoverTile, pausedClock, reserveOpen, walkTo } from "./controls";
 
-test("hovering a tile names it, prices the walk there and draws the route", async ({ page }) => {
+test("hovering a tile names it and prices the walk there", async ({ page }) => {
   await page.goto("/");
   const tip = page.locator("#plan-tip");
-  expect(await routeShown(page)).toBe(false);
   await hoverTile(page, "G4");
   await expect(tip).toHaveText("2 min walk");
   await expect(tip).toHaveAttribute("data-tile", "G4");
   await expect(tip).not.toHaveClass(/blocked/);
-  await expect.poll(() => routeShown(page)).toBe(true);
-  // The settler's own tile needs no route.
+  // The settler's own tile needs no walk.
   await hoverTile(page, "G6");
   await expect(tip).toHaveText("Settler is here");
   await expect(tip).toHaveAttribute("data-tile", "G6");
-  await expect.poll(() => routeShown(page)).toBe(false);
   await page.mouse.move(2, 2);
   await expect(tip).toBeHidden();
 });
@@ -42,7 +39,6 @@ test("no walk preview shows while a haul runs or the build menu is open", async 
   await expect(page.locator("#haul")).toContainText("Hauling");
   await hoverTile(page, "G4");
   await expect(tip).toBeHidden();
-  expect(await routeShown(page)).toBe(false);
   await action(page, /^Pause haul/);
   await hoverTile(page, "G5");
   await expect(tip).toContainText(/^\d+ min walk$/);
@@ -50,5 +46,4 @@ test("no walk preview shows while a haul runs or the build menu is open", async 
   await action(page, /^Build menu/);
   await hoverTile(page, "L5");
   await expect(tip).not.toContainText("min walk");
-  expect(await routeShown(page)).toBe(false);
 });

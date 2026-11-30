@@ -15,10 +15,11 @@ A single-player homesteading game set near a fictional river town in the Illinoi
 | Right- or middle-drag                  | Turn and tilt                                                    |
 | **Home**, **0** or the ⌖ button        | Reset the camera                                                 |
 | Click                                  | Select the tile, or the tree or settler under the pointer        |
+| Right-click                            | Walk there, and do the tile's job when it offers only one        |
 | Tab to a coordinate button, then Enter | Select that tile from the keyboard                               |
 | **Esc**                                | Leave the build menu                                             |
 
-Pointing at a tile outlines it, draws the settler's route on the ground and shows the walk time beside the pointer. The coordinate buttons stay available to the keyboard and screen readers, and the scene rings the focused tile. The roof and walls open into a cutaway while the settler is inside a cabin. A small sun beside the daylight clock travels from dawn to dusk. In the last two hours the scene's light turns amber and then dims towards night, and the clock warns when under an hour of daylight remains.
+Pointing at a tile outlines it and shows the walk time beside the pointer. Right-click a tile to walk there. If the tile offers exactly one job you can do now, such as felling a tree, working rock or picking up a stone pile, the settler does it on arrival. Setting down the load does not count, and a log pile waits for a choice because it can be picked up or split. The coordinate buttons stay available to the keyboard and screen readers, and the scene rings the focused tile. The roof and walls open into a cutaway while the settler is inside a cabin. A small sun beside the daylight clock travels from dawn to dusk. In the last two hours the scene's light turns amber and then dims towards night, and the clock warns when under an hour of daylight remains.
 
 ## Play
 
@@ -42,7 +43,7 @@ The clearing is drawn with WebGL, so the game needs a browser with WebGL 2. The 
 
 To see the finished cabin immediately, choose **Market day**. Select K4 and choose **Walk here** to look inside. The roof lifts away and the walls drop, exposing the bench, stone hearth and walking space. Press the up arrow to step outside onto K3 and see the full roof again.
 
-Click the tree at D4, or Tab to the D4 button and press Enter, and choose **Walk here**, then **Fell tree**. The stump and four logs remain. Pick up two logs, walk one tile east with the right arrow, and set down the load. You should see two logs on E4 and two still on D4. A loaded step costs two minutes, an empty step one. Point at any tile to outline it on the ground and see the settler's route to it as a dotted path, moving east or west first and then north or south. A label beside the pointer gives the coordinate and the walk time at the current pace, such as "G4 · 2 min walk". The preview is hidden while a haul or clearing order runs, in the build menu and at night. Select a distant tile to preview the whole trip. Time advances only on committed actions.
+Click the tree at D4, or Tab to the D4 button and press Enter, and choose **Walk here**, then **Fell tree**. The stump and four logs remain. Pick up two logs, walk one tile east with the right arrow, and set down the load. You should see two logs on E4 and two still on D4. A loaded step costs two minutes, an empty step one. Point at any tile to outline it on the ground. A label beside the pointer gives the walk time at the current pace, such as "2 min walk". Right-click E5 to walk to the raw rock and work it with the pickaxe in one go, then right-click E5 again to pick up the stone. The preview and right-click walks are off while a haul or clearing order runs, in the build menu and at night. Time advances only on committed actions.
 
 At E5 and F3, walk to the raw rock and choose **Work rock with pickaxe**. E5 yields two pieces of building stone in six minutes. F3 yields four in twelve. Pick up the worked stone or use **Repeat haul** to deliver it. Clearing orders include this labour automatically. Existing saved stone is ready to use.
 
