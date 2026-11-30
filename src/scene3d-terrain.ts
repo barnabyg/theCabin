@@ -6,7 +6,7 @@ import { lookParams, type SceneLook } from "./scene3d-look";
 import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
-// The ground, grid, site marks, hills and the forest around the clearing.
+// The ground, site marks, hills and the forest around the clearing.
 
 /** Forest height relative to a clearing pine: at the clearing's edge and deep in the woods. */
 const edgeHeight = 2.5,
@@ -33,17 +33,6 @@ export function buildTerrain(
     scene.add(hill);
   }
 
-  const grid: number[] = [];
-  for (let x = 0; x <= COLS; x++) grid.push(x, 0.01, 0, x, 0.01, LAND_ROWS);
-  for (let z = 0; z <= LAND_ROWS; z++) grid.push(0, 0.01, z, COLS, 0.01, z);
-  const gridGeometry = new THREE.BufferGeometry();
-  gridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grid, 3));
-  const gridMaterial = new THREE.LineBasicMaterial({
-    color: 0x2c2c18,
-    transparent: true,
-    opacity: 0.35,
-  });
-  scene.add(new THREE.LineSegments(gridGeometry, gridMaterial));
   for (const site of [wooded, openSite])
     scene.add(
       groundMark(
@@ -126,8 +115,6 @@ export function buildTerrain(
     const params = lookParams(look);
     ground.setLook(params);
     hillMaterial.color.setHex(params.hills);
-    // On snow the grid would stand out, so it fades.
-    gridMaterial.opacity = 0.35 - params.snow * 0.2;
     for (const crown of crowns) crown.visible = params.leaves !== null;
     if (params.leaves !== null) leafMaterial.color.setHex(params.leaves);
   }

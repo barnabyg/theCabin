@@ -863,8 +863,3 @@ header nav a {
   background: rgba(47, 66, 52, 0.88);
   color: #ffefd0;
 }
-.map-label.coordinate {
-  color: #fff3ce;
-  -webkit-text-stroke: 3px #475239;
-  paint-order: stroke fill;
-}

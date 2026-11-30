@@ -172,7 +172,8 @@ test("reduced motion keeps the hearth light steady and shows no smoke", async ({
 
 test("map labels stay on their spots as the camera moves and hide behind it", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(16 + 7);
+  // The map shows no grid letters or numbers (#85).
+  await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(0);
   const wooded = mapLabel(page, "WOODED SITE");
   await expect(wooded).toBeVisible();
   await expect(mapLabel(page, "OPEN SITE")).toBeVisible();
@@ -196,10 +197,8 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   // Close over the north rows and looking north, the river bank lies behind the camera.
   await setCamera(page, { x: 8, z: 1, yaw: 0, pitch: 0.3, distance: 3 });
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeHidden();
-  await expect(mapLabel(page, "H")).toBeHidden();
   await page.keyboard.press("Home");
   await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
-  await expect(mapLabel(page, "H")).toBeVisible();
 });
 
 test("a cabin raised on a site covers that site's name", async ({ page }) => {

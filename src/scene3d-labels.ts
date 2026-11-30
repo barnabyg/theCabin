@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { siteProgress } from "./site-progress";
-import { COLS, type Homestead, LAND_ROWS, type Labour, openSite, wooded } from "./world";
+import { type Homestead, type Labour, openSite, wooded } from "./world";
 
 // Text over the 3D view: map labels, site progress and labour gains, as HTML elements pinned
 // to points in the world. Each rendered frame moves them to where those points now appear,
@@ -62,10 +62,6 @@ export function startLabels(terrain: HTMLElement) {
   for (const { element, x, z } of sites) pin(element, x, 0, z);
   const covered = new Set<HTMLElement>();
   pin(label("map-label site", "RIVER TO TOWN →"), 14, 0, 8.65);
-  for (let x = 0; x < COLS; x++)
-    pin(label("map-label coordinate", String.fromCharCode(65 + x)), x + 0.5, 0, LAND_ROWS + 0.16);
-  for (let z = 0; z < LAND_ROWS; z++)
-    pin(label("map-label coordinate", String(z + 1)), -0.18, 0, z + 0.52);
 
   /** Hide site names under a cabin, and show each unfinished site's progress over it. */
   function sync(game: Homestead) {
