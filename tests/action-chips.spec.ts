@@ -4,7 +4,7 @@ import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
 test("action buttons show a verb, a minutes chip and detail while keeping their full names", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await selectTile(page, "D4");
   const walk = page.getByRole("button", { name: /^Walk here/ });
   await expect(walk).toHaveAccessibleName(/^Walk here · \d+ min$/);
@@ -31,7 +31,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
 });
 
 test("a disabled action says why without changing its accessible name", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await reserveOpen(page);
   await walkTo(page, "K4");
   const build = page.getByRole("button", { name: /^Set footings and sills/ });
@@ -45,7 +45,7 @@ test("a disabled action says why without changing its accessible name", async ({
 });
 
 test("an action longer than the remaining daylight shows the shortfall", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   await page.evaluate(() => {
     const key = "the-cabin.first-harvest";

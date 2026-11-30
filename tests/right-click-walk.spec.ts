@@ -6,7 +6,7 @@ const clock = (page: import("@playwright/test").Page) => page.locator("#clock");
 test("a right-click walks the settler to an empty tile without doing anything there", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   const before = await clock(page).textContent();
   await rightClickTile(page, "G4");
   await expect.poll(() => objects(page)).toContain("G4 settler");
@@ -18,7 +18,7 @@ test("a right-click walks the settler to an empty tile without doing anything th
 test("a right-click on rock works it, and on the stone pile picks the stone up", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await rightClickTile(page, "E5");
   await expect.poll(() => objects(page)).toContain("E5 settler");
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 stone");
@@ -30,7 +30,7 @@ test("a right-click on rock works it, and on the stone pile picks the stone up",
 test("a right-click on a tree fells it, but bucking and logs offer several jobs so none runs", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await rightClickTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   const daylight = await clock(page).textContent();
@@ -51,7 +51,7 @@ test("a right-click on a tree fells it, but bucking and logs offer several jobs 
 });
 
 test("a carried load does not stop a right-click picking up a lone pile", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await walkTo(page, "E5");
   await action(page, /^Work rock/);
   await action(page, /^Pick up stone/);
@@ -64,7 +64,7 @@ test("a carried load does not stop a right-click picking up a lone pile", async 
 test("a right-drag turns the camera without walking, and the build menu stops right-click walks", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   const g4 = await screenOf(page, "G4");
   await page.mouse.move(g4.x, g4.y);
   await page.mouse.down({ button: "right" });

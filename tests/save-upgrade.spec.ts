@@ -17,6 +17,12 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
   await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
+  // A save from before First harvest went realistic keeps the quick recipe for new buildings.
+  await action(page, /^Build menu/);
+  const well = page.locator("#build-bar").getByRole("button", { name: "Well", exact: true });
+  await expect(well).toContainText("Recipe · 4 stone");
+  await expect(well).not.toContainText(" h");
+  await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Resume Market day" }).click();
   await expect(page.locator("#town")).toContainText("Food portions purchased · 1");
   await expect(page.locator("#town")).toContainText("Furs purchased · 0");
@@ -117,3 +123,40 @@ for (const [stage, logs, nextStage] of [
     });
   });
 }
+
+// A First winter save from the ten-day calendar, made on its fourth day (21 June) with a quick
+// cabin, a pantry and a squash bed three of four watered days grown.
+test.describe("a ten-day First winter save", () => {
+  const value = readFileSync("tests/fixtures/winter-day4-cabin-pantry.json", "utf8");
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      if (!baseURL) throw Error("Browser tests require a game URL");
+      const localStorage = [{ name: "the-cabin.first-winter", value }];
+      await use({ cookies: [], origins: [{ origin: baseURL, localStorage }] });
+    },
+  });
+  test("maps onto the 90-day calendar and keeps its quick cabin", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Resume First winter" }).click();
+    // Old day 4 becomes day 46, 16 October, with the whole day's daylight it had.
+    await expect(page.locator("#calendar")).toHaveText(
+      "Autumn · Day 46 · Winter begins 1 December, in 46 days",
+    );
+    await expect(page.locator("#clock-date")).toHaveText("16 October 1750");
+    await expect(page.locator("#clock")).toHaveText("10h 56m");
+    await expect(page.locator("#purse")).toHaveText("1 coin");
+    await expect(page.locator("#inspect")).toContainText(
+      "Squash · 75/100 growing days · Dry · Needs 1 water to grow",
+    );
+    await walkTo(page, "K4");
+    await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
+    await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 2 stone");
+    await walkTo(page, "P6");
+    await action(page, /^Walk to town/);
+    await expect(page.locator("#town")).toContainText("24 food portions in stock");
+    await expect(page.locator("#town")).toContainText("4 turnip seeds in stock");
+    await action(page, /^Save First winter/);
+    await page.reload();
+    await expect(page.locator("#calendar")).toContainText("Day 46");
+  });
+});

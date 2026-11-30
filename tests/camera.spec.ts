@@ -10,7 +10,7 @@ async function tileSpan(page: Page, a: string, b: string) {
 test("the opening view frames the settler's rows and zooms out to the whole clearing", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   const board = await page.locator(".board").boundingBox();
   if (!board) throw new Error("Map is hidden");
   const home = await cameraOf(page);
@@ -33,7 +33,7 @@ test("the opening view frames the settler's rows and zooms out to the whole clea
 });
 
 test("the wheel zooms toward the pointer and keeps the ground under it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   const home = await cameraOf(page);
   const before = await screenOf(page, "E5");
   await page.mouse.move(before.x, before.y);
@@ -52,7 +52,7 @@ test("the wheel zooms toward the pointer and keeps the ground under it", async (
 test("dragging pans the map, keeps the grabbed ground under the pointer and selects nothing", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   const title = page.locator("#tile-title");
   await expect(title).toHaveAttribute("data-tile", "G6");
   const before = await screenOf(page, "G5");
@@ -71,7 +71,7 @@ test("dragging pans the map, keeps the grabbed ground under the pointer and sele
 });
 
 test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await action(page, /^Build menu/);
   await hoverTile(page, "L5");

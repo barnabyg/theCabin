@@ -1,20 +1,43 @@
-import { ordinaryNightFuel, autumnRainDay, soakExposedFirewood } from "./firewood";
-import { growGardens } from "./garden";
+import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
+import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./garden";
 import type { WorkOrder } from "./haul";
 import { Market, marketRules } from "./market";
 import { fireOf, type Shelter, watchWarmth } from "./night";
 import { pantryReserves, takeNightlyRations } from "./rations";
-import { daylightOn, winterAlmanac } from "./calendar";
+import {
+  dateLabel,
+  dateOf,
+  daylightOn,
+  firstWinterDates,
+  firstWinterDay,
+  tenDayWinterAlmanac,
+  winterAlmanac,
+} from "./calendar";
 import { Spring } from "./spring";
-import { Homestead } from "./world";
+import { COLS, coordinate, Homestead } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
-export const winterDay = 7;
-export const finalDay = 10;
+/** Day 1 is 1 September 1750; autumn from 22 September, winter from 1 December. */
+export const autumnDay = firstWinterDay(firstWinterDates.autumn);
+export const winterDay = firstWinterDay(firstWinterDates.winter);
+export const autumnRainDay = firstWinterDay(firstWinterDates.rain);
+export const coldSpellDay = firstWinterDay(firstWinterDates.coldSpell);
+/** 21 December, the last winter night. The thaw comes the morning after. */
+export const finalDay = firstWinterDay(firstWinterDates.last);
+/** The longest stretch one Rest a week command sleeps through. */
+export const restWeekNights = 7;
+/** Marks saves made on the 90-day calendar. Saves without it used the ten-day calendar. */
+const calendarMark = "90-day";
+
+export const shortDate = (day: number) => dateLabel(dateOf(winterAlmanac, day)).slice(0, -5);
+
+type Crop = NonNullable<Garden["crop"]>;
 
 export class Campaign {
   constructor(readonly market: Market) {
     market.foodStock ??= marketRules.foodStock;
+    market.trapChecked ??= false;
+    market.spring.growing = autumnGrowing;
   }
   readonly rations = { hungry: false, thirsty: false };
   unheated = false;
@@ -23,7 +46,7 @@ export class Campaign {
   get weatherTonight() {
     const day = this.market.spring.day;
     if (day === autumnRainDay) return "Rain";
-    if (day === winterDay + 1) return "Cold spell";
+    if (day === coldSpellDay) return "Cold spell";
     return undefined;
   }
 
@@ -42,9 +65,14 @@ export class Campaign {
   static start() {
     const spring = new Spring(finalDay);
     spring.seeds = { turnip: 0, squash: 0 };
-    const market = new Market(new Homestead(), spring);
+    const game = new Homestead();
+    // The settler builds to the lone-settler recipe: weeks of work before winter.
+    game.rules = "realistic";
+    const market = new Market(game, spring);
     market.game.daylight = daylightOn(winterAlmanac, spring.day);
     market.coins = 4;
+    market.seedStock = marketRules.autumnSeedStock;
+    market.squashStock = 0;
     return new Campaign(market);
   }
 
@@ -52,7 +80,7 @@ export class Campaign {
     const day = this.market.spring.day;
     if (day > finalDay) return "Thaw";
     if (day >= winterDay) return "Winter";
-    return day <= 3 ? "Spring" : day <= 5 ? "Summer" : "Autumn";
+    return day >= autumnDay ? "Autumn" : "Summer";
   }
 
   /**
@@ -71,6 +99,15 @@ export class Campaign {
     const heated = !!fire?.lit && fire.fuel >= this.fuelTonight;
     if (!shelter || watchWarmth(shelter, this.season, heated) < 0)
       return `Cold night ahead · Tonight needs a finished cabin with ${this.fuelTonight} firewood in a lit hearth. Prepare it, then choose Resume work or rest.`;
+    return undefined;
+  }
+
+  /** Today's weather, which the settler should prepare for before dark. */
+  weatherNews(): string | undefined {
+    const weather = this.weatherTonight;
+    if (weather === "Rain") return "Rain tonight · Cover your firewood.";
+    if (weather === "Cold spell")
+      return `Cold spell tonight · The hearth needs ${this.fuelTonight} firewood tonight.`;
     return undefined;
   }
 
@@ -107,10 +144,60 @@ export class Campaign {
       return;
     }
     if (this.weatherTonight === "Rain") soakExposedFirewood(game);
-    growGardens(game.plots);
+    // Gardens stop growing once winter sets in.
+    if (this.season !== "Winter") growGardens(game.plots, spring.growing);
+    this.market.trapChecked = false;
     spring.rest();
     game.planning = false;
     game.daylight = spring.ended ? 0 : daylightOn(winterAlmanac, spring.day);
+  }
+
+  /** The last day a week's rest from today would reach. */
+  get weekEnd() {
+    return Math.min(this.market.spring.day + restWeekNights, finalDay + 1);
+  }
+
+  /**
+   * Rest through up to a week of nights. The rest stops before a winter night that would miss a
+   * ration or leave the settler cold, and at dawn on a day that needs the settler: rain or a
+   * cold spell, a new season, or a garden bed that is ready or has dried out. Returns what
+   * stopped it, for the status message.
+   */
+  restWeek(): string {
+    const { game, spring } = this.market;
+    for (let night = 0; night < restWeekNights && !this.ended; night++) {
+      const warning = this.orderNightStop(this.shelter);
+      if (warning) return night ? warning : `Not resting · ${warning}`;
+      const season = this.season;
+      const beds = this.beds().map(({ tile, crop }) => ({ tile, ...crop }));
+      this.rest();
+      if (this.ended) break;
+      if (this.season !== season)
+        return this.season === "Winter"
+          ? `Winter · ${shortDate(spring.day)}. From tonight each night needs a stored meal and drink and firewood in a lit cabin hearth.`
+          : `Autumn · ${shortDate(spring.day)}. The leaves are turning.`;
+      const news = this.weatherNews();
+      if (news) return news;
+      for (const before of beds) {
+        const crop = game.plot(before.tile).site;
+        if (crop?.kind !== "Garden" || !crop.crop) continue;
+        const name = `${crop.crop.variety} bed at ${coordinate(before.tile)}`;
+        if (cropReady(crop.crop, spring.growing) && !cropReady(before, spring.growing))
+          return `The ${name} is ready to harvest.`;
+        if (before.moist && !crop.crop.moist && !cropReady(crop.crop, spring.growing))
+          return `The ${name} has dried out. Water it to keep it growing.`;
+      }
+    }
+    return this.ended ? "" : `Rested until ${shortDate(spring.day)}.`;
+  }
+
+  /** The garden beds with crops in them. */
+  private beds() {
+    return this.market.game.plots.flatMap(({ site }, i) =>
+      site?.kind === "Garden" && site.crop
+        ? [{ tile: { x: i % COLS, y: Math.floor(i / COLS) }, crop: site.crop }]
+        : [],
+    );
   }
 
   save(haul?: WorkOrder) {
@@ -118,6 +205,7 @@ export class Campaign {
       campaignKey,
       JSON.stringify({
         version: 1,
+        calendar: calendarMark,
         market: this.market.record(haul),
         rations: this.rations,
         retreat: this.retreat,
@@ -129,7 +217,9 @@ export class Campaign {
   static resume(encoded: string) {
     const data = JSON.parse(encoded);
     if (data.version !== 1) throw Error("Unknown campaign save");
-    const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac);
+    if (data.calendar === undefined) fromTenDayCalendar(data.market);
+    else if (data.calendar !== calendarMark) throw Error("Unknown campaign calendar");
+    const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac, autumnGrowing);
     const campaign = new Campaign(market);
     if (data.rations !== undefined) {
       if (typeof data.rations?.hungry !== "boolean" || typeof data.rations?.thirsty !== "boolean")
@@ -146,4 +236,57 @@ export class Campaign {
     market.game.message = "First winter resumed.";
     return { campaign, haul };
   }
+}
+
+/** The 90-day day an older ten-day campaign day becomes. See `fromTenDayCalendar`. */
+export function fromTenDayDay(day: number) {
+  return day < 7 ? 15 * day - 14 : day - 7 + (finalDay - 3);
+}
+
+/**
+ * Map a market record saved on the ten-day calendar onto the 90-day one, in place. The six days
+ * before winter spread over the autumn a fortnight apart, from 1 September to 15 November, so
+ * the old rain day lands on the new one. The winter days keep the nights left before the thaw:
+ * the old first winter night becomes 18 December and the old cold spell 19 December. Daylight
+ * keeps its share of the day. Growing crops keep their share of the growth they need, and the
+ * merchant's food and seed stock gain what the new rules add. Values that do not fit are left
+ * alone for the restore to refuse.
+ */
+function fromTenDayCalendar(market: {
+  homestead: {
+    spring: { day: number };
+    daylight: number;
+    clock?: string;
+    plots: { site?: { kind: string; crop?: Crop } | null }[];
+  };
+  foodStock?: number;
+  seedStock: number;
+  squashStock?: number;
+}) {
+  const home = market.homestead;
+  const old = home.spring?.day;
+  if (!Number.isInteger(old) || old < 1 || old > tenDayWinterAlmanac.dates.length + 1) return;
+  const day = fromTenDayDay(old);
+  if (typeof home.daylight === "number") {
+    const length = home.clock
+      ? daylightOn(tenDayWinterAlmanac, old)
+      : tenDayWinterAlmanac.legacyMinutes(old);
+    if (home.daylight <= length) {
+      home.daylight = Math.round((home.daylight * daylightOn(winterAlmanac, day)) / length);
+      home.clock = "sunset";
+    }
+  }
+  home.spring.day = day;
+  for (const plot of home.plots ?? []) {
+    const crop = plot?.site?.kind === "Garden" ? plot.site.crop : undefined;
+    if (!crop || !Object.hasOwn(crops, crop.variety)) continue;
+    const share = crop.days / crops[crop.variety].days;
+    crop.days = Math.round(share * autumnGrowing.crops[crop.variety].days);
+    crop.moist = crop.watered ? autumnGrowing.moistDays : 0;
+  }
+  if (Number.isSafeInteger(market.foodStock))
+    market.foodStock = (market.foodStock ?? 0) + marketRules.foodStock - 8;
+  if (Number.isSafeInteger(market.seedStock))
+    market.seedStock += marketRules.autumnSeedStock - marketRules.seedStock;
+  market.squashStock = 0;
 }

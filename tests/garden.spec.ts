@@ -9,7 +9,7 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
   let context = await launch();
   try {
     const page = context.pages()[0];
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await action(page, /^Build menu/);
     await chooseBuilding(page, "Garden");
     await selectTile(page, "D4");
@@ -29,7 +29,7 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
     await context.close();
     context = await launch();
     const resumed = context.pages()[0];
-    await resumed.goto("/?scenario=harvest");
+    await resumed.goto("/?scenario=harvest&rules=quick");
     await expect(resumed.locator("#calendar")).toContainText("Day 2");
     await expect(resumed.locator("#inspect")).toContainText("Turnip · 1/2 watered days");
     await walkTo(resumed, "G7");

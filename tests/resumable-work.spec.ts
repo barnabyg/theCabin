@@ -30,7 +30,7 @@ const label = (page: Page) => page.locator('.scene-labels .site-progress[data-si
 test("stage work runs to dusk, keeps its hours overnight and through a save, then finishes", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   await editSave(page, "the-cabin.first-harvest", (save) => save, {
     cabins: [cabinRecord(0)],
@@ -105,7 +105,7 @@ for (const { scenario, key, save, homestead } of [
   });
 
 test("a save whose partial work would finish its stage is refused", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, /^Save spring day/);
   await editSave(page, "the-cabin.first-harvest", (save) => save, {
     cabins: [cabinRecord(0, 10)],

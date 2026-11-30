@@ -82,9 +82,19 @@ const almanac = campaign
       ? harvestAlmanac
       : nightAlmanac;
 const game = trader?.game ?? session?.game ?? freshHomestead();
-// `?rules=realistic` builds new buildings to the realistic recipe. Without it, a resumed game
-// keeps the rules it was saved with. Buildings already begun always keep theirs.
-if (requestedRules(location.search)) game.rules = "realistic";
+// Making camp is the scenario none of the others claims, including the old One cold night
+// address. It is about the tent and campfire, so it offers no buildings. `?build=cabin` is a
+// test path that keeps its 1 November clearing but offers the quick cabin, as One cold night did.
+const makingCamp = !session && !market && !winter;
+const buildOffered = !makingCamp || new URLSearchParams(location.search).get("build") === "cabin";
+if (makingCamp && !game.night)
+  game.message = "Daybreak, 1 November. Make camp and lay in firewood before nightfall.";
+// A fresh First harvest builds to the realistic recipe. `?rules=realistic` or `?rules=quick`
+// sets the recipe for new buildings in any scenario; without it, a resumed game keeps the rules
+// it was saved with. Buildings already begun always keep theirs.
+if (session && !session.game) game.rules = "realistic";
+const rules = requestedRules(location.search);
+if (rules) game.rules = rules;
 // A fresh clearing starts at sunrise on the scenario's first date.
 function freshHomestead() {
   const fresh = new Homestead();
@@ -678,8 +688,8 @@ function render() {
       haltHaul();
   }
   if (!campaign && spring && spring.day <= springDays) {
-    const { cabin, well, stored } = harvestProgress(game);
-    spring.won = cabin && well && stored > 0;
+    const { well, stored } = harvestProgress(game);
+    spring.won = well && stored > 0;
     if (spring.won) haltHaul();
   }
   if (!game.daylight && !market && !game.night && !scenarioEnded()) {
@@ -689,7 +699,7 @@ function render() {
     else if (spring) nextSpringDay(game, spring);
     else {
       game.beginNight();
-      // One cold night has no tomorrow, so an unfinished work order ends with the day.
+      // Making camp has no tomorrow, so an unfinished work order ends with the day.
       if (order)
         game.message = `Night has fallen. The work order stopped at dusk and ${order.title.toLowerCase()} stays unfinished.`;
     }
@@ -698,7 +708,7 @@ function render() {
       game.message = "Dusk paused the clearing. Choose Resume clearing to go on.";
   }
   if (game.night || scenarioEnded()) haltHaul();
-  element("build").hidden = !!market || !!game.night || scenarioEnded();
+  element("build").hidden = !buildOffered || !!market || !!game.night || scenarioEnded();
   element("field-notes").hidden = !!game.night || scenarioEnded();
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
@@ -778,7 +788,9 @@ function render() {
   );
   const actions = element("actions");
   actions.replaceChildren();
+  // The storage area takes cleared timber and stone from building sites.
   if (
+    buildOffered &&
     !market &&
     !game.planning &&
     !plot.timber &&
@@ -832,11 +844,22 @@ function render() {
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
   renderClock();
   if (campaign)
-    renderCampaign(campaign, haul, render, () => {
-      restFromWork();
-      campaign.rest();
-      render();
-    });
+    renderCampaign(
+      campaign,
+      haul,
+      render,
+      () => {
+        restFromWork();
+        campaign.rest();
+        render();
+      },
+      () => {
+        restFromWork();
+        const news = campaign.restWeek();
+        if (news) game.message = news;
+        render();
+      },
+    );
   else if (market) renderMarket(market, render);
   else if (spring)
     renderSpring(game, spring, haul, () => {

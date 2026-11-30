@@ -1,13 +1,5 @@
-import { chromium, expect, test, type Page } from "@playwright/test";
-import {
-  finishDeliveredCabin,
-  action,
-  fellTree,
-  reserveOpen,
-  selectTile,
-  walkTo,
-  chooseBuilding,
-} from "./controls";
+import { expect, test, type Page } from "@playwright/test";
+import { action, fellTree, selectTile, walkTo, chooseBuilding } from "./controls";
 
 async function plan(page: Page, kind: "Well" | "Garden" | "Pantry", tile: string) {
   await action(page, /^Build menu/);
@@ -31,66 +23,83 @@ async function deliver(
   await action(page, delivery);
 }
 
-test("win First harvest from bare ground after reopening a partial well", async ({
-  baseURL,
-}, testInfo) => {
-  const launch = () =>
-    chromium.launchPersistentContext(testInfo.outputPath("settler"), { baseURL });
-  let context = await launch();
-  try {
-    let page = context.pages()[0];
-    await page.goto("/?scenario=harvest");
-    await reserveOpen(page);
-    await walkTo(page, "D4");
+/** Work a realistic site until dusk ends the day, or finish it. */
+async function build(page: Page, kind: "well" | "pantry", until: "dusk" | "done") {
+  await walkTo(page, kind === "well" ? "H6" : "F6");
+  const spell = until === "dusk" ? "Work until dusk" : "Finish";
+  await action(page, new RegExp(`^Build ${kind} · ${spell}`));
+}
+
+async function waterTurnips(page: Page) {
+  await walkTo(page, "G7");
+  await action(page, /^Draw stream water/);
+  await walkTo(page, "G6");
+  await action(page, /^Water crop/);
+}
+
+// First harvest builds to the realistic recipe: a 33-hour well and a 22-hour pantry, with the
+// 1–6 May days giving about 13 h 40 min of daylight each. Steady play wins on day five.
+test("win First harvest with a realistic well and pantry and no cabin", async ({ page }) => {
+  await page.goto("/?scenario=harvest");
+  await expect(page.locator("#objective")).toHaveText(
+    "Dig a well, build a pantry and store a harvest in it before frost.",
+  );
+  await expect(page.locator("#night")).toContainText(
+    "Well · Unfinished · Pantry · Unfinished · Stored · 0 portions",
+  );
+  // Day 1: sow and water turnips, bring the well its four stone and dig until dusk.
+  await plan(page, "Garden", "G6");
+  await action(page, /^Sow turnip/);
+  await waterTurnips(page);
+  await plan(page, "Well", "H6");
+  await expect(page.locator("#inspect")).toContainText("Work · 0:00/33:00 h");
+  for (let i = 0; i < 2; i++) await deliver(page, "stone", "F3", "H6", /^Deliver to well/);
+  await build(page, "well", "dusk");
+  await expect(page.locator("#calendar")).toContainText("Day 2 of 6");
+  // Day 2: water again and dig until dusk, saving and reopening on the way.
+  await waterTurnips(page);
+  await action(page, /^Save spring day/);
+  await page.reload();
+  await expect(page.locator("#calendar")).toContainText("Day 2 of 6");
+  await build(page, "well", "dusk");
+  // Day 3: gather the turnips, finish the well and fell the pantry's first four logs.
+  await expect(page.locator("#calendar")).toContainText("Day 3 of 6");
+  await walkTo(page, "G6");
+  await action(page, /^Harvest turnip/);
+  await build(page, "well", "done");
+  await expect(page.locator("#night")).toContainText("Well · Ready");
+  await plan(page, "Pantry", "F6");
+  await expect(page.locator("#inspect")).toContainText("Outstanding · 6 logs");
+  for (const tree of ["C6", "D4"]) {
+    await walkTo(page, tree);
     await fellTree(page);
-    for (let i = 0; i < 2; i++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
-    // Each tree gives two logs, so the other two come from J2.
-    await walkTo(page, "J2");
-    await fellTree(page);
-    for (let i = 0; i < 2; i++) await deliver(page, "logs", "J2", "K4", /^Deliver materials/);
-    await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
-    await finishDeliveredCabin(page);
-    await plan(page, "Well", "H6");
-    await deliver(page, "stone", "F3", "H6", /^Deliver to well/);
-    await action(page, /^Save spring day/);
-    await context.close();
-    context = await launch();
-    page = context.pages()[0];
-    await page.goto("/");
-    await page.getByRole("link", { name: "Resume First harvest" }).click();
-    await expect(page.locator("#inspect")).toContainText("Outstanding · 2 stone");
-    await deliver(page, "stone", "F3", "H6", /^Deliver to well/);
-    await action(page, /^Finish well/);
-    await plan(page, "Garden", "G6");
-    await action(page, /^Sow turnip/);
-    for (let i = 0; i < 2; i++) {
-      await walkTo(page, "H6");
-      await action(page, /^Draw well water/);
-      await walkTo(page, "G6");
-      await action(page, /^Water crop/);
-      await action(page, /^Rest until tomorrow/);
-    }
-    await action(page, /^Harvest turnip/);
-    await plan(page, "Pantry", "F6");
-    await walkTo(page, "C4");
-    await fellTree(page);
-    for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
-    await action(page, /^Finish pantry/);
-    await deliver(page, "food", "G6", "F6", /^Store harvest/);
-    await expect(page.getByRole("heading", { name: "Harvest secured" })).toBeVisible();
-    await expect(page.locator("#night")).toContainText("2 portions");
-    await action(page, /^Save spring day/);
-    await page.reload();
-    await expect(page.locator("#night")).toContainText("2 portions");
-    await action(page, /^Start a fresh spring/);
-    await expect(page.locator("#calendar")).toContainText("Day 1");
-  } finally {
-    await context.close();
+    for (let i = 0; i < 2; i++) await deliver(page, "logs", tree, "F6", /^Deliver to pantry/);
   }
+  await action(page, /^Rest until tomorrow/);
+  // Day 4: the last two logs, then build until dusk.
+  await expect(page.locator("#calendar")).toContainText("Day 4 of 6");
+  await walkTo(page, "C4");
+  await fellTree(page);
+  for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
+  await build(page, "pantry", "dusk");
+  // Day 5: finish the pantry and store the turnips, with a day and a half to spare.
+  await expect(page.locator("#calendar")).toContainText("Day 5 of 6");
+  await build(page, "pantry", "done");
+  await deliver(page, "food", "G6", "F6", /^Store harvest/);
+  await expect(page.getByRole("heading", { name: "Harvest secured" })).toBeVisible();
+  await expect(page.locator("#night")).toContainText(
+    "Your well and pantry are ready. You stored 2 portions before frost.",
+  );
+  await expect(page.locator("#calendar")).toContainText("Day 5 of 6");
+  await action(page, /^Save spring day/);
+  await page.reload();
+  await expect(page.locator("#night")).toContainText("2 portions");
+  await action(page, /^Start a fresh spring/);
+  await expect(page.locator("#calendar")).toContainText("Day 1");
 });
 
 test("carried harvest does not count as a pantry reserve at frost", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await plan(page, "Pantry", "F6");
   await walkTo(page, "C4");
   await fellTree(page);
@@ -110,6 +119,7 @@ test("carried harvest does not count as a pantry reserve at frost", async ({ pag
   await expect(page.locator("#load")).toContainText("2 food");
   for (let i = 3; i <= 6; i++) await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("Frost arrived with no harvest in the pantry");
+  await expect(page.locator("#night")).toContainText("The well was unfinished at frost.");
   await action(page, /^Start a fresh spring/);
   await expect(page.locator("#load")).toContainText("Empty");
 });

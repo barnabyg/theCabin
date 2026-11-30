@@ -30,7 +30,7 @@ async function firewoodAtCamp(page: Page) {
 }
 
 test("the tent pitches on open ground, takes a campfire and strikes to move", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await expect(page.locator("#inspect")).toContainText("Tent · Packed");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await walkTo(page, "D4");
@@ -126,11 +126,11 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
     JSON.stringify(day),
   );
   await page.goto("/?scenario=winter");
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 7");
+  await expect(page.locator("#calendar")).toContainText("Winter · Day 109");
   await expect(page.locator("#inspect")).toContainText("Campfire · 6 firewood · Lit");
   await expect(night(page)).toContainText("The tent loses warmth on a winter night");
   await rest(page);
-  await expect(page.locator("#calendar")).toContainText("Day 8");
+  await expect(page.locator("#calendar")).toContainText("Day 110");
   await expect(page.locator("#inspect")).toContainText("Campfire · 5 firewood · Lit");
   await expect(night(page)).toContainText("Last night was unheated");
   await rest(page);
@@ -141,7 +141,7 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
 test("the pitched tent and campfire are saved, and older saves have it packed", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest");
+  await page.goto("/?scenario=harvest&rules=quick");
   await action(page, pitch);
   await action(page, /^Build campfire/);
   await action(page, /^Save spring day/);

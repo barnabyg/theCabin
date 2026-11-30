@@ -1,7 +1,6 @@
 import { COLS, type Homestead, type Job, type Stock } from "./world";
 
 export const ordinaryNightFuel = 1;
-export const autumnRainDay = 6;
 
 export function fuelCoverage(pieces: number) {
   const nights = Math.floor(pieces / ordinaryNightFuel);

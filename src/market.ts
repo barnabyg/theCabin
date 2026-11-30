@@ -1,7 +1,7 @@
 import type { WorkOrder } from "./haul";
 import { Cabin, cabinStageCount, recipe } from "./cabin";
 import { type Almanac, daylightOn, marketAlmanac } from "./calendar";
-import { sowingMinutes } from "./garden";
+import { type Growing, sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
 import { Homestead, distance, packFull, startSite, type Job } from "./world";
@@ -15,8 +15,12 @@ type SaleOffer = (typeof saleOffers)[number];
 export const marketRules = {
   reserve: 3,
   seedPrice: 3,
+  /** Turnip seed for Market day, and for First winter's autumn beds. */
+  seedStock: 2,
+  autumnSeedStock: 4,
   foodPrice: 2,
-  foodStock: 8,
+  /** First winter's food: enough for its 21 winter nights, with a little to spare. */
+  foodStock: 24,
   roadMinutes: 30,
   order: { firewood: 2, payment: 3 },
 };
@@ -26,9 +30,14 @@ export const pantry = { x: 5, y: 5 };
 
 export class Market {
   coins = 1;
-  seedStock = 2;
+  seedStock = marketRules.seedStock;
   squashStock = 1;
   foodStock?: number;
+  /**
+   * Whether the trapline was checked today, in a scenario of many days. A trapline holds one
+   * fur a day. Undefined on Market day, whose single day has no such limit.
+   */
+  trapChecked?: boolean;
   purchased = { food: 0, fur: 0 };
   inTown = false;
   order: "offered" | "accepted" | "paid" = "offered";
@@ -76,10 +85,11 @@ export class Market {
       jobs.push({
         label: "Collect 1 fur from the trapline",
         minutes: 15,
-        enabled: !packFull(game.load),
-        reason: "Pack full",
+        enabled: !packFull(game.load) && !this.trapChecked,
+        reason: this.trapChecked ? "Trapline checked today" : "Pack full",
         run: () => {
           game.load.fur++;
+          if (this.trapChecked !== undefined) this.trapChecked = true;
         },
       });
     const site = game.plot(game.position).site;
@@ -157,6 +167,7 @@ export class Market {
       seedStock,
       foodStock: this.foodStock,
       squashStock: this.squashStock,
+      trapChecked: this.trapChecked,
       inTown,
       homestead: snapshot(this.game, this.spring, haul),
     };
@@ -176,6 +187,7 @@ export class Market {
     data: ReturnType<Market["record"]> & { foodBought?: number },
     lastDay?: number,
     almanac: Almanac = marketAlmanac,
+    growing?: Growing,
   ) {
     if (
       data.version !== 1 ||
@@ -184,13 +196,15 @@ export class Market {
       data.coins < 0 ||
       !Number.isSafeInteger(data.seedStock) ||
       data.seedStock < 0 ||
-      data.seedStock > 2
+      data.seedStock > Math.max(marketRules.seedStock, marketRules.autumnSeedStock) ||
+      (data.trapChecked !== undefined && typeof data.trapChecked !== "boolean")
     )
       throw Error("Invalid market save");
-    const { game, spring, haul } = restoreSpring(data.homestead, lastDay, almanac);
+    const { game, spring, haul } = restoreSpring(data.homestead, lastDay, almanac, growing);
     const market = new Market(game, spring);
     market.coins = data.coins;
     market.seedStock = data.seedStock;
+    market.trapChecked = data.trapChecked;
     market.squashStock = data.squashStock ?? 1;
     if (market.squashStock !== 0 && market.squashStock !== 1) throw Error("Invalid squash stock");
     if (data.foodStock !== undefined) {

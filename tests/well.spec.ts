@@ -9,7 +9,7 @@ test("finish a well after reopening with two of its four stone delivered", async
   let context = await launch();
   try {
     let page = context.pages()[0];
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await action(page, /^Build menu/);
     await expect(page.getByRole("button", { name: "Well", exact: true })).toBeVisible();
     await chooseBuilding(page, "Well");
@@ -28,7 +28,7 @@ test("finish a well after reopening with two of its four stone delivered", async
     await context.close();
     context = await launch();
     page = context.pages()[0];
-    await page.goto("/?scenario=harvest");
+    await page.goto("/?scenario=harvest&rules=quick");
     await expect(page.locator("#inspect")).toContainText("Delivered · 2 stone");
     await expect(page.locator("#inspect")).toContainText("Outstanding · 2 stone");
     await walkTo(page, "F3");

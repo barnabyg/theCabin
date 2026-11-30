@@ -1,5 +1,15 @@
-import { Campaign, campaignKey, winterDay } from "./campaign";
-import { ordinaryNightFuel, autumnRainDay, fuelCoverage } from "./firewood";
+import {
+  autumnDay,
+  autumnRainDay,
+  Campaign,
+  campaignKey,
+  coldSpellDay,
+  finalDay,
+  restWeekNights,
+  shortDate,
+  winterDay,
+} from "./campaign";
+import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
 import { fireOf, isTent } from "./night";
 import { pantryReserves } from "./rations";
@@ -32,7 +42,7 @@ export function openCampaign() {
     if (saved) link.textContent = "Resume First winter";
     return;
   }
-  link.textContent = "One cold night";
+  link.textContent = "Making camp";
   link.setAttribute("href", location.pathname);
   document.title = "The Cabin · First winter";
   element("scenario-title").textContent = "First winter";
@@ -54,6 +64,7 @@ export function renderCampaign(
   haul: WorkOrder | undefined,
   render: () => void,
   rest: () => void,
+  restWeek: () => void,
 ) {
   const { market } = campaign;
   const { game, spring } = market;
@@ -65,8 +76,13 @@ export function renderCampaign(
   element("map-panel").hidden = market.inTown;
   element("field-notes").hidden = market.inTown || campaign.ended;
   const weather = campaign.weatherTonight ? ` · ${campaign.weatherTonight} tonight` : "";
+  const left = (days: number, unit: string) => (days === 1 ? `1 ${unit}` : `${days} ${unit}s`);
   element("calendar").textContent =
-    `${campaign.season} · Day ${spring.day} · Winter begins day ${winterDay}${weather}`;
+    spring.day > finalDay
+      ? `${campaign.season} · Day ${spring.day}`
+      : spring.day >= winterDay
+        ? `${campaign.season} · Day ${spring.day} · Thaw after ${shortDate(finalDay)}, ${left(finalDay - spring.day + 1, "night")} left${weather}`
+        : `${campaign.season} · Day ${spring.day} · Winter begins ${shortDate(winterDay)}, in ${left(winterDay - spring.day, "day")}${weather}`;
   element("seeds").textContent = `${spring.seeds.turnip} turnip · ${spring.seeds.squash} squash`;
   element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
   if (!campaign.ended) {
@@ -125,11 +141,21 @@ export function renderCampaign(
           `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fetch stream or well water and store it in a finished pantry before resting.`,
         );
     }
-    if (spring.day <= autumnRainDay) {
+    if (spring.day < autumnDay)
+      paragraph(
+        box,
+        `Autumn turnips need ${spring.growing.crops.turnip.days} growing days. Sow by ${shortDate(winterDay - 1 - spring.growing.crops.turnip.days)} to lift them before winter, and water each bed once a week.`,
+      );
+    if (spring.day >= coldSpellDay - restWeekNights && spring.day < coldSpellDay)
+      paragraph(
+        box,
+        `Cold spell forecast for ${shortDate(coldSpellDay)} · The hearth will need ${ordinaryNightFuel * 2} firewood that night.`,
+      );
+    if (spring.day >= autumnRainDay - restWeekNights && spring.day <= autumnRainDay) {
       const forecast =
         campaign.weatherTonight === "Rain"
           ? "Rain tonight"
-          : `Rain forecast for day ${autumnRainDay}`;
+          : `Rain forecast for ${shortDate(autumnRainDay)}`;
       paragraph(
         box,
         `${forecast} · One piece of firewood in each outdoor ground stack will spoil. Store split wood in a covered woodpile to keep it dry.`,
@@ -162,6 +188,15 @@ export function renderCampaign(
     button(box, `Rest until tomorrow · ${game.daylight} min`, rest, busy || game.planning, {
       reason: busy ? "Haul in progress" : "Close the build menu first",
     });
+    button(
+      box,
+      campaign.weekEnd > finalDay
+        ? "Rest until the thaw"
+        : `Rest a week · until ${shortDate(campaign.weekEnd)}`,
+      restWeek,
+      busy || game.planning,
+      { reason: busy ? "Haul in progress" : "Close the build menu first" },
+    );
   } else if (campaign.retreat) {
     heading(box, "Retreat to town");
     paragraph(

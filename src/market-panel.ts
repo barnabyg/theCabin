@@ -29,7 +29,7 @@ export function openMarket() {
     if (saved) link.textContent = "Resume Market day";
     return;
   }
-  link.textContent = "One cold night";
+  link.textContent = "Making camp";
   link.setAttribute("href", location.pathname);
   document.title = "The Cabin · Market day";
   element("scenario-title").textContent = "Market day";
@@ -85,14 +85,7 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
     render();
   });
   if (market.foodStock !== undefined) {
-    paragraph(
-      town,
-      `${market.squashStock} squash seed in stock · four watered days for six portions.`,
-    );
-    button(town, `Buy 1 squash seed · ${marketRules.seedPrice} coins`, () => {
-      game.message = market.buySeed("squash");
-      render();
-    });
+    paragraph(town, "No squash seed in autumn · squash needs a long frost-free summer.");
     paragraph(
       town,
       `${market.foodStock} food portion${market.foodStock === 1 ? "" : "s"} in stock · ${marketRules.foodPrice} coins each. Walk home with food · ${marketRules.roadMinutes * minutes.loadedStep} min.`,

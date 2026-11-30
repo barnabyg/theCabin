@@ -1,7 +1,8 @@
 // Building rules: which recipe a game builds its cabin and outbuildings to.
-// "quick" is the short recipe every scenario has used so far. "realistic" follows the
-// lone-settler research (docs/research/lone-settler-labour.md): weeks of work for one settler.
-// Scenarios switch to the realistic rules one by one; the quick rules then go.
+// "quick" is the short recipe the scenarios used first. "realistic" follows the lone-settler
+// research (docs/research/lone-settler-labour.md): weeks of work for one settler. Scenarios
+// switch to the realistic rules one by one (First harvest starts realistic); the quick rules
+// then go.
 
 export type Rules = "quick" | "realistic";
 
@@ -14,9 +15,10 @@ export const realisticScale = 0.55;
 /** Researched labour minutes scaled for the realistic rules. */
 export const scaledMinutes = (minutes: number) => Math.round(minutes * realisticScale);
 
-/** The rules a page asks for with `?rules=realistic`, if it asks for them. */
+/** The rules a page asks for with `?rules=realistic` or `?rules=quick`, if it asks for any. */
 export function requestedRules(search: string): Rules | undefined {
-  return new URLSearchParams(search).get("rules") === "realistic" ? "realistic" : undefined;
+  const rules = new URLSearchParams(search).get("rules");
+  return rules === "realistic" || rules === "quick" ? rules : undefined;
 }
 
 /** Rules read from a save. Saves without the field were made under the quick rules. */

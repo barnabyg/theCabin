@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
 test("build from a reservation by following the cabin's next action", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await reserveOpen(page);
   const guide = page.locator("#cabin-guide");
   const next = guide.getByRole("button");
@@ -50,7 +50,7 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/");
+  await page.goto("/?build=cabin");
   await reserveOpen(page);
   await walkTo(page, "D4");
   await fellTree(page);
