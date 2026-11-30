@@ -6,8 +6,10 @@ import {
   frameClearing,
   ghost,
   hoverTile,
+  plotAt,
   pointDoorAt,
   reserveOpen,
+  rewriteSave,
   selectTile,
   tile,
   walkTo,
@@ -163,14 +165,9 @@ test("a gathered-out gravel tile can be built on", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Reserve well" })).toBeDisabled();
   // Leave L7 with one stone to gather, through the save.
   await page.keyboard.press("Escape");
-  await action(page, /^Save spring day/);
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    save.plots[6 * 16 + 11].looseStone = 1;
-    localStorage.setItem(key, JSON.stringify(save));
+  await rewriteSave(page, "harvest", (save) => {
+    plotAt(save, "L7").looseStone = 1;
   });
-  await page.reload();
   await walkTo(page, "L7");
   await action(page, /^Gather river stone · 1 of 1/);
   await action(page, /^Pick up stone/);

@@ -1,15 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { action, walkTo } from "./controls";
+import { action, plotAt, standAt, walkTo } from "./controls";
 import {
   day,
   drawWater,
   finishedCabin,
   finishedPantry,
   openWinter,
-  plotAt,
   rest,
   setDay,
-  standAt,
 } from "./winter-route";
 
 test("recover after missing a winter meal and drink by bringing both back to the pantry", async ({

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { action, look, walkTo } from "./controls";
+import { action, editStoredSave, look, rewriteSave, walkTo } from "./controls";
 
 async function progress(page: Page) {
   return Number(await page.locator("#sun-arc").getAttribute("data-progress"));
@@ -8,12 +8,9 @@ async function progress(page: Page) {
 
 /** Reopen First harvest from its own save with `daylight` minutes left before sunset. */
 async function harvestWith(page: Page, daylight: number) {
-  await page.evaluate((minutes) => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
-    save.daylight = minutes;
-    localStorage.setItem(key, JSON.stringify(save));
-  }, daylight);
+  await editStoredSave(page, "harvest", (save) => {
+    save.daylight = daylight;
+  });
   await page.reload();
   await expect(page.locator("#clock")).toHaveText(
     `${Math.floor(daylight / 60)}h ${String(daylight % 60).padStart(2, "0")}m`,
@@ -80,17 +77,12 @@ test("a spring day is longer than a winter day", async ({ page }) => {
 
 test("a save from fixed six-hour days resumes at the same share of the day", async ({ page }) => {
   await page.goto("/?scenario=harvest&rules=quick");
-  await action(page, /^Save spring day/);
   // Older builds counted 360 minutes a day and wrote no clock mark. 90 minutes left is the
   // last quarter of the day, so 1 May's 818 minutes leave 205 before sunset.
-  await page.evaluate(() => {
-    const key = "the-cabin.first-harvest";
-    const save = JSON.parse(localStorage.getItem(key) ?? "{}");
+  await rewriteSave(page, "harvest", (save) => {
     save.daylight = 90;
     delete save.clock;
-    localStorage.setItem(key, JSON.stringify(save));
   });
-  await page.reload();
   await expect(page.locator("#clock")).toHaveText("3h 25m");
   await expect(page.locator("#time-of-day")).toHaveText("3:24 pm");
   await expect(page.locator("#sun-arc")).toHaveAttribute("data-progress", "75");

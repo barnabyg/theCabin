@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { chromium, expect, type Page, test } from "@playwright/test";
-import { action, chooseBuilding, look, selectTile, walkTo } from "./controls";
+import { action, chooseBuilding, look, plotAt, selectTile, standAt, walkTo } from "./controls";
 import {
   campaignKey,
   day,
@@ -8,12 +8,10 @@ import {
   finishedCabin,
   finishedPantry,
   openWinter,
-  plotAt,
   rest,
   restWeek,
   setDay,
   spendDaylight,
-  standAt,
   winterToThaw,
 } from "./winter-route";
 

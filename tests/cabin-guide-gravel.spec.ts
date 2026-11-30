@@ -1,39 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
-import { objects, pausedClock } from "./controls";
+import { cabinRecord, objects, pausedClock, plotAt, standAt, startFromSave } from "./controls";
 
 // A quick-rules cabin blueprint at K4, off the gravel bar, with its sill log delivered and the
 // clearing's rock at E5 and F3 worked out, set up through an edited First harvest save. Its
 // first stage still needs one stone, which only the gravel bar at L7–O7 can give.
-const k4 = { x: 10, y: 3 };
-const COLS = 16;
-const index = (x: number, y: number) => y * COLS + x;
-const cabinRecord = {
-  origin: k4,
-  facing: "south",
-  delivered: { logs: 1, stone: 0 },
-  stage: 0,
-  hearth: { fuel: 0, lit: false },
-};
-type Save = Record<string, unknown>;
 
-/** Start First harvest, save it, rewrite the save and reload into it. */
+/** Start First harvest with the blueprint at K4 and no raw rock left, through the save. */
 async function setUp(page: Page) {
-  const key = "the-cabin.first-harvest";
   await pausedClock(page);
-  await page.goto("/?scenario=harvest");
-  await page.getByRole("button", { name: /^Save spring day/ }).click();
-  const saved: Save = JSON.parse(
-    (await page.evaluate((k) => localStorage.getItem(k), key)) ?? "{}",
-  );
-  Object.assign(saved, { position: k4, selected: k4, cabins: [cabinRecord] });
-  const plots = saved.plots as { rawStone?: number }[];
-  for (const [x, y] of [
-    [4, 4], // E5
-    [5, 2], // F3
-  ])
-    delete plots[index(x, y)].rawStone;
-  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, JSON.stringify(saved)]);
-  await page.reload();
+  await startFromSave(page, "harvest", (home) => {
+    standAt(home, "K4");
+    home.cabins = [cabinRecord(0, { delivered: { logs: 1, stone: 0 } })];
+    for (const rock of ["E5", "F3"]) delete plotAt(home, rock).rawStone;
+  });
 }
 
 test("the cabin guide sends the settler to the gravel bar once the rock is worked out", async ({

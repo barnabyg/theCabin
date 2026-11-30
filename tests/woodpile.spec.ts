@@ -1,15 +1,13 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, chooseBuilding, selectTile, walkTo } from "./controls";
+import { action, chooseBuilding, plotAt, selectTile, standAt, walkTo } from "./controls";
 import {
   day,
   editSave,
   finishedCabin,
   finishedWoodpile,
   openWinter,
-  plotAt,
   rest,
   setDay,
-  standAt,
 } from "./winter-route";
 
 test("autumn rain spoils loose fuel while covered firewood survives reopening and feeds the hearth", async ({

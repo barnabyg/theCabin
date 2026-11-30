@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { action, chooseBuilding, pointDoorAt } from "./controls";
-import { at, day, finishedPantry, openWinter, rest, restWeek, setDay } from "./winter-route";
+import { action, at, chooseBuilding, pointDoorAt } from "./controls";
+import { day, finishedPantry, openWinter, rest, restWeek, setDay } from "./winter-route";
 
 for (const site of ["open ground", "wooded ground"]) {
   test(`a new First winter player can try sites and reserve a realistic cabin on the ${site}`, async ({

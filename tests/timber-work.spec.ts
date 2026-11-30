@@ -1,32 +1,26 @@
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree, pointDoorAt, selectTile, walkTo } from "./controls";
-
-const key = "the-cabin.first-harvest";
-const d4 = 3 * 16 + 3;
-
-interface Save {
-  plots: { timber: string | null; worked?: number }[];
-  position: { x: number; y: number };
-  selected: { x: number; y: number };
-  daylight: number;
-}
+import {
+  action,
+  fellTree,
+  type Home,
+  plotAt,
+  pointDoorAt,
+  rewriteSave,
+  selectTile,
+  standAt,
+  walkTo,
+} from "./controls";
 
 /** Rewrite the saved First harvest day and reload into it. */
-async function editSave(page: Page, edit: (save: Save) => void) {
-  await action(page, /^Save spring day/);
-  const saved = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "{}");
-  edit(saved);
-  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, JSON.stringify(saved)]);
-  await page.reload();
-}
+const editSave = (page: Page, edit: (save: Home) => void) => rewriteSave(page, "harvest", edit);
 
 test("clearing a stump takes five hours, split across days and through a save", async ({
   page,
 }) => {
   await page.goto("/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
-    save.plots[d4].timber = "Stump";
-    save.position = save.selected = { x: 3, y: 3 };
+    plotAt(save, "D4").timber = "Stump";
+    standAt(save, "D4");
     save.daylight = 100;
   });
   await expect(
@@ -53,8 +47,7 @@ test("clearing a stump takes five hours, split across days and through a save", 
 test("a save whose timber work would already be done is refused", async ({ page }) => {
   await page.goto("/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
-    save.plots[d4].timber = "Stump";
-    save.plots[d4].worked = 300;
+    Object.assign(plotAt(save, "D4"), { timber: "Stump", worked: 300 });
   });
   await expect(page.locator("#night")).toContainText("Your spring save could not be opened");
 });
