@@ -4,6 +4,7 @@ import { geometryOf, groundMark, marks, plane, seeded } from "./scene3d-common";
 import { startGround } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import { broadleaf, detailMaterial, pine3d } from "./scene3d-models";
+import { riverGround } from "./scene3d-river";
 import { COLS, LAND_ROWS, openSite, wooded } from "./world";
 
 // The ground, site marks, hills and the forest around the clearing.
@@ -21,7 +22,7 @@ export function buildTerrain(
   const ground = startGround(scene, anisotropy, detail === "full");
   const bank = LAND_ROWS;
   scene.add(plane(-80, -90, 96, bank, 0, ground.material));
-  scene.add(plane(-80, bank + 9.1, 96, 60, 0, ground.material));
+  scene.add(riverGround(ground.material));
 
   const hillMaterial = new THREE.MeshLambertMaterial({ color: 0x46613f, flatShading: true });
   const hillShape = new THREE.IcosahedronGeometry(1, 2);
