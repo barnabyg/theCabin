@@ -14,6 +14,7 @@ import { ClearArea, Haul, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
 import { Hearth } from "./night";
 import { Spring, springDays } from "./spring";
+import { gravel, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
   COLS,
@@ -40,6 +41,8 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     // Daylight counts to the date's sunset. Saves without this mark counted fixed-length days.
     clock: "sunset" as "sunset" | undefined,
     storage: game.storage,
+    // The plots hold the woodlot and gravel bar. Saves without this mark predate them.
+    woodlot: true as true | undefined,
     clearing: haul instanceof ClearArea && !haul.finished ? haul.origin : undefined,
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
@@ -100,6 +103,8 @@ function restoreStock(record: Stock) {
 function restorePlot(plot: Plot): Plot {
   const { site, timber } = plot;
   if (plot.rawStone !== undefined && !count(plot.rawStone)) throw Error("Invalid rock deposit");
+  if (plot.looseStone !== undefined && !count(plot.looseStone, gravel.stone))
+    throw Error("Invalid gravel");
   if (timber !== null && timber !== "Tree" && timber !== "Stump") throw Error("Invalid timber");
   if (site?.kind === "Garden") {
     const c = site.crop;
@@ -165,6 +170,7 @@ export function restoreSpring(
   almanac: Almanac = harvestAlmanac,
 ) {
   if (data.version !== 1 && data.version !== 2) throw Error("Unsupported save version");
+  if (data.woodlot !== undefined && data.woodlot !== true) throw Error("Invalid woodlot");
   if (
     !Array.isArray(data.plots) ||
     data.plots.length !== COLS * ROWS ||
@@ -222,6 +228,7 @@ export function restoreSpring(
       throw Error("Invalid storage area");
     game.storage = data.storage;
   }
+  if (!data.woodlot) plantEdgesInOldSave(game);
   restoreTent(game, data.tent);
   let haul: WorkOrder | undefined;
   if (data.clearing !== undefined) {

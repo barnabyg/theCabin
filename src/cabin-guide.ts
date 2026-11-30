@@ -11,6 +11,7 @@ import {
   type Job,
   type Point,
 } from "./world";
+import { gatherStoneJob } from "./woodlot";
 
 type CabinStep = { note: string; job?: Job };
 
@@ -62,6 +63,11 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   if (rock) {
     const work = pickaxeJob(rock.plot);
     if (work) return at(rock.tile, "Walk to the rock", work, note);
+  }
+  const bar = material === "stone" && sources.find(({ plot }) => plot.looseStone);
+  if (bar) {
+    const gather = gatherStoneJob(bar.plot);
+    if (gather) return at(bar.tile, "Walk to the gravel bar", gather, note);
   }
   return { note: `This stage needs ${material}. The clearing has no more to gather.` };
 }

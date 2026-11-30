@@ -37,10 +37,13 @@ test("draws the clearing in WebGL and keeps every tile button", async ({ page })
   await expect(page.locator("#terrain canvas")).toHaveCount(1);
   await expect(page.locator("#tiles .cell")).toHaveCount(16 * 7);
   await expect(tile(page, "A1")).toHaveAttribute("aria-label", "A1");
-  // Every starting tree and rock is in the scene, and the settler stands at G6.
+  // Every starting tree, rock and gravel bar is in the scene, and the settler stands at G6:
+  // 21 clearing trees and 16 more in the woodlot along the forest edge.
   const shown = await objects(page);
-  expect(shown.filter((o) => o.endsWith(" tree"))).toHaveLength(21);
-  expect(shown).toEqual(expect.arrayContaining(["E5 rock 2", "F3 rock 4", "G6 settler"]));
+  expect(shown.filter((o) => o.endsWith(" tree"))).toHaveLength(37);
+  expect(shown).toEqual(
+    expect.arrayContaining(["E5 rock 2", "F3 rock 4", "L7 gravel 4", "O7 gravel 4", "G6 settler"]),
+  );
   // Old links that asked for the 3D view still open the same map.
   await expect(page.getByRole("link", { name: "First winter" })).toHaveAttribute(
     "href",

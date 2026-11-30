@@ -58,6 +58,7 @@ import {
   quantity,
   type Point,
 } from "./world";
+import { gravel } from "./woodlot";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
 const session = openScenario();
@@ -669,6 +670,11 @@ function render() {
       ? `Raw rock · Yields ${plot.rawStone} stone with a pickaxe`
       : (plot.timber ?? "Grassland"),
   );
+  if (plot.looseStone)
+    paragraph(
+      info,
+      `Gravel bar · ${plot.looseStone} loose stone to gather, ${gravel.minutes} min each`,
+    );
   if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
   const steps = distance(game.position, p);
   paragraph(

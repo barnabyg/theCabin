@@ -5,6 +5,7 @@ import type { Outbuilding, OutbuildingKind } from "./outbuilding";
 import { Cabin, cabinSize, clearable, obstructions, siteCleared, type Facing } from "./cabin";
 
 import { splitJobs } from "./firewood";
+import { gatherStoneJob, plantEdges } from "./woodlot";
 
 export const COLS = 16,
   ROWS = 9,
@@ -19,6 +20,8 @@ export interface Point {
 }
 export interface Plot {
   rawStone?: number;
+  /** Loose stone left to gather on a gravel-bar tile of the stream bank. */
+  looseStone?: number;
   site?: Garden | Outbuilding;
   timber: "Tree" | "Stump" | null;
   stock: Stock;
@@ -230,6 +233,7 @@ export class Homestead {
       this.plot({ x, y }).timber = "Tree";
     this.plot({ x: 4, y: 4 }).rawStone = 2;
     this.plot({ x: 5, y: 2 }).rawStone = 4;
+    plantEdges(this);
   }
   plot(p: Point) {
     return this.plots[p.y * COLS + p.x];
@@ -302,6 +306,8 @@ export class Homestead {
     if (timber) jobs.push(timber);
     const quarry = pickaxeJob(tile);
     if (quarry) jobs.push(quarry);
+    const gather = gatherStoneJob(tile);
+    if (gather) jobs.push(gather);
     for (const material of materials)
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
     if (quantity(this.load)) jobs.push(this.setDownJob());
