@@ -52,13 +52,17 @@ test("resume the spring cabin on the same day with the load and delivery intact"
     await expect(page.locator("#cabin-heading")).toHaveText("Set footings and sills");
     await expect(page.locator("#cabin-next")).toContainText("Walk to the cabin");
     await walkTo(page, "K4");
-    await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
+    await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
     await action(page, /^Deliver materials/);
     await walkTo(page, "D4");
     await expect(page.locator("#inspect")).toContainText("Stump");
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "K4");
-    await action(page, /^Deliver materials/);
+    // The other three logs, dragged one at a time.
+    for (let log = 0; log < 3; log++) {
+      await walkTo(page, "D4");
+      await action(page, /^Pick up logs/);
+      await walkTo(page, "K4");
+      await action(page, /^Deliver materials/);
+    }
     await finishDeliveredCabin(page);
     await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
     for (let day = 2; day <= 6; day++) await action(page, /^Rest until tomorrow/);

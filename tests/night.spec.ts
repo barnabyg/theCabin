@@ -24,13 +24,14 @@ async function furnish(page: Page, site: "K4" | "D4") {
     await walkTo(page, site);
     await action(page, /^Deliver materials/);
   }
-  for (let trip = 0; trip < 2; trip++) {
+  // Each log is dragged on its own.
+  for (let trip = 0; trip < 4; trip++) {
     await walkTo(page, "D4");
     await action(page, /^Pick up logs/);
     if (site === "K4") {
       await selectTile(page, site);
       await expect(page.getByRole("button", { name: /Walk here/ })).toHaveText(
-        "Walk here · 14 min",
+        "Walk here · 21 min",
       );
     }
     await walkTo(page, site);
@@ -64,10 +65,13 @@ for (const site of ["K4", "D4"] as const)
     await furnish(page, site);
     await walkTo(page, "C4");
     await action(page, /^Fell tree/);
-    await action(page, /^Pick up logs/);
-    await walkTo(page, site);
-    await expect(page.locator("#night")).toContainText("Short by 4 firewood");
-    await action(page, /^Split 2 logs/);
+    for (let log = 0; log < 2; log++) {
+      await walkTo(page, "C4");
+      await action(page, /^Pick up logs/);
+      await walkTo(page, site);
+      if (!log) await expect(page.locator("#night")).toContainText("Short by 4 firewood");
+      await action(page, /^Split 1 log/);
+    }
     await expect(page.locator("#night")).toContainText("Enough fuel for all four watches");
     await action(page, /^Add firewood/);
     await action(page, /^Light hearth/);

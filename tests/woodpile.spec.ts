@@ -28,9 +28,12 @@ test("autumn rain spoils loose fuel while covered firewood survives reopening an
     await selectTile(page, "H6");
     await walkTo(page, "D4");
     await action(page, /^Fell tree/);
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "H6");
-    await action(page, /^Deliver to covered woodpile/);
+    for (let log = 0; log < 2; log++) {
+      await walkTo(page, "D4");
+      await action(page, /^Pick up logs/);
+      await walkTo(page, "H6");
+      await action(page, /^Deliver to covered woodpile/);
+    }
     await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs");
     await expect(page.getByRole("button", { name: /^Store firewood/ })).toHaveCount(0);
     await action(page, /^Finish covered woodpile/);
@@ -44,6 +47,8 @@ test("autumn rain spoils loose fuel while covered firewood survives reopening an
     await walkTo(page, "C4");
     await action(page, /^Fell tree/);
     for (const [tile, pickup] of [
+      ["C4", /^Pick up logs/],
+      ["C4", /^Pick up logs/],
       ["C4", /^Pick up logs/],
       ["C4", /^Pick up logs/],
       ["E5", /^Pick up stone/],

@@ -42,7 +42,7 @@ test("win First harvest from bare ground after reopening a partial well", async 
     await reserveOpen(page);
     await walkTo(page, "D4");
     await action(page, /^Fell tree/);
-    for (let i = 0; i < 2; i++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
+    for (let i = 0; i < 4; i++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
     await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
     await finishDeliveredCabin(page);
     await plan(page, "Well", "H6");
@@ -69,7 +69,7 @@ test("win First harvest from bare ground after reopening a partial well", async 
     await plan(page, "Pantry", "F6");
     await walkTo(page, "C4");
     await action(page, /^Fell tree/);
-    await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
+    for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
     await action(page, /^Finish pantry/);
     await deliver(page, "food", "G6", "F6", /^Store harvest/);
     await expect(page.getByRole("heading", { name: "Harvest secured" })).toBeVisible();
@@ -89,7 +89,7 @@ test("carried harvest does not count as a pantry reserve at frost", async ({ pag
   await plan(page, "Pantry", "F6");
   await walkTo(page, "C4");
   await action(page, /^Fell tree/);
-  await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
+  for (let i = 0; i < 2; i++) await deliver(page, "logs", "C4", "F6", /^Deliver to pantry/);
   await action(page, /^Finish pantry/);
   await plan(page, "Garden", "G6");
   await action(page, /^Sow turnip/);

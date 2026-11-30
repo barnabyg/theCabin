@@ -15,14 +15,16 @@ const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.star
 const progress = (page: Page, site: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${site}"]`);
 
-// Fell a tree at D4 into four logs and carry a packful, two, to the cabin.
+// Fell a tree at D4 into four logs and drag two to the cabin, one at a time.
 async function deliverLogs(page: Page, cabinTile = "K4") {
-  await walkTo(page, "D4");
-  const fell = page.getByRole("button", { name: /^Fell tree/ });
-  if (await fell.count()) await fell.click();
-  await action(page, /^Pick up logs/);
-  await walkTo(page, cabinTile);
-  await action(page, /^Deliver materials/);
+  for (let log = 0; log < 2; log++) {
+    await walkTo(page, "D4");
+    const fell = page.getByRole("button", { name: /^Fell tree/ });
+    if (await fell.count()) await fell.click();
+    await action(page, /^Pick up logs/);
+    await walkTo(page, cabinTile);
+    await action(page, /^Deliver materials/);
+  }
 }
 // Work the rock at E5 and carry its two stone to the cabin.
 async function deliverStone(page: Page, cabinTile = "K4") {

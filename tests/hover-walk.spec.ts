@@ -16,16 +16,27 @@ test("hovering a tile names it and prices the walk there", async ({ page }) => {
   await expect(tip).toBeHidden();
 });
 
-test("a loaded settler's walk preview costs the loaded pace", async ({ page }) => {
+test("a settler dragging a log previews the walk at the drag pace", async ({ page }) => {
   await page.goto("/");
   await walkTo(page, "C6");
   await action(page, /^Fell tree/);
   await action(page, /^Pick up logs/);
-  await expect(page.locator("#load")).toContainText("2 logs");
+  await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   await hoverTile(page, "G4");
-  // Four steps east and two north at two minutes a step.
-  await expect(page.locator("#plan-tip")).toHaveText("12 min walk");
+  // Four steps east and two north at three minutes a step.
+  await expect(page.locator("#plan-tip")).toHaveText("18 min walk");
   await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "G4");
+});
+
+test("a settler carrying stone previews the walk at the loaded pace", async ({ page }) => {
+  await page.goto("/");
+  await walkTo(page, "E5");
+  await action(page, /^Work rock/);
+  await action(page, /^Pick up stone/);
+  await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
+  await hoverTile(page, "G4");
+  // Two steps east and one north at two minutes a step.
+  await expect(page.locator("#plan-tip")).toHaveText("6 min walk");
 });
 
 test("no walk preview shows while a haul runs or the build menu is open", async ({ page }) => {

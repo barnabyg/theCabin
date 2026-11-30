@@ -234,6 +234,10 @@ export function startScene3d(
     aim(clientX, clientY);
     return raycaster.ray.intersectPlane(ground, target) ?? undefined;
   }
+  function shown(object: THREE.Object3D | null) {
+    for (; object; object = object.parent) if (!object.visible) return false;
+    return true;
+  }
   // The object under the pointer selects its tile (a tree its own, the settler where it
   // stands, anything else the tile it covers). During placement only the ground counts.
   function tileAt(clientX: number, clientY: number): Point | undefined {
@@ -241,7 +245,8 @@ export function startScene3d(
     if (!game.planning) {
       hits.length = 0;
       raycaster.intersectObject(world.pickables, true, hits);
-      const hit = hits[0];
+      // The raycaster also hits hidden parts, such as the settler's stowed log and axe.
+      const hit = hits.find(({ object }) => shown(object));
       if (hit) {
         if (hit.object.userData.settler) return { ...game.position };
         const own = hit.object.userData.tile as Point | undefined;

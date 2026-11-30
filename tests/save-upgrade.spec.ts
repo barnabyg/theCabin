@@ -29,6 +29,58 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.locator("#inspect")).toContainText("Outstanding · 0 logs, 0 stone");
 });
 
+/** The captured harvest save at E5, with a different pack and logs on the ground there. */
+function harvestSave(load: Record<string, number>, groundLogs: number) {
+  const entry = saved.find((e: { name: string }) => e.name === "the-cabin.first-harvest");
+  const data = JSON.parse(entry.value);
+  data.load = { ...data.load, stone: 0, ...load };
+  data.plots[4 * 16 + 4].stock.logs = groundLogs;
+  return [{ name: entry.name, value: JSON.stringify(data) }];
+}
+
+test.describe("a save from before logs were dragged", () => {
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      if (!baseURL) throw Error("Browser tests require a game URL");
+      const localStorage = harvestSave({ logs: 2 }, 0);
+      await use({ cookies: [], origins: [{ origin: baseURL, localStorage }] });
+    },
+  });
+  test("keeps both carried logs until they are set down", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
+    await expect(page.locator("#load")).toHaveText("2 logs (2/1)");
+    await expect(page.locator("#inspect")).toContainText("3 min per step");
+    await action(page, /^Set down load/);
+    await expect(page.locator("#load")).toHaveText("Empty (0/2)");
+    await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
+    await action(page, /^Pick up logs/);
+    await expect(page.locator("#load")).toHaveText("1 log (1/1)");
+    await expect(page.locator("#inspect")).toContainText("On the ground · 1 log");
+  });
+});
+
+test.describe("a pack already holding food", () => {
+  test.use({
+    storageState: async ({ baseURL }, use) => {
+      if (!baseURL) throw Error("Browser tests require a game URL");
+      const localStorage = harvestSave({ food: 1 }, 1);
+      await use({ cookies: [], origins: [{ origin: baseURL, localStorage }] });
+    },
+  });
+  test("has no room for a log", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await expect(page.locator("#load")).toHaveText("1 food (1/2)");
+    await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeDisabled();
+    await action(page, /^Set down load/);
+    await action(page, /^Pick up logs/);
+    await expect(page.locator("#load")).toHaveText("1 log (1/1)");
+    await expect(page.getByRole("button", { name: /^Pick up food/ })).toBeDisabled();
+  });
+});
+
 // Both saves were made via the original build controls on a89dbaff, before any stone was delivered.
 for (const [stage, logs, nextStage] of [
   ["floor", 2, "Raise wall posts"],

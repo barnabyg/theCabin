@@ -4,7 +4,7 @@ import { type Almanac, daylightOn, marketAlmanac } from "./calendar";
 import { sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
-import { CAPACITY, Homestead, distance, quantity, startSite, type Job } from "./world";
+import { Homestead, distance, packFull, startSite, type Job } from "./world";
 
 export const marketKey = "the-cabin.market-day";
 export const saleOffers = [
@@ -76,7 +76,7 @@ export class Market {
       jobs.push({
         label: "Collect 1 fur from the trapline",
         minutes: 15,
-        enabled: quantity(game.load) < CAPACITY,
+        enabled: !packFull(game.load),
         reason: "Pack full",
         run: () => {
           game.load.fur++;
@@ -87,7 +87,7 @@ export class Market {
       jobs.push({
         label: "Withdraw 1 portion",
         minutes: 1,
-        enabled: site.stored > 0 && quantity(game.load) < CAPACITY,
+        enabled: site.stored > 0 && !packFull(game.load),
         reason: site.stored > 0 ? "Pack full" : "Pantry empty",
         run: () => {
           site.stored--;
@@ -127,7 +127,7 @@ export class Market {
 
   buyFood() {
     if (!this.foodStock) return "The merchant has sold the last food portion.";
-    if (quantity(this.game.load) >= CAPACITY) return "Your pack is full.";
+    if (packFull(this.game.load)) return "Your pack is full.";
     if (this.coins < marketRules.foodPrice)
       return `Need ${marketRules.foodPrice} coins for one food portion.`;
     this.coins -= marketRules.foodPrice;

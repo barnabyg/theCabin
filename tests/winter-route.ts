@@ -38,7 +38,8 @@ export async function buildPantry(page: Page, tile = "F6") {
   await selectTile(page, tile);
   await walkTo(page, "C4");
   await action(page, /^Fell tree/);
-  await deliver(page, "logs", "C4", tile, /^Deliver to pantry/);
+  // A log is dragged on its own, so the pantry's two logs take two trips.
+  for (let log = 0; log < 2; log++) await deliver(page, "logs", "C4", tile, /^Deliver to pantry/);
   await action(page, /^Finish pantry/);
 }
 
@@ -49,8 +50,7 @@ export async function buildCabin(page: Page) {
   await action(page, /^Reserve footprint/);
   await walkTo(page, "D4");
   await action(page, /^Fell tree/);
-  for (let load = 0; load < 2; load++)
-    await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
+  for (let log = 0; log < 4; log++) await deliver(page, "logs", "D4", "K4", /^Deliver materials/);
   await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
   await finishDeliveredCabin(page);
 }
@@ -59,8 +59,8 @@ export async function prepareHearth(page: Page, pieces = 5) {
   await walkTo(page, "B5");
   await action(page, /^Fell tree/);
   while (pieces > 0) {
-    await deliver(page, "logs", "B5", "K4", /^Split 2 logs/);
-    const batch = Math.min(pieces, 4);
+    await deliver(page, "logs", "B5", "K4", /^Split 1 log/);
+    const batch = Math.min(pieces, 2);
     pieces -= batch;
     for (let piece = 0; piece < batch; piece++) await action(page, /^Add firewood/);
   }

@@ -236,7 +236,9 @@ export function startWorld3d(
    */
   function animate(dt: number) {
     const gap = figure.position.distanceTo(figureGoal);
-    const carrying = !!carriedItem();
+    const item = carriedItem(),
+      carrying = !!item,
+      dragging = item === "logs";
     if (gap >= 0.005) {
       const dx = figureGoal.x - figure.position.x,
         dz = figureGoal.z - figure.position.z;
@@ -245,7 +247,7 @@ export function startWorld3d(
       // A steady walking pace, easing in over the last few steps.
       const step = Math.min(gap, Math.max(dt * 2.4, gap * Math.min(1, dt * 6)));
       figure.position.addScaledVector(figureGoal.clone().sub(before).normalize(), step);
-      pose = carrying ? "carry" : "walk";
+      pose = dragging ? "drag" : carrying ? "carry" : "walk";
       rig.pose(pose, 0, Math.min(1, step / dt / 1.5), before.distanceTo(figure.position));
       return true;
     }
@@ -259,7 +261,7 @@ export function startWorld3d(
       }
       work = undefined;
     }
-    const rest: Pose = carrying ? "carry" : "idle";
+    const rest: Pose = dragging ? "drag" : carrying ? "carry" : "idle";
     const changed = pose !== rest;
     pose = rest;
     rig.pose(pose, 0, 0, 0);
@@ -303,7 +305,7 @@ export function startWorld3d(
     setHover,
     setFocus,
     objects,
-    /** What the settler is doing, for tests: "walk", "carry", "chop", "lift" or "idle". */
+    /** What the settler is doing, for tests: "walk", "carry", "drag", "chop", "lift" or "idle". */
     pose: () => pose,
   };
 }

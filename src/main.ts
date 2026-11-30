@@ -47,7 +47,6 @@ import { seasonSounds } from "./season-sounds";
 import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
 import {
-  CAPACITY,
   COLS,
   coordinate,
   stockLabel,
@@ -55,6 +54,7 @@ import {
   distance,
   Homestead,
   land,
+  packCapacity,
   quantity,
   type Point,
 } from "./world";
@@ -715,7 +715,8 @@ function render() {
         );
       }
   }
-  element("load").textContent = `${stockLabel(game.load)} (${quantity(game.load)}/${CAPACITY})`;
+  element("load").textContent =
+    `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
   renderClock();
   if (campaign)
     renderCampaign(campaign, haul, render, () => {

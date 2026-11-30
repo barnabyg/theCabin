@@ -12,8 +12,9 @@ test("split part of the gathered timber and haul the resulting firewood", async 
   const splitPair = page.getByRole("button", { name: "Split 2 logs → 4 firewood · 8 min" });
   await expect(splitOne).toBeEnabled();
   await splitOne.click();
-  await expect(page.locator("#load")).toContainText("1 log (1/2)");
-  await expect(page.locator("#inspect")).toContainText("2 logs, 2 firewood");
+  // The carried log is split first.
+  await expect(page.locator("#load")).toHaveText("Empty (0/2)");
+  await expect(page.locator("#inspect")).toContainText("3 logs, 2 firewood");
   await expect(page.locator("#clock")).toHaveText("9h 57m");
   await splitPair.click();
   await expect(page.locator("#load")).toContainText("Empty");

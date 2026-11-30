@@ -1,12 +1,4 @@
-import {
-  CAPACITY,
-  quantity,
-  streamBank,
-  type Homestead,
-  type Job,
-  type Plot,
-  type Stock,
-} from "./world";
+import { packFull, streamBank, type Homestead, type Job, type Plot, type Stock } from "./world";
 import type { Spring } from "./spring";
 
 export const sowingMinutes = 4;
@@ -48,7 +40,7 @@ export function drawWater(load: Stock, label: string): Job {
   return {
     label,
     minutes: 2,
-    enabled: quantity(load) < CAPACITY,
+    enabled: !packFull(load),
     reason: "Pack full",
     run: () => {
       load.water++;

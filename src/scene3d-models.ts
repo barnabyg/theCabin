@@ -1298,11 +1298,11 @@ function cabinInterior(
 }
 
 // --- The settler -------------------------------------------------------------------------------
-export type Pose = "idle" | "walk" | "carry" | "chop" | "lift";
+export type Pose = "idle" | "walk" | "carry" | "drag" | "chop" | "lift";
 
 /**
  * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
- * the figure can walk, carry a load and swing an axe. Faces +z.
+ * the figure can walk, carry a load, drag a log and swing an axe. Faces +z.
  */
 const figureMaterial = new THREE.MeshLambertMaterial({
   vertexColors: true,
@@ -1379,11 +1379,18 @@ export function settlerRig() {
   axe.position.set(0, -0.16, 0.02);
   axe.rotation.x = -Math.PI / 2;
   arms[1].add(axe);
+  // A log is a 5-6 m stem section, about three times the settler's height. Both hands hold its
+  // near end behind the hips and the far end trails on the ground.
+  const dragLength = 1.05,
+    dragRadius = 0.035,
+    handHeight = 0.19;
+  const dragged = part((m) =>
+    log3d(m, 0, -dragLength, -dragRadius, dragLength, dragRadius, false, 3),
+  );
+  dragged.position.set(0, handHeight, -0.09);
+  dragged.rotation.x = -Math.asin((handHeight - dragRadius) / dragLength);
   const carried = {
-    logs: part((m) => {
-      log3d(m, -0.15, 0.06, 0.1, 0.3, 0.04, true, 3);
-      log3d(m, -0.14, 0.08, 0.17, 0.28, 0.035, true, 5);
-    }),
+    logs: dragged,
     stone: part((m) => rock3d(m, 0, 0.11, 0.1, 0.08, 0.06, 0.07, 9)),
     firewood: part((m) => {
       for (let i = 0; i < 3; i++)
@@ -1397,7 +1404,9 @@ export function settlerRig() {
   };
   for (const item of Object.values(carried)) {
     item.visible = false;
-    torso.add(item);
+    // The dragged log hangs from the hands but rests on the ground, so the body, not the
+    // leaning torso, holds it.
+    (item === dragged ? body : torso).add(item);
   }
   let phase = 0;
   /** Set the joints for a pose. `t` runs through a timed pose; `stride` is the walk's swing. */
@@ -1415,6 +1424,11 @@ export function settlerRig() {
     if (name === "carry") {
       arms[0].rotation.set(-1.15, 0, 0.25);
       arms[1].rotation.set(-1.15, 0, -0.25);
+    } else if (name === "drag") {
+      // Lean into the haul with both hands gripping the log's end behind the hips.
+      torso.rotation.x = 0.2;
+      arms[0].rotation.set(0.55, 0, -0.15);
+      arms[1].rotation.set(0.55, 0, 0.15);
     } else if (name === "chop") {
       // Two swings: raise over the shoulder, then strike down and forward.
       axe.visible = true;

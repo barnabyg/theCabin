@@ -1,12 +1,11 @@
 import type { Cabin } from "./cabin";
 import {
-  CAPACITY,
   COLS,
   distance,
   land,
   pickup,
   pickaxeJob,
-  quantity,
+  room,
   timberJob,
   type Homestead,
   type Job,
@@ -33,13 +32,13 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const delivery = cabin.delivery(game.load);
   if (delivery)
     return at(site, returnLabel, delivery, "Deliver the building materials in your pack.");
-  if (quantity(game.load) === CAPACITY)
+  const material = cabin.delivered.logs < stage.logs ? "logs" : "stone";
+  if (!room(game.load, material))
     return {
       note: "Set your pack down here to make room for building materials.",
       job: game.setDownJob(),
     };
 
-  const material = cabin.delivered.logs < stage.logs ? "logs" : "stone";
   const needed = stage[material] - cabin.delivered[material];
   const note = `Bring ${needed} more ${material === "logs" && needed === 1 ? "log" : material} to the cabin.`;
   const sources = game.plots
