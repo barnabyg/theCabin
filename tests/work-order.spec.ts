@@ -167,12 +167,14 @@ test("the last day stops the order before dark instead of resting into frost", a
 test("a rain day stops the order at dawn so the settler can prepare", async ({ page }) => {
   await setUp(page, "winter", (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 4 });
-    setDay(home, 5);
+    setDay(home, 75);
     withTent(home);
   });
   await workOrder(page).click();
   await ticks(page, 5);
-  await expect(page.locator("#calendar")).toContainText("Day 6 · Winter begins day 7 · Rain");
+  await expect(page.locator("#calendar")).toContainText(
+    "Day 76 · Winter begins 1 December, in 16 days · Rain tonight",
+  );
   await expect(page.locator("#message")).toHaveText(/^Rain tonight · The work order waits at dawn/);
   await expect(page.locator("#haul-summary")).toHaveText(
     "Paused · Set footings and sills · Until done",
@@ -180,13 +182,13 @@ test("a rain day stops the order at dawn so the settler can prepare", async ({ p
   await action(page, /^Resume work/);
   await ticks(page, 10);
   await expect(page.locator("#message")).toHaveText("Set footings and sills done.");
-  await expect(page.locator("#calendar")).toContainText("Day 6");
+  await expect(page.locator("#calendar")).toContainText("Day 76");
 });
 
 test("a winter night without stored rations stops the order before dark", async ({ page }) => {
   await setUp(page, "winter", (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70 });
-    setDay(home, 7);
+    setDay(home, 92);
     withTent(home);
   });
   await workOrder(page).click();
@@ -196,7 +198,7 @@ test("a winter night without stored rations stops the order before dark", async 
   );
   await expect(page.locator("#clock")).toHaveText("1h 02m");
   await expect(page.locator("#inspect")).toContainText("Set footings and sills · 0:08/0:10 h");
-  await expect(page.locator("#calendar")).toContainText("Day 7");
+  await expect(page.locator("#calendar")).toContainText("Day 92");
   await expect(page.locator("#haul-summary")).toHaveText(
     "Paused · Set footings and sills · Until done",
   );

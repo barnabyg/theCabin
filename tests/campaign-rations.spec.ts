@@ -1,87 +1,50 @@
-import { expect, test, type Page } from "@playwright/test";
-import { action, fellTree, selectTile, walkTo, chooseBuilding } from "./controls";
-import { buildCabin, buildPantry } from "./winter-route";
-
-async function restToWinter(page: Page, fromDay: number) {
-  for (let day = fromDay; day < 7; day++) await action(page, /^Rest until tomorrow/);
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 7");
-}
-
-async function growTurnips(page: Page) {
-  await walkTo(page, "P6");
-  await action(page, /^Walk to town/);
-  await action(page, /^Buy 1 turnip seed/);
-  await action(page, /^Walk home/);
-  await action(page, /^Build menu/);
-  await chooseBuilding(page, "Garden");
-  await selectTile(page, "G6");
-  await action(page, /^Sow turnip/);
-  for (let day = 1; day <= 2; day++) {
-    await walkTo(page, "G7");
-    await action(page, /^Draw stream water/);
-    await walkTo(page, "G6");
-    await action(page, /^Water crop/);
-    await action(page, /^Rest until tomorrow/);
-  }
-  await action(page, /^Harvest turnip/);
-}
-
-async function stockMeals(page: Page) {
-  await walkTo(page, "G6");
-  await action(page, /^Pick up food/);
-  await walkTo(page, "F6");
-  await action(page, /^Store harvest/);
-}
-
-async function stockWater(page: Page) {
-  await walkTo(page, "G7");
-  await action(page, /^Draw stream water/);
-  await action(page, /^Draw stream water/);
-  await walkTo(page, "F6");
-  await action(page, /^Store drinking water/);
-  await expect(page.locator("#load")).toContainText("Empty");
-}
-
-// The cabin takes most of a day, so the hearth's firewood waits for the next.
-async function prepareHearth(page: Page) {
-  await buildCabin(page);
-  await action(page, /^Rest until tomorrow/);
-  await walkTo(page, "B5");
-  await fellTree(page);
-  for (let log = 0; log < 2; log++) {
-    await walkTo(page, "B5");
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "K4");
-    await action(page, /^Split 1 log/);
-  }
-  for (let i = 0; i < 4; i++) await action(page, /^Add firewood/);
-  await action(page, /^Light hearth/);
-}
+import { expect, test } from "@playwright/test";
+import { action, walkTo } from "./controls";
+import {
+  day,
+  drawWater,
+  finishedCabin,
+  finishedPantry,
+  openWinter,
+  plotAt,
+  rest,
+  setDay,
+  standAt,
+} from "./winter-route";
 
 test("recover after missing a winter meal and drink by bringing both back to the pantry", async ({
   page,
 }) => {
-  await page.goto("/?scenario=winter");
-  await growTurnips(page);
-  await buildPantry(page);
-  await prepareHearth(page);
-  for (let day = 4; day < 6; day++) await action(page, /^Rest until tomorrow/);
+  await openWinter(page, ({ market }) => {
+    const home = market.homestead;
+    setDay(home, day.winter - 1);
+    finishedCabin(home, 10, true);
+    finishedPantry(home);
+    // A lifted turnip harvest still lying on its bed.
+    plotAt(home, "G6").stock.food = 2;
+    standAt(home, "K4");
+  });
   await expect(page.locator("#night")).toContainText("Winter starts tomorrow");
   await expect(page.locator("#night")).toContainText("first meal and drink");
-  await action(page, /^Rest until tomorrow/);
-  await action(page, /^Rest until tomorrow/);
+  await rest(page);
+  await rest(page);
   await expect(page.locator("#night")).toContainText("Hungry");
   await expect(page.locator("#night")).toContainText("Thirsty");
   await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#night")).toContainText("Hungry");
-  await stockMeals(page);
-  await stockWater(page);
+  await walkTo(page, "G6");
+  await action(page, /^Pick up food/);
+  await walkTo(page, "F6");
+  await action(page, /^Store harvest/);
+  await drawWater(page);
+  await walkTo(page, "F6");
+  await action(page, /^Store drinking water/);
   await expect(page.locator("#night")).toContainText("2 meals");
   await expect(page.locator("#night")).toContainText("2 drinks");
   await walkTo(page, "K4");
-  await action(page, /^Rest until tomorrow/);
-  await expect(page.locator("#calendar")).toContainText("Day 9");
+  await rest(page);
+  await expect(page.locator("#calendar")).toContainText("Day 94");
   await expect(page.locator("#night")).toContainText("1 meal");
   await expect(page.locator("#night")).toContainText("1 drink");
   await expect(page.locator("#night")).not.toContainText("Hungry");
@@ -90,15 +53,17 @@ test("recover after missing a winter meal and drink by bringing both back to the
 
 for (const cause of ["hunger", "thirst"]) {
   test(`retreat after two nights of ${cause}`, async ({ page }) => {
-    await page.goto("/?scenario=winter");
-    if (cause === "thirst") await growTurnips(page);
-    await buildPantry(page);
-    if (cause === "hunger") await stockWater(page);
-    else await stockMeals(page);
-    await restToWinter(page, cause === "thirst" ? 3 : 1);
-    await action(page, /^Rest until tomorrow/);
+    await openWinter(page, ({ market }) => {
+      const home = market.homestead;
+      setDay(home, day.winter);
+      finishedCabin(home, 10, true);
+      if (cause === "hunger") finishedPantry(home, "F6", 0, 5);
+      else finishedPantry(home, "F6", 5, 0);
+      standAt(home, "K4");
+    });
+    await rest(page);
     await expect(page.locator("#night")).toContainText(cause === "hunger" ? "Hungry" : "Thirsty");
-    await action(page, /^Rest until tomorrow/);
+    await rest(page);
     await expect(page.getByRole("heading", { name: "Retreat to town" })).toBeVisible();
     await expect(page.locator("#night")).toContainText(cause);
     await expect(page.getByRole("button", { name: /^Rest until tomorrow/ })).toHaveCount(0);

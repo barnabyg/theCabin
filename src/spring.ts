@@ -1,3 +1,4 @@
+import { type Growing, springGrowing } from "./garden";
 import type { Homestead } from "./world";
 
 export const springDays = 6;
@@ -6,6 +7,8 @@ export class Spring {
   constructor(readonly lastDay = springDays) {}
   day = 1;
   seeds = { turnip: 2, squash: 2 };
+  /** How the scenario's crops grow. */
+  growing: Growing = springGrowing;
   won = false;
   get ended() {
     return this.won || this.day > this.lastDay;

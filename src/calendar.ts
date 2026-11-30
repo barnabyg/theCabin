@@ -75,7 +75,7 @@ export const dateOf = (almanac: Almanac, day: number) =>
 /** Daylight from sunrise to sunset on a scenario day. */
 export const daylightOn = (almanac: Almanac, day: number) => dayLength(dateOf(almanac, day));
 
-/** One cold night: a single late-autumn day before the first hard frost. */
+/** Making camp: a single late-autumn day before the first hard frost. */
 export const nightAlmanac: Almanac = {
   dates: [date(1, 11)],
   legacyMinutes: () => 360,
@@ -93,11 +93,46 @@ export const marketAlmanac: Almanac = {
   legacyMinutes: () => 240,
 };
 
+/** The date `days` after `from`. */
+export function dateAfter(from: CalendarDate, days: number): CalendarDate {
+  const moved = new Date(Date.UTC(from.year, from.month - 1, from.day + days));
+  return date(moved.getUTCDate(), moved.getUTCMonth() + 1, moved.getUTCFullYear());
+}
+
 /**
- * First winter: ten days that leap from April to the winter solstice. Days one to three are
- * spring, four and five summer, six autumn and seven to ten winter.
+ * First winter's key dates. The campaign runs from 1 September 1750 through three months of late
+ * summer and autumn to build and provision, then a three-week December winter. Winter is kept to
+ * three weeks so its 21 nights need a real stockpile of food, water and firewood without turning
+ * it into a long run of idle nights; the thaw comes after the solstice.
  */
+export const firstWinterDates = {
+  start: date(1, 9),
+  autumn: date(22, 9),
+  rain: date(15, 11),
+  winter: date(1, 12),
+  coldSpell: date(19, 12),
+  last: date(21, 12),
+};
+
+/** The First winter day, from 1 on 1 September, that falls on `on`. */
+export const firstWinterDay = (on: CalendarDate) =>
+  dayOfYear(on) - dayOfYear(firstWinterDates.start) + 1;
+
+/** First winter: every day from 1 September to 21 December 1750. */
 export const winterAlmanac: Almanac = {
+  dates: Array.from({ length: firstWinterDay(firstWinterDates.last) }, (_, i) =>
+    dateAfter(firstWinterDates.start, i),
+  ),
+  // Saves from older calendars are mapped onto this one before they are read.
+  legacyMinutes: (day) => daylightOn(winterAlmanac, day),
+};
+
+/**
+ * The ten-day First winter of older builds, which leapt from April to the winter solstice. Days
+ * one to three were spring, four and five summer, six autumn and seven to ten winter. Only its
+ * saves use it.
+ */
+export const tenDayWinterAlmanac: Almanac = {
   dates: [
     date(20, 4),
     date(10, 5),

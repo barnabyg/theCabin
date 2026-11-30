@@ -5,6 +5,7 @@ import { cabinPlace, pileSpot } from "./cabin-layout";
 import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
 import { plans } from "./outbuilding";
+import { drawnDays } from "./garden";
 import type { Plot } from "./world";
 
 // Detailed models for the 3D view. They follow the game's footprints and heights so
@@ -942,7 +943,9 @@ function gardenBed(
   seed: number,
 ) {
   const random = rng(seed);
-  const soil = site.crop?.watered ? 0x4b3524 : 0x6d4f33;
+  const soil = site.crop?.watered || site.crop?.moist ? 0x4b3524 : 0x6d4f33;
+  // Growth on First harvest's scale, so a 60-day autumn bed is drawn like a 2-day spring one.
+  const days = site.crop ? drawnDays(site.crop) : 0;
   // A raised bed of planks around tilled soil.
   mesh.box(soil, x - 0.4, z - 0.36, 0, 0.8, 0.72, 0.06);
   for (const [bx, bz, bw, bd] of [
@@ -969,7 +972,7 @@ function gardenBed(
     if (!site.crop) continue;
     const squash = site.crop.variety === "squash";
     for (const col of [-0.24, 0, 0.24]) {
-      const size = 0.045 + site.crop.days * (squash ? 0.012 : 0.017);
+      const size = 0.045 + days * (squash ? 0.012 : 0.017);
       const cx = x + col + (random() - 0.5) * 0.03,
         cz = z + row + (random() - 0.5) * 0.03;
       const leaves = squash ? 5 : 7;
@@ -987,11 +990,10 @@ function gardenBed(
           [cx + dx * 0.5 - dz * 0.35, 0.1 + lift, cz + dz * 0.5 + dx * 0.35],
         ]);
       }
-      if (squash && site.crop.days >= 2) {
-        const r = 0.02 + site.crop.days * 0.012;
+      if (squash && days >= 2) {
+        const r = 0.02 + days * 0.012;
         mesh.round(0xd88a2c, cx + 0.05, cz + 0.04, 0.09, r, r * 0.8, r * 1.1, 8, 0);
-      } else if (!squash && site.crop.days >= 1)
-        mesh.round(0xe6d8c6, cx, cz, 0.085, 0.025, 0.02, 0.03, 6, 0);
+      } else if (!squash && days >= 1) mesh.round(0xe6d8c6, cx, cz, 0.085, 0.025, 0.02, 0.03, 6, 0);
     }
   }
 }

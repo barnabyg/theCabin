@@ -10,7 +10,7 @@ import {
   type Facing,
 } from "./cabin";
 import { restoreRules, savedRules } from "./rules";
-import { crops } from "./garden";
+import { type Growing, springGrowing } from "./garden";
 import { plans, sitePlan } from "./outbuilding";
 import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
@@ -135,7 +135,7 @@ function restoreStock(record: Stock) {
   return stock;
 }
 
-function restorePlot(plot: Plot): Plot {
+function restorePlot(plot: Plot, growing: Growing): Plot {
   const { site, timber } = plot;
   if (plot.rawStone !== undefined && !count(plot.rawStone)) throw Error("Invalid rock deposit");
   if (plot.looseStone !== undefined && !count(plot.looseStone, gravel.stone))
@@ -151,9 +151,11 @@ function restorePlot(plot: Plot): Plot {
     const c = site.crop;
     if (
       c &&
-      (!Object.hasOwn(crops, c.variety) ||
-        !count(c.days, crops[c.variety].days) ||
-        typeof c.watered !== "boolean")
+      (!Object.hasOwn(growing.crops, c.variety) ||
+        !count(c.days, growing.crops[c.variety].days) ||
+        typeof c.watered !== "boolean" ||
+        // Only a weekly-tended bed keeps its moisture, and every such bed does.
+        (growing.moistDays ? !count(c.moist ?? -1, growing.moistDays) : c.moist !== undefined))
     )
       throw Error("Invalid crop");
   } else if (site) {
@@ -213,6 +215,7 @@ export function restoreSpring(
   data: ReturnType<typeof snapshot>,
   lastDay = springDays,
   almanac: Almanac = harvestAlmanac,
+  growing: Growing = springGrowing,
 ) {
   if (data.version !== 1 && data.version !== 2) throw Error("Unsupported save version");
   if (data.woodlot !== undefined && data.woodlot !== true) throw Error("Invalid woodlot");
@@ -231,11 +234,12 @@ export function restoreSpring(
   const spring = new Spring(lastDay);
   spring.day = data.spring.day;
   spring.seeds = data.spring.seeds;
+  spring.growing = growing;
   game.rules = restoreRules(data.rules);
   game.position = data.position;
   game.selected = data.selected;
   game.daylight = restoreDaylight(data, almanac);
-  game.plots = data.plots.map(restorePlot);
+  game.plots = data.plots.map((plot) => restorePlot(plot, growing));
   game.load = restoreStock(data.load);
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {

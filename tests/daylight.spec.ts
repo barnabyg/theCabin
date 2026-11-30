@@ -58,9 +58,11 @@ test("a spring day is longer than a winter day", async ({ page }) => {
   await expect(page.locator("#clock-date")).toHaveText("1 May 1750");
   await expect(page.locator("#time-of-day")).toHaveText("5:11 am");
   await expect(page.locator("#clock")).toHaveText("13h 38m");
-  // The first winter's seventh day is 1 December: 9 h 29 min, from 7:15 am to 4:44 pm.
+  // The first winter's day 92 is 1 December: 9 h 29 min, from 7:15 am to 4:44 pm.
   const winter = readFileSync("tests/fixtures/winter-day7-one-firewood.json", "utf8");
   const day = JSON.parse(winter);
+  day.calendar = "90-day";
+  day.market.homestead.spring.day = 92;
   day.market.homestead.daylight = 569;
   day.market.homestead.clock = "sunset";
   await page.evaluate(
@@ -68,7 +70,7 @@ test("a spring day is longer than a winter day", async ({ page }) => {
     JSON.stringify(day),
   );
   await page.goto("/?scenario=winter");
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 7");
+  await expect(page.locator("#calendar")).toContainText("Winter · Day 92");
   await expect(page.locator("#clock-date")).toHaveText("1 December 1750");
   await expect(page.locator("#time-of-day")).toHaveText("7:15 am");
   await expect(page.locator("#clock")).toHaveText("9h 29m");

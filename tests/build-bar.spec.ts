@@ -64,10 +64,10 @@ test("choosing a card enters placement and choosing it again leaves", async ({ p
   await expect(page.locator("#plan-menu")).toBeHidden();
 });
 
-test("the first winter adds the covered woodpile card", async ({ page }) => {
+test("the first winter adds the realistic covered woodpile card", async ({ page }) => {
   await page.goto("/?scenario=winter");
   await action(page, /^Build menu/);
-  await expect(card(page, "Covered woodpile")).toContainText("Recipe · 2 logs");
+  await expect(card(page, "Covered woodpile")).toContainText("Recipe · 3 logs · 8 h");
   await card(page, "Covered woodpile").click();
   await expect(page.locator("#plan-menu")).toContainText("Covered woodpile ·");
 });

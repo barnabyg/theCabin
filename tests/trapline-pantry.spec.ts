@@ -1,10 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { action, walkTo } from "./controls";
-import { buildPantry } from "./winter-route";
+import { finishedPantry, openWinter } from "./winter-route";
 
 test("withdraw a ration and collect a fur at a trapline pantry", async ({ page }) => {
-  await page.goto("/?scenario=winter");
-  await buildPantry(page, "I7");
+  await openWinter(page, ({ market }) => finishedPantry(market.homestead, "I7"));
   await walkTo(page, "P6");
   await action(page, /^Walk to town/);
   await action(page, /^Buy 1 food portion/);

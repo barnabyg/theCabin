@@ -1,13 +1,124 @@
 import { expect, type Page } from "@playwright/test";
-import {
-  finishDeliveredCabin,
-  action,
-  fellTree,
-  selectTile,
-  walkTo,
-  chooseBuilding,
-  pointDoorAt,
-} from "./controls";
+import { action, look, walkTo } from "./controls";
+
+// First winter runs 112 days, so tests start mid-campaign from an edited save rather than
+// playing every day. Day 1 is 1 September 1750, winter begins on day 92 (1 December), the rain
+// falls on day 76 (15 November), the cold spell on day 110 (19 December) and the thaw comes on
+// day 113, after 21 December.
+export const day = { rain: 76, winter: 92, coldSpell: 110, last: 112, thaw: 113 };
+export const campaignKey = "the-cabin.first-winter";
+
+type Point = { x: number; y: number };
+export interface Site {
+  kind: string;
+  [field: string]: unknown;
+}
+export interface Plot {
+  site?: Site | null;
+  timber: string | null;
+  stock: Record<string, number>;
+}
+export interface Home {
+  spring: { day: number; seeds: { turnip: number; squash: number } };
+  rules?: string;
+  daylight: number;
+  position: Point;
+  selected: Point;
+  plots: Plot[];
+  load: Record<string, number>;
+  cabins: unknown[];
+  tent?: unknown;
+}
+export interface CampaignSave {
+  calendar?: string;
+  market: { homestead: Home; coins: number; foodStock?: number; trapChecked?: boolean };
+  rations?: { hungry: boolean; thirsty: boolean };
+  unheated?: boolean;
+}
+
+/** A tile code such as "K4" as a point. */
+export const at = (code: string): Point => ({
+  x: code.charCodeAt(0) - 65,
+  y: Number(code.slice(1)) - 1,
+});
+export const plotAt = (home: Home, code: string) => {
+  const { x, y } = at(code);
+  return home.plots[y * 16 + x];
+};
+export const k4 = at("K4");
+
+/** Put the settler on a tile. */
+export function standAt(home: Home, code: string) {
+  home.position = at(code);
+  home.selected = at(code);
+}
+
+/** Move the save to `to`, with `daylight` minutes left before sunset. */
+export function setDay(home: Home, to: number, daylight = 300) {
+  home.spring.day = to;
+  home.daylight = daylight;
+}
+
+/** A finished realistic cabin at K4 with `fuel` pieces in its hearth. */
+export function finishedCabin(home: Home, fuel = 0, lit = false) {
+  home.cabins = [
+    {
+      origin: k4,
+      facing: "south",
+      rules: "realistic",
+      delivered: { logs: 40, stone: 20 },
+      stage: 5,
+      hearth: { fuel, lit },
+    },
+  ];
+}
+
+/** A finished realistic pantry holding `meals` portions and `drinks` water. */
+export function finishedPantry(home: Home, code = "F6", meals = 0, drinks = 0) {
+  plotAt(home, code).site = {
+    kind: "Pantry",
+    rules: "realistic",
+    delivered: 6,
+    complete: true,
+    stored: meals,
+    water: drinks,
+  };
+}
+
+/** A finished realistic covered woodpile holding `pieces` of dry firewood. */
+export function finishedWoodpile(home: Home, code = "H6", pieces = 0) {
+  plotAt(home, code).site = {
+    kind: "Covered woodpile",
+    rules: "realistic",
+    delivered: 3,
+    complete: true,
+    stored: pieces,
+  };
+}
+
+/**
+ * Open a fresh First winter, save it, let `edit` rewrite the save and reload into it. Without
+ * `edit` the fresh campaign is left as it opened.
+ */
+export async function openWinter(page: Page, edit?: (save: CampaignSave) => void) {
+  await page.goto("/?scenario=winter");
+  await expect(page.locator("#objective")).toContainText("thaw");
+  if (edit) await editSave(page, edit);
+}
+
+/** Save the campaign in play, let `edit` rewrite the save and reload into it. */
+export async function editSave(page: Page, edit: (save: CampaignSave) => void) {
+  await action(page, /^Save First winter/);
+  const text = await page.evaluate((key) => localStorage.getItem(key), campaignKey);
+  const saved: CampaignSave = JSON.parse(text ?? "{}");
+  edit(saved);
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, value),
+    [campaignKey, JSON.stringify(saved)],
+  );
+  await page.reload();
+  await expect(page.locator("#objective")).toContainText("thaw");
+}
 
 /** Check the price on the control against the visible daylight clock. */
 export async function spendDaylight(page: Page, name: RegExp, minutes: number) {
@@ -24,114 +135,43 @@ export async function spendDaylight(page: Page, name: RegExp, minutes: number) {
 }
 
 export const rest = (page: Page) => action(page, /^Rest until tomorrow/);
+export const restWeek = (page: Page) => action(page, /^Rest (a week|until the thaw)/);
 
-async function deliver(page: Page, material: string, source: string, target: string, job: RegExp) {
-  await walkTo(page, source);
-  if (material === "stone") await action(page, /^Work rock/);
-  await action(page, new RegExp(`^Pick up ${material}`));
-  await walkTo(page, target);
-  await action(page, job);
+/**
+ * From 30 November in a finished cabin with a lit hearth, a stocked pantry and enough firewood,
+ * rest a week at a time through the 21 winter nights and the cold spell to the thaw.
+ */
+export async function winterToThaw(page: Page, meals: number) {
+  const calendar = page.locator("#calendar");
+  const message = page.locator("#message");
+  const night = page.locator("#night");
+  await expect(calendar).toContainText("Autumn · Day 91 · Winter begins 1 December, in 1 day");
+  await restWeek(page);
+  // The rest stops at the first winter dawn.
+  await expect(calendar).toContainText(`Winter · Day ${day.winter}`);
+  await expect(message).toContainText("Winter · 1 December");
+  await expect(night).toContainText(`${meals} meals`);
+  await restWeek(page);
+  await expect(calendar).toContainText("Day 99");
+  await expect(message).toHaveText("Rested until 8 December.");
+  await expect(night).toContainText(`${meals - 7} meals`);
+  await restWeek(page);
+  await expect(calendar).toContainText("Day 106");
+  // The rest stops at dawn on the cold spell, four nights on.
+  await restWeek(page);
+  await expect(calendar).toContainText(`Day ${day.coldSpell}`);
+  await expect(calendar).toContainText("Cold spell tonight");
+  await expect(message).toHaveText("Cold spell tonight · The hearth needs 2 firewood tonight.");
+  await expect(night).toContainText("2 firewood tonight (1 extra)");
+  await expect(night).toContainText(`${meals - 18} meals`);
+  await expect.poll(async () => (await look(page)).weather).toBe("Cold spell");
+  await restWeek(page);
+  await expect(page.getByRole("heading", { name: "Spring thaw" })).toBeVisible();
+  await expect.poll(async () => (await look(page)).season).toBe("Thaw");
 }
 
-export async function buildPantry(page: Page, tile = "F6") {
-  await action(page, /^Build menu/);
-  await chooseBuilding(page, "Pantry");
-  await selectTile(page, tile);
-  await walkTo(page, "C4");
-  await fellTree(page);
-  // A log is dragged on its own, so the pantry's two logs take two trips.
-  for (let log = 0; log < 2; log++) await deliver(page, "logs", "C4", tile, /^Deliver to pantry/);
-  await action(page, /^Finish pantry/);
-}
-
-export async function buildCabin(page: Page) {
-  await action(page, /^Build menu/);
-  await chooseBuilding(page, "Cabin");
-  await pointDoorAt(page, "L5");
-  await action(page, /^Reserve footprint/);
-  // Each tree gives two logs, so the cabin's four come from D4 and J2.
-  for (const tree of ["D4", "J2"]) {
-    await walkTo(page, tree);
-    await fellTree(page);
-    for (let log = 0; log < 2; log++) await deliver(page, "logs", tree, "K4", /^Deliver materials/);
-  }
-  await deliver(page, "stone", "E5", "K4", /^Deliver materials/);
-  await finishDeliveredCabin(page);
-}
-
-/** Firewood split from one log. */
-export const piecesPerLog = 3;
-
-export async function prepareHearth(page: Page, pieces = 5) {
-  const trees = ["B5", "C6"];
-  let tree = "";
-  let logs = 0;
-  while (pieces > 0) {
-    if (!logs) {
-      tree = trees.shift() ?? "";
-      await walkTo(page, tree);
-      await fellTree(page);
-      logs = 2;
-    }
-    await deliver(page, "logs", tree, "K4", /^Split 1 log/);
-    logs--;
-    const batch = Math.min(pieces, piecesPerLog);
-    pieces -= batch;
-    for (let piece = 0; piece < batch; piece++) await action(page, /^Add firewood/);
-  }
-}
-
-export async function storeWater(page: Page) {
-  for (let load = 0; load < 2; load++) {
-    await walkTo(page, "G7");
-    await action(page, /^Draw stream water/);
-    await action(page, /^Draw stream water/);
-    await walkTo(page, "F6");
-    await action(page, /^Store drinking water/);
-  }
-}
-
-export async function sowSquash(page: Page) {
-  await walkTo(page, "P6");
-  await spendDaylight(page, /^Walk to town/, 30);
-  await action(page, /^Buy 1 squash seed · 3 coins/);
-  await expect(page.locator("#purse")).toHaveText("1 coin");
-  await spendDaylight(page, /^Walk home/, 30);
-  await action(page, /^Build menu/);
-  await chooseBuilding(page, "Garden");
-  await selectTile(page, "G6");
-  await spendDaylight(page, /^Sow squash/, 4);
-  await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
-}
-
-export async function waterAndRest(page: Page) {
+/** Walk to the stream and fill the pack with water. */
+export async function drawWater(page: Page, loads = 2) {
   await walkTo(page, "G7");
-  await action(page, /^Draw stream water/);
-  await walkTo(page, "G6");
-  await spendDaylight(page, /^Water crop/, 2);
-  await expect(page.locator("#load")).toContainText("Empty");
-  await rest(page);
-}
-
-/** Days one to three: sow squash, build the pantry and cabin, and water the crop each day. */
-export async function buildHomestead(page: Page) {
-  await sowSquash(page);
-  await waterAndRest(page);
-  await buildPantry(page);
-  await waterAndRest(page);
-  await buildCabin(page);
-  await waterAndRest(page);
-}
-
-/** From day four: load the hearth, harvest and store food and water, and rest into winter. */
-export async function stockForWinter(page: Page, pieces = 5) {
-  await prepareHearth(page, pieces);
-  await waterAndRest(page);
-  await action(page, /^Harvest squash/);
-  for (let load = 0; load < 3; load++) await deliver(page, "food", "G6", "F6", /^Store harvest/);
-  await storeWater(page);
-  await rest(page);
-  await rest(page);
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 7");
-  await walkTo(page, "K4");
+  for (let i = 0; i < loads; i++) await action(page, /^Draw stream water/);
 }

@@ -126,11 +126,11 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
     JSON.stringify(day),
   );
   await page.goto("/?scenario=winter");
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 7");
+  await expect(page.locator("#calendar")).toContainText("Winter · Day 109");
   await expect(page.locator("#inspect")).toContainText("Campfire · 6 firewood · Lit");
   await expect(night(page)).toContainText("The tent loses warmth on a winter night");
   await rest(page);
-  await expect(page.locator("#calendar")).toContainText("Day 8");
+  await expect(page.locator("#calendar")).toContainText("Day 110");
   await expect(page.locator("#inspect")).toContainText("Campfire · 5 firewood · Lit");
   await expect(night(page)).toContainText("Last night was unheated");
   await rest(page);

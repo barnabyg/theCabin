@@ -844,11 +844,22 @@ function render() {
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
   renderClock();
   if (campaign)
-    renderCampaign(campaign, haul, render, () => {
-      restFromWork();
-      campaign.rest();
-      render();
-    });
+    renderCampaign(
+      campaign,
+      haul,
+      render,
+      () => {
+        restFromWork();
+        campaign.rest();
+        render();
+      },
+      () => {
+        restFromWork();
+        const news = campaign.restWeek();
+        if (news) game.message = news;
+        render();
+      },
+    );
   else if (market) renderMarket(market, render);
   else if (spring)
     renderSpring(game, spring, haul, () => {
