@@ -353,12 +353,18 @@ export class Homestead {
     };
   }
   setDownJob(): Job {
-    const tile = this.plot(this.position);
+    const game = this;
     return {
       label: "Set down load",
       kind: "set-down",
+      // commit checks this again before spending daylight, even if a control kept the job.
+      get enabled() {
+        return !game.toolPackTile || quantity(game.load) > 0;
+      },
+      reason: "Nothing to set down",
       minutes: minutes.transfer,
       run: () => {
+        const tile = this.plot(this.position);
         for (const material of materials) tile.stock[material] += this.load[material];
         this.load = freshStock();
         this.toolPackTile ??= { ...this.position };
@@ -378,7 +384,7 @@ export class Homestead {
     if (gather) jobs.push(gather);
     for (const material of materials)
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
-    if (quantity(this.load) || !this.toolPackTile) jobs.push(this.setDownJob());
+    jobs.push(this.setDownJob());
     if (this.toolPackTile && !distance(p, this.toolPackTile))
       jobs.push({
         label: "Pick up tool pack",

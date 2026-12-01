@@ -23,7 +23,7 @@ Pointing at a tile outlines it and shows the walk time beside the pointer. Right
 
 ## Play
 
-The settler starts with an axe, pickaxe, spade and cooking pot strapped to a canvas pack. Choose **Set down load** to leave the pack and any hauled materials on the current tile. The inventory shows the pack’s location. Walk back and choose **Pick up tool pack** to wear it again. The tool pack uses no material slots.
+The settler starts with an axe, pickaxe, spade and cooking pot strapped to a canvas pack. Choose **Set down load** to leave the pack and any hauled materials on the current tile. The action costs one minute and stays disabled until the settler carries something again. The inventory shows the pack’s location. Walk back and choose **Pick up tool pack** to wear it again. The tool pack uses no material slots.
 
 Install Node.js 24.13 or later with npm. On Windows, double-click `run.bat` to start the game in your default browser. Keep the launcher window open while playing. Close it to stop the game.
 
