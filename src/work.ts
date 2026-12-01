@@ -26,6 +26,10 @@ export interface Task {
 /** The usual share of a long task: one hour, or what remains when less. */
 export const workSpell = 60;
 
+/** Zero daylight advances the day. Leave one minute after the walk and camp chores for Rest. */
+export const workBeforeRest = (daylight: number, evening: number) =>
+  Math.max(0, daylight - evening - 1);
+
 /** Minutes as hours and minutes, such as "1:05". */
 export const clockHours = (minutes: number) =>
   `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;

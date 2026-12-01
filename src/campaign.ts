@@ -18,6 +18,7 @@ import {
   winterAlmanac,
 } from "./calendar";
 import { Spring } from "./spring";
+import { workBeforeRest } from "./work";
 import { COLS, coordinate, distance, Homestead, land, type Job } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
@@ -125,21 +126,21 @@ export class Campaign {
           Number(!fuel && !lit),
         ) +
         Number(!lit);
-      if (left < remaining)
-        return `This leaves ${left} min before dusk. You still need at least ${remaining} min to get tonight's fire ready.`;
+      if (left <= remaining)
+        return `This leaves ${left} min before dusk. ${remaining ? `Allow at least ${remaining} min to get tonight's fire ready. ` : ""}Keep 1 min to choose Rest until tomorrow.`;
       return;
     }
     const reserve = this.shelterReserve(job, roadBack);
     // Walking toward shelter uses the time reserved for the return trip.
-    if (left >= reserve.minutes || (reserve.walkingHome && left > 0)) return;
+    if (left > reserve.minutes || (reserve.walkingHome && left > 0)) return;
     return Number.isFinite(reserve.minutes)
-      ? `This leaves ${left} min before dusk. ${reserve.reason}`
+      ? `This leaves ${left} min before dusk. ${reserve.reason} Keep 1 min to choose Rest until tomorrow.`
       : reserve.reason;
   }
 
   /** Minutes of stationary work that leave enough daylight to get ready for tonight. */
   get workDaylight() {
-    return Math.max(0, this.market.game.daylight - this.shelterReserve({}).minutes);
+    return workBeforeRest(this.market.game.daylight, this.shelterReserve({}).minutes);
   }
 
   private shelterReserve(
