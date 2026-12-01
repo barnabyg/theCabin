@@ -63,7 +63,7 @@ test.describe("a save from before logs were dragged", () => {
     await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
     await expect(page.locator("#load")).toHaveText("2 logs (2/1)");
     await expect(page.locator("#inspect")).toContainText("3 min per step");
-    await action(page, /^Set down load/);
+    await action(page, /^Set down logs/);
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
     await action(page, /^Pick up logs/);
@@ -84,7 +84,7 @@ test.describe("a pack already holding food", () => {
     await page.goto("/?scenario=harvest");
     await expect(page.locator("#load")).toHaveText("1 food (1/2)");
     await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeDisabled();
-    await action(page, /^Set down load/);
+    await action(page, /^Set down food/);
     await action(page, /^Pick up logs/);
     await expect(page.locator("#load")).toHaveText("1 log (1/1)");
     await expect(page.getByRole("button", { name: /^Pick up food/ })).toBeDisabled();

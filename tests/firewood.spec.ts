@@ -37,7 +37,7 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
   await expect(page.locator("#load")).toContainText("2 firewood (2/2)");
   await expect(page.locator("#inspect")).toContainText("On the ground · 4 firewood");
   await page.keyboard.press("ArrowRight");
-  await page.getByRole("button", { name: /Set down load/ }).click();
+  await page.getByRole("button", { name: /^Set down firewood/ }).click();
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 firewood");
   await expect(page.locator("#load")).toContainText("Empty");
 });

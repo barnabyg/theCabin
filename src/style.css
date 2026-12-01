@@ -348,6 +348,7 @@ dl {
   align-items: center;
 }
 .inventory {
+  max-width: min(100%, 36ch);
   padding: 8px 12px;
   margin: 0;
   background: rgba(252, 250, 240, 0.92);

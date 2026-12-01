@@ -43,7 +43,7 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
   const material = cabin.delivered.logs < stage.logs ? "logs" : "stone";
   if (!room(game.load, material))
     return {
-      note: "Set your pack down here to make room for building materials.",
+      note: "Set down your load here to make room for building materials.",
       job: game.setDownJob(),
     };
 

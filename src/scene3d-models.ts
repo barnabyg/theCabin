@@ -1580,11 +1580,10 @@ export function settlerRig() {
   const torso = new THREE.Group();
   torso.position.y = hipY;
   body.add(torso);
-  const packMount = new THREE.Group();
-  packMount.position.set(0, 0.025, -0.145);
-  torso.add(packMount);
   const toolPack = part(toolPack3d);
-  packMount.add(toolPack);
+  toolPack.name = "worn tool pack";
+  toolPack.position.set(0, 0.025, -0.145);
+  torso.add(toolPack);
   torso.add(
     part((m) => {
       m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
@@ -1696,5 +1695,5 @@ export function settlerRig() {
   function carry(material: keyof typeof carried | undefined) {
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;
   }
-  return { root, pose, carry, toolPack, packMount };
+  return { root, pose, carry };
 }

@@ -283,21 +283,6 @@ export function startWorld3d(
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
     syncCamp();
 
-    const packTile = game.toolPackTile;
-    const pack = rig.toolPack;
-    const parent = packTile ? pickables : rig.packMount;
-    if (pack.parent !== parent) parent.add(pack);
-    pack.userData.settler = !packTile;
-    pack.userData.tile = packTile;
-    if (packTile) {
-      const cabin = stagedCabinAt(packTile);
-      pack.visible = !cabin?.roofed || cabin.contains(game.position);
-      pack.position.set(packTile.x + 0.76, cabin ? 0.13 : 0, packTile.y + 0.74);
-    } else {
-      pack.visible = true;
-      pack.position.set(0, 0, 0);
-    }
-
     noticeWork();
     rig.carry(carriedItem());
     ground?.update(game);
@@ -368,11 +353,8 @@ export function startWorld3d(
     for (const { signature } of cabins.values()) list.push(signature);
     if (camp.signature) list.push(camp.signature);
     list.push(`${coordinate(game.position)} settler`);
-    if (rig.toolPack.visible) {
-      if (rig.toolPack.parent === rig.packMount)
-        list.push(`${coordinate(game.position)} worn tool pack`);
-      else list.push(`${coordinate(rig.toolPack.userData.tile)} tool pack`);
-    }
+    if (rig.root.getObjectByName("worn tool pack")?.visible)
+      list.push(`${coordinate(game.position)} worn tool pack`);
     return list.sort();
   }
 
