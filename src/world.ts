@@ -7,7 +7,7 @@ import type { Rules } from "./rules";
 
 import { splitJobs } from "./firewood";
 import { gatherStoneJob, plantEdges } from "./woodlot";
-import { workJobs, type Resumable, type Task } from "./work";
+import { remainingWork, workJob, workJobs, type Resumable, type Task } from "./work";
 
 export const COLS = 16,
   ROWS = 9,
@@ -145,7 +145,7 @@ function timberProgress(plot: Plot): Resumable {
 export function timberTask(plot: Plot): Task | undefined {
   if (plot.timber === "Felled")
     return {
-      label: `Limb and buck · ${logsPerTree} logs`,
+      label: `Limb and buck ${logsPerTree} logs`,
       kind: "split",
       total: timberMinutes.buck,
       complete: () => {
@@ -164,8 +164,7 @@ export function timberTask(plot: Plot): Task | undefined {
 }
 /**
  * The jobs a plot's timber offers. Felling is a single job and leaves the felled tree lying on
- * the plot. Limbing and bucking it, and clearing the stump, are resumable work, an hour at a
- * time or until dusk.
+ * the plot. Bucking continues until done or dusk. Stump clearing also offers hourly work.
  */
 export function timberJobs(tile: Plot, daylight: number): Job[] {
   if (tile.timber === "Tree")
@@ -181,7 +180,16 @@ export function timberJobs(tile: Plot, daylight: number): Job[] {
       },
     ];
   const task = timberTask(tile);
-  return task ? workJobs(timberProgress(tile), task, daylight) : [];
+  if (!task) return [];
+  const progress = timberProgress(tile);
+  if (tile.timber === "Felled") {
+    const remaining = remainingWork(progress, task.total);
+    if (!remaining) return [];
+    if (daylight > 0 && daylight < remaining)
+      return [workJob(progress, task, daylight, "Limb and buck until dusk")];
+    return [workJob(progress, task, remaining, task.label)];
+  }
+  return workJobs(progress, task, daylight);
 }
 /** The longest job that can run now, such as finishing a task rather than working an hour. */
 export function longestFitting(jobs: Job[], daylight: number) {

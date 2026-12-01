@@ -135,7 +135,7 @@ export async function pausedClock(page: Page) {
 /** Fell the tree on the settler's tile, then limb and buck it into two logs in one go. */
 export async function fellTree(page: Page) {
   await action(page, /^Fell tree/);
-  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Limb and buck 2 logs · 90 min/);
 }
 
 // Saved games. Many tests start from an edited save rather than playing up to the state they

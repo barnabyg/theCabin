@@ -15,6 +15,33 @@ import {
 /** Rewrite the saved First harvest day and reload into it. */
 const editSave = (page: Page, edit: (save: Home) => void) => rewriteSave(page, "harvest", edit);
 
+test("bucking until dusk saves the work and yields both logs after the remaining minutes", async ({
+  page,
+}) => {
+  await openLegacyHarvest(page);
+  await editSave(page, (save) => {
+    plotAt(save, "D4").timber = "Felled";
+    standAt(save, "D4");
+    save.daylight = 40;
+  });
+  const buck = page.getByRole("button", { name: /limb and buck/i });
+  await expect(buck).toHaveCount(1);
+  await expect(buck).toHaveAccessibleName("Limb and buck until dusk · 40 min");
+  await buck.click();
+  await expect(page.locator("#calendar")).toContainText("Day 2");
+  await action(page, /^Save spring day/);
+  await page.reload();
+  await selectTile(page, "D4");
+  const notes = page.locator("#inspect");
+  await expect(notes).toContainText("0:40/1:30 h worked");
+  await expect(notes).not.toContainText("On the ground · 2 logs");
+  await expect(buck).toHaveAccessibleName("Limb and buck 2 logs · 50 min");
+  await buck.click();
+  await expect(notes).toContainText("Stump");
+  await expect(notes).toContainText("On the ground · 2 logs");
+  await expect(buck).toHaveCount(0);
+});
+
 test("clearing a stump takes five hours, split across days and through a save", async ({
   page,
 }) => {

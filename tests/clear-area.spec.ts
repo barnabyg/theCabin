@@ -149,9 +149,7 @@ test("a clearing order bucks until dusk, keeps the work through a save and finis
   await page.reload();
   await selectTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
-  await expect(page.locator("#inspect")).toContainText(
-    "Limb and buck · 2 logs · 0:20/1:30 h worked",
-  );
+  await expect(page.locator("#inspect")).toContainText("Limb and buck 2 logs · 0:20/1:30 h worked");
   await expect(objectsAt(page, "D4")).resolves.toContain("D4 felled");
   await action(page, /^Resume clearing/);
   await page.clock.runFor(35000);

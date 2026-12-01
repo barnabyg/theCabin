@@ -77,7 +77,7 @@ test("felling floats its cost over the scene and topples the tree, and bucking f
   await page.clock.runFor(1000);
   await expect(floats(page)).toHaveCount(0);
 
-  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Limb and buck 2 logs · 90 min/);
   await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await expect(floatText(page, "−90 min")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "chips");
@@ -111,7 +111,7 @@ test("reduced motion shows gains statically and skips the tree and chips", async
   await expect(floats(page)).not.toHaveClass(/rising/);
   await expect(floats(page)).toHaveCSS("animation-name", "none");
   await expect(effects(page)).toHaveAttribute("data-effects", "");
-  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Limb and buck 2 logs · 90 min/);
   await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
   await action(page, /^Split 1 log/);
