@@ -648,16 +648,21 @@ aside {
     --panel-width: clamp(300px, 32vw, 400px);
   }
   .winter-campaign .panel-stack .card {
-    padding: 12px;
+    padding: 10px;
+  }
+  .winter-campaign #actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
   }
   .winter-campaign #actions button {
-    margin-top: 4px;
+    margin-top: 0;
     padding-block: 6px;
   }
   .winter-campaign #night:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
   }
   .winter-campaign #night :is(p, h2) {
     grid-column: 1 / -1;
