@@ -782,6 +782,8 @@ function render() {
   if (timberWork && plot.worked)
     paragraph(info, `${timberWork.label} · ${hoursDone(plot.worked, timberWork.total)} worked`);
   if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
+  if (game.toolPackTile && !distance(p, game.toolPackTile))
+    paragraph(info, "On the ground · Tool pack");
   const steps = distance(game.position, p);
   paragraph(
     info,
@@ -845,6 +847,9 @@ function render() {
   if (!game.planning && (!haul || haul.finished || haul.paused)) workOrderOffers(actions, p);
   element("load").textContent =
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
+  element("tools-label").textContent = game.toolPackTile
+    ? `Tools · ${coordinate(game.toolPackTile)}`
+    : "Tools · Worn";
   renderClock();
   if (campaign)
     renderCampaign(

@@ -1,5 +1,27 @@
 import { expect, test } from "@playwright/test";
-import { selectTile } from "./controls";
+import { action, objects, selectTile, walkTo } from "./controls";
+
+test("the starting tool pack can be worn, left on a tile and recovered after reloading", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("canvas.scene-3d")).toBeVisible();
+  expect(await objects(page)).toContain("G6 worn tool pack");
+  await walkTo(page, "H6");
+  expect(await objects(page)).toContain("H6 worn tool pack");
+  await action(page, /^Set down load/);
+  await walkTo(page, "I6");
+  await action(page, /^Save First winter/);
+  await page.reload();
+  await expect.poll(() => objects(page)).toContain("H6 tool pack");
+  expect((await objects(page)).filter((item) => item.includes("worn tool pack"))).toEqual([]);
+  await expect(page.getByRole("button", { name: /^Pick up tool pack/ })).toHaveCount(0);
+  await walkTo(page, "H6");
+  await action(page, /^Pick up tool pack/);
+  expect((await objects(page)).filter((item) => item.includes("tool pack"))).toEqual([
+    "H6 worn tool pack",
+  ]);
+});
 
 test("fell timber and drag a log, alone in the pack, to another tile", async ({ page }) => {
   await page.goto("/?scenario=camp");

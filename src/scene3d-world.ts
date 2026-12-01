@@ -34,8 +34,8 @@ function plotSignature(plot: Plot) {
   if (plot.timber) parts.push(plot.timber.toLowerCase());
   if (plot.rawStone) parts.push(`rock ${plot.rawStone}`);
   if (plot.looseStone) parts.push(`gravel ${plot.looseStone}`);
-  for (const material of ["logs", "stone", "firewood"] as const)
-    if (plot.stock[material]) parts.push(`${plot.stock[material]} ${material}`);
+  for (const [material, count] of Object.entries(plot.stock))
+    if (count) parts.push(`${count} ${material}`);
   const site = plot.site;
   if (site?.kind === "Garden")
     parts.push(
@@ -198,6 +198,8 @@ export function startWorld3d(
 
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
   const figure = new THREE.Group();
+  // Face into the clearing so the starting view shows the pack and its hanging pot.
+  figure.rotation.y = -Math.PI * 0.75;
   const rig = settlerRig();
   figure.add(rig.root);
   const footShadow = new THREE.Mesh(
@@ -277,6 +279,21 @@ export function startWorld3d(
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
     syncCamp();
 
+    const packTile = game.toolPackTile;
+    const pack = rig.toolPack;
+    const parent = packTile ? pickables : rig.packMount;
+    if (pack.parent !== parent) parent.add(pack);
+    pack.userData.settler = !packTile;
+    pack.userData.tile = packTile;
+    if (packTile) {
+      const cabin = stagedCabinAt(packTile);
+      pack.visible = !cabin?.roofed || cabin.contains(game.position);
+      pack.position.set(packTile.x + 0.76, cabin ? 0.13 : 0, packTile.y + 0.74);
+    } else {
+      pack.visible = true;
+      pack.position.set(0, 0, 0);
+    }
+
     noticeWork();
     rig.carry(carriedItem());
     ground?.update(game);
@@ -347,6 +364,11 @@ export function startWorld3d(
     for (const { signature } of cabins.values()) list.push(signature);
     if (camp.signature) list.push(camp.signature);
     list.push(`${coordinate(game.position)} settler`);
+    if (rig.toolPack.visible) {
+      if (rig.toolPack.parent === rig.packMount)
+        list.push(`${coordinate(game.position)} worn tool pack`);
+      else list.push(`${coordinate(rig.toolPack.userData.tile)} tool pack`);
+    }
     return list.sort();
   }
 

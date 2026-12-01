@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, rewriteHomestead, walkTo } from "./controls";
+import { action, objects, rewriteHomestead, walkTo } from "./controls";
 
 for (const portions of [1, 2]) {
   test(`sow with ${portions === 1 ? "an intact" : "a depleted"} pantry reserve`, async ({
@@ -48,6 +48,7 @@ test("four minutes left is too late to finish sowing before sundown", async ({ p
   await walkTo(page, "H6");
   await action(page, /^Draw well water/);
   await action(page, /^Set down load/);
+  expect(await objects(page)).toContainEqual(expect.stringMatching(/^H6 1 water/));
   await walkTo(page, "G6");
   // Skip to four minutes before sunset through the save.
   await rewriteHomestead(page, "market", (home) => {

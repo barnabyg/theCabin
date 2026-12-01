@@ -650,6 +650,10 @@ aside {
   .winter-campaign .panel-stack .card {
     padding: 12px;
   }
+  .winter-campaign #actions button {
+    margin-top: 4px;
+    padding-block: 6px;
+  }
   .winter-campaign #night:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

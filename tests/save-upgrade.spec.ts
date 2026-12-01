@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { action, plotAt, plotIndex, readSave, rewriteSave, walkTo } from "./controls";
+import { action, objects, plotAt, plotIndex, readSave, rewriteSave, walkTo } from "./controls";
 
 // Browser saves captured through player controls in a54285f (harvest) and c49fe2b (market).
 const saved = JSON.parse(readFileSync("tests/fixtures/v1-browser-saves.json", "utf8"));
@@ -19,6 +19,7 @@ test("resume older harvest and market saves with their original goods", async ({
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
   await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
+  expect(await objects(page)).toContain("E5 worn tool pack");
   // A save from before First harvest went realistic keeps the quick recipe for new buildings.
   await action(page, /^Build menu/);
   const well = page.locator("#build-bar").getByRole("button", { name: "Well", exact: true });
