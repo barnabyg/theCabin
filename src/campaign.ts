@@ -153,15 +153,14 @@ export class Campaign {
       const burning = fire?.burn(this.fuelTonight) ?? false;
       if (fire === shelterFire) heated = burning;
     }
+    const warm = watchWarmth(shelter, this.season, heated) >= 0;
     this.autumnSleep = undefined;
     if (spring.day >= winterDay) {
       this.retreat = takeNightlyRations(game, this.rations);
-      // A night that costs warmth is unheated: in winter the tent is, even beside a fire.
-      const warm = !!shelter && watchWarmth(shelter, this.season, heated) >= 0;
       if (!warm && this.unheated && !this.retreat) this.retreat = "cold";
       this.unheated = !warm;
     } else if (!shelter) this.autumnSleep = "exposed";
-    else if (heated) this.autumnSleep = "rested";
+    else if (warm) this.autumnSleep = "rested";
     else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
     if (this.retreat) {
       game.daylight = 0;
