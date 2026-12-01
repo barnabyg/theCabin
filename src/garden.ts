@@ -120,7 +120,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
   const plot = game.plot(game.position);
   const jobs: Job[] = [];
   if (streamBank(game.position))
-    jobs.push({ ...drawWater(game.load, "Draw stream water"), autoOnArrival: false });
+    jobs.push({ ...drawWater(game.load, "Draw stream water"), rightClick: "when-standing-here" });
   const site = plot.site;
   if (site?.kind !== "Garden") return jobs;
   const crop = site.crop;

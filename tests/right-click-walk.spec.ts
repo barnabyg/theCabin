@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, objects, rightClickTile, screenOf, walkTo } from "./controls";
+import { action, objects, reserveOpen, rightClickTile, screenOf, walkTo } from "./controls";
 
 const clock = (page: import("@playwright/test").Page) => page.locator("#clock");
 
@@ -73,6 +73,22 @@ test("a right-click on a tree fells it, but bucking and logs offer several jobs 
   await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
   await expect(page.locator("#load")).toContainText("(0/");
+});
+
+test("right-clicking the cabin with a bucked log keeps it available for delivery", async ({
+  page,
+}) => {
+  await page.goto("/?build=cabin");
+  await reserveOpen(page);
+  await rightClickTile(page, "D4");
+  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Pick up logs/);
+  await rightClickTile(page, "K4");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "K4");
+  await expect(page.locator("#load")).toHaveText("1 log (1/1)");
+  await rightClickTile(page, "K4");
+  await action(page, /^Deliver materials/);
+  await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
 });
 
 test("a carried load does not stop a right-click picking up a lone pile", async ({ page }) => {

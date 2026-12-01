@@ -439,8 +439,11 @@ function moveTo(p: Point) {
       job.enabled !== false &&
       job.minutes <= game.daylight,
   );
-  if (doable.length === 1 && (!walk.minutes || doable[0].autoOnArrival !== false))
-    game.commit(doable[0]);
+  if (doable.length === 1) {
+    const job = doable[0];
+    if (job.rightClick !== "never" && (!walk.minutes || job.rightClick !== "when-standing-here"))
+      game.commit(job);
+  }
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
   if (cabin) guidedCabin = cabin;
   render();
