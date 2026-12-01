@@ -12,6 +12,7 @@ import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
 import { isTent } from "./night";
 import { pailDrinks, pantryReserves } from "./rations";
+import { campReadiness } from "./camp-readiness";
 import { road } from "./market";
 import { renderMerchant, roadDirections } from "./market-panel";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
@@ -82,6 +83,7 @@ export function renderCampaign(
   element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
   if (!campaign.ended) {
     if (campaign.dawnNote) paragraph(box, campaign.dawnNote);
+    paragraph(box, campReadiness(campaign));
     if (spring.day < winterDay)
       paragraph(
         box,

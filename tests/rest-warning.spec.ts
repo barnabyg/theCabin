@@ -45,8 +45,8 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
+    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
     home.load.logs = 1;
-    plotAt(home, "K6").stock.food = 1;
     home.daylight = 9;
   });
   const warnings: string[] = [];
@@ -91,6 +91,7 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
 }) => {
   await startFromSave(page, "winter", (home) => {
     standAt(home, "D4");
+    Object.assign(plotAt(home, "G6").stock, { food: 1, water: 1 });
     home.load.firewood = 1;
     home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
     home.daylight = 55;

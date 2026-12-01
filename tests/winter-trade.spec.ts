@@ -47,6 +47,7 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
     const home = market.homestead;
     setDay(home, day.winter - 1);
     finishedCabin(home, 23, true);
+    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
     const pantry = plotAt(home, "F6").site;
     if (pantry) pantry.water = 21;
     standAt(home, "K4");

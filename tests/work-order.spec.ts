@@ -146,6 +146,7 @@ test("a rain day stops the order at dawn so the settler can prepare", async ({ p
   await setUp(page, "winter", (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 4 });
     setDay(home, 35);
+    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
   });
   await workOrder(page).click();

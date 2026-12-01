@@ -176,8 +176,6 @@ function workNightCheck(shelter: Shelter | undefined) {
       : "Evening · The work order stops an hour before dark. Make ready for the night.";
   if (spring.day >= spring.lastDay)
     return "Last day · The work order stops an hour before dark. The scenario ends tonight.";
-  if (campaign?.season === "Autumn" && shelter && !campaign.warmShelter(shelter))
-    return "Cold night ahead · Work paused to leave time to return to shelter and light the fire. Prepare for the night, then resume work or rest.";
   return campaign?.orderNightStop(shelter);
 }
 // A work order at dusk, back at shelter, rests the night with the scenario's normal rest and

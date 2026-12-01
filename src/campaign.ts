@@ -4,8 +4,10 @@ import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./gar
 import { eveningMinutes, nearestShelter, type WorkOrder } from "./haul";
 import { pitchBlocked, tentMinutes } from "./tent";
 import { Market, marketRules } from "./market";
-import { burnFires, fireOf, isTent, type Shelter, watchWarmth } from "./night";
+import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
 import {
+  autumnDrinks,
+  autumnMeals,
   pailDrinks,
   pantryReserves,
   takeAutumnDrink,
@@ -37,6 +39,8 @@ export const coldSpellDay = firstWinterDay(firstWinterDates.coldSpell);
 export const finalDay = firstWinterDay(firstWinterDates.last);
 /** The longest stretch one Rest a week command sleeps through. */
 export const restWeekNights = 7;
+
+export const fuelOn = (day: number) => ordinaryNightFuel * (day === coldSpellDay ? 2 : 1);
 /**
  * Version 1 saves mark the calendar that began on 1 September with it. Version 1 saves without it
  * used the ten-day calendar. Version 2 saves use the calendar that begins on 11 October.
@@ -100,7 +104,7 @@ export class Campaign {
   }
 
   get fuelTonight() {
-    return this.weatherTonight === "Cold spell" ? ordinaryNightFuel * 2 : ordinaryNightFuel;
+    return fuelOn(this.market.spring.day);
   }
 
   get shelter() {
@@ -211,14 +215,28 @@ export class Campaign {
     return watchWarmth(shelter, this.season, !!fire?.lit && available >= this.fuelTonight) >= 0;
   }
 
-  /**
-   * Why a work order should not sleep through tonight in `shelter`: a winter night that would
-   * miss a ration, or one that would leave the settler cold. Resting by hand is still allowed.
-   */
+  overnightRations(shelter: Shelter | undefined) {
+    const { game, inTown } = this.market;
+    return this.season === "Autumn"
+      ? {
+          meals: autumnMeals(game, shelter, inTown && !shelter),
+          drinks: autumnDrinks(game, shelter, inTown && !shelter),
+        }
+      : pantryReserves(game);
+  }
+
+  /** Check the intended sleeping place before an order or week's rest spends the night. */
   orderNightStop(shelter: Shelter | undefined): string | undefined {
-    const { game, spring } = this.market;
-    if (spring.day < winterDay) return undefined;
-    const { meals, drinks } = pantryReserves(game);
+    const { meals, drinks } = this.overnightRations(shelter);
+    if (this.season === "Autumn") {
+      const chores = [];
+      if (!shelter) chores.push("return to shelter or pitch the tent");
+      if (isTent(shelter) && !shelter.campfire) chores.push("build a campfire");
+      if (!this.warmShelter(shelter)) chores.push("load firewood and light the fire");
+      if (!meals) chores.push("forage for a meal and bring it to camp");
+      if (!drinks) chores.push("fill the drinking pail at the stream or well");
+      return chores.length ? `Before resting, ${chores.join(", then ")}.` : undefined;
+    }
     if (!meals || !drinks) {
       const missing = [!meals && "meal", !drinks && "drink"].filter(Boolean).join(" or ");
       return `Hunger and thirst · No ${missing} stored for tonight. Store food and water in a finished pantry, then choose Resume work or rest.`;
@@ -253,11 +271,7 @@ export class Campaign {
     const shelter = this.shelter;
     const shelterFire = fireOf(shelter);
     // The occupied shelter gets first claim on shared fuel. Unattended fires still burn.
-    const heated = burnFires(
-      [shelterFire, ...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire],
-      this.fuelTonight,
-      game.storageStock,
-    );
+    const heated = burnFires(nightFires(game, shelter), this.fuelTonight, game.storageStock);
     const warm = watchWarmth(shelter, this.season, !!shelterFire && heated.has(shelterFire)) >= 0;
     this.autumnSleep = undefined;
     this.autumnHungry = false;
@@ -294,7 +308,7 @@ export class Campaign {
   }
 
   /**
-   * Rest through up to a week of nights. The rest stops before a winter night that would miss a
+   * Rest through up to a week of nights. The rest stops before any night that would miss a
    * ration or leave the settler cold, and at dawn on a day that needs the settler: rain or a
    * cold spell, a new season, or a garden bed that is ready or has dried out. Returns what
    * stopped it, for the status message.
