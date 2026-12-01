@@ -110,6 +110,8 @@ export interface Labour {
 export interface Job {
   label: string;
   kind?: LabourKind;
+  /** A right-click walk normally does the tile's only available job on arrival. */
+  autoOnArrival?: boolean;
   minutes: number;
   run: () => void;
   enabled?: boolean;

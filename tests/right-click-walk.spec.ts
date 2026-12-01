@@ -3,6 +3,31 @@ import { action, objects, rightClickTile, screenOf, walkTo } from "./controls";
 
 const clock = (page: import("@playwright/test").Page) => page.locator("#clock");
 
+test("leaving the tent by right-click keeps the tool pack at camp and the settler empty-handed", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await rightClickTile(page, "G7");
+  await action(page, /^Pitch tent/);
+  await action(page, /^Set down load/);
+  const drop = page.getByRole("button", { name: /^Set down load/ });
+  await rightClickTile(page, "H7");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "H7");
+  await expect(clock(page)).toHaveText("10h 20m");
+  await expect(page.locator("#load")).toHaveText("Empty (0/2)");
+  await expect(drop).toBeDisabled();
+  const scene = await objects(page);
+  expect(scene).toContain("G7 tent");
+  expect(scene.filter((name) => name.includes("tool pack"))).toEqual(["G7 tool pack"]);
+  expect(scene.some((name) => name.includes("water"))).toBe(false);
+  await action(page, /^Draw stream water/);
+  await expect(page.locator("#load")).toHaveText("1 water (1/2)");
+  await rightClickTile(page, "H7");
+  await expect(page.locator("#load")).toHaveText("2 water (2/2)");
+  await action(page, /^Set down load/);
+  expect(await objects(page)).toContain("H7 2 water");
+});
+
 test("a right-click walks the settler to an empty tile without doing anything there", async ({
   page,
 }) => {
