@@ -12,8 +12,8 @@ import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
 import { isTent } from "./night";
 import { pantryReserves } from "./rations";
-import { marketRules, road } from "./market";
-import { renderMerchant } from "./market-panel";
+import { road } from "./market";
+import { renderMerchant, roadDirections } from "./market-panel";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
 import { distance } from "./world";
 
@@ -168,11 +168,7 @@ export function renderCampaign(
       );
     }
     if (market.inTown) renderMerchant(town, market, render);
-    else
-      paragraph(
-        box,
-        `Town road at the clearing's east edge · ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`,
-      );
+    else paragraph(box, roadDirections);
     const busy = !!haul && !haul.finished && !haul.paused;
     if (market.inTown || (!distance(game.position, road) && !distance(game.selected, road)))
       button(

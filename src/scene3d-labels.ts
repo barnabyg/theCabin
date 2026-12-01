@@ -53,7 +53,7 @@ export function startLabels(terrain: HTMLElement, places: { text: string; tile: 
     return element;
   }
 
-  pin(label("map-label site", "RIVER TO TOWN →"), 14, 0, 8.65);
+  pin(label("map-label site", "RIVER"), 14, 0, 8.65);
   for (const { text, tile } of places)
     pin(label("map-label site", text), tile.x + 0.5, 0, tile.y + 0.5);
 

@@ -2,6 +2,8 @@
 
 A single-player homesteading game set near a fictional river town in the Illinois Country around 1750. The homestead is a 3D scene with a free camera, which opens looking north over the clearing with the river at your back.
 
+In **First winter** and **Market day**, choose **Find town road** above the map to see P6 on the eastern edge of the clearing. In Field Notes, choose **Walk here** to reach the road, then **Walk to town** to visit the merchant. The road takes 30 minutes each way, or 60 with a load. Choose **Walk home** at the merchant to return to P6.
+
 ## Controls
 
 | Input                                  | Action                                                           |

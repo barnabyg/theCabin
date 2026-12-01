@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, rewriteHomestead, walkTo } from "./controls";
+import { action, rewriteHomestead } from "./controls";
 
 test("discard an unreadable market save into the regular starting purse", async ({ page }) => {
   await page.goto("/");
@@ -33,7 +33,15 @@ test("price seed, resume at the merchant and walk home", async ({ baseURL }, tes
     await page.getByRole("link", { name: "Market day" }).click();
     await expect(page.locator("#objective")).toContainText("3 portions");
     await expect(page.locator("#seeds")).toHaveText("0 turnip");
-    await walkTo(page, "P6");
+    await action(page, /^Hide panels/);
+    await action(page, /^Find town road$/);
+    await expect(page.locator("#tile-title")).toBeFocused();
+    await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
+    await expect(page.locator('[data-text="TOWN ROAD · P6"]')).toBeVisible();
+    await expect(page.locator("#inspect")).toContainText("Choose Walk here");
+    await expect(page.locator("#clock")).toHaveText("6h 00m");
+    await action(page, /^Walk here/);
+    await expect(page.locator("#inspect")).toContainText("Choose Walk to town");
     await action(page, /^Walk to town · 30 min/);
     await expect(page.getByRole("heading", { name: "River town merchant" })).toBeVisible();
     await action(page, /^Buy 1 turnip seed · 3 coins/);

@@ -67,7 +67,17 @@
             aria-controls="build-bar"
           >
             Build menu
-          </button><span class="compass" aria-hidden="true">↑ N</span>
+          </button>
+          <button
+            type="button"
+            id="find-road"
+            class="build-button"
+            aria-controls="field-notes"
+            hidden
+          >
+            Find town road
+          </button>
+          <span class="compass" aria-hidden="true">↑ N</span>
         </div>
         <div class="map-hud">
           <section class="card inventory" aria-labelledby="pack-heading">
@@ -132,7 +142,7 @@
           </section>
           <section class="card" id="field-notes">
             <div class="overline">FIELD NOTES</div>
-            <h2 id="tile-title">Selected tile</h2>
+            <h2 id="tile-title" tabindex="-1">Selected tile</h2>
             <div id="inspect"></div>
             <div id="actions"></div>
           </section>

@@ -120,7 +120,7 @@ test("the banks wander beyond the clearing, while its south edge stays on the ba
     Array.from({ length: 23 }, (_, i) => i - 3),
   );
   for (const shape of clearing) expect(shape.north).toBeCloseTo(7, 6);
-  // The "RIVER TO TOWN" label (x 14, z 8.65) stands over the river.
+  // The river label (x 14, z 8.65) stands over the river.
   const [label] = await shapes(page, [14]);
   expect(label.north).toBeLessThan(8.65);
   expect(label.south).toBeGreaterThan(8.65);

@@ -185,7 +185,7 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   await page.goto("/");
   // The map shows no grid letters or numbers (#85).
   await expect(page.locator(".scene-labels .map-label.coordinate")).toHaveCount(0);
-  const river = mapLabel(page, "RIVER TO TOWN →");
+  const river = mapLabel(page, "RIVER");
   await expect(river).toBeVisible();
   const centre = async () => {
     const box = await river.boundingBox();
@@ -205,7 +205,7 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
 
   // Close over the north rows and looking north, the river bank lies behind the camera.
   await setCamera(page, { x: 8, z: 1, yaw: 0, pitch: 0.3, distance: 3 });
-  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeHidden();
+  await expect(river).toBeHidden();
   await page.keyboard.press("Home");
-  await expect(mapLabel(page, "RIVER TO TOWN →")).toBeVisible();
+  await expect(river).toBeVisible();
 });
