@@ -27,6 +27,7 @@ export function splitJobs(load: Stock, ground: Stock): Job[] {
   return [1, 2].map((logs) => ({
     label: `Split ${logs} ${logs === 1 ? "log" : "logs"} → ${logs * piecesPerLog} firewood`,
     kind: "split" as const,
+    rightClick: "never",
     minutes: logs * minutesPerLog,
     get enabled() {
       return load.logs + ground.logs >= logs;
