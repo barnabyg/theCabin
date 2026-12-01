@@ -46,6 +46,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
     home.load.logs = 1;
+    plotAt(home, "K6").stock.food = 1;
     home.daylight = 9;
   });
   const warnings: string[] = [];

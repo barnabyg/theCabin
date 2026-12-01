@@ -1,4 +1,4 @@
-import { storeDrinkingWater } from "./rations";
+import { forageForFood, storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
 import { button, element, jobReason, needsTime, paragraph, setAction, showMessage } from "./ui";
 import { gardenNotes, springJobs } from "./garden";
@@ -883,6 +883,9 @@ function render() {
     });
   }
   const jobs = tileJobs();
+  // A foraging outing returns to this tile. It is always an explicit choice.
+  if (!steps && campaign?.season === "Autumn" && !campaign.market.inTown)
+    jobs.push(forageForFood(game));
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)
     button(
       actions,

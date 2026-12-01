@@ -5,7 +5,7 @@ import { eveningMinutes, nearestShelter, type WorkOrder } from "./haul";
 import { pitchBlocked, tentMinutes } from "./tent";
 import { Market, marketRules } from "./market";
 import { burnFires, fireOf, isTent, type Shelter, watchWarmth } from "./night";
-import { pantryReserves, takeNightlyRations } from "./rations";
+import { pantryReserves, takeAutumnMeal, takeNightlyRations } from "./rations";
 import {
   dateAfter,
   dateLabel,
@@ -47,16 +47,25 @@ type Crop = NonNullable<Garden["crop"]>;
 
 const autumnSleepNotes = {
   rested: "You woke rested after a night by the fire.",
-  exposed: "You slept outside and woke an hour late.",
-  coldTent: "Your tent was cold. You woke an hour late.",
-  coldCabin: "Your cabin was cold. You woke an hour late.",
+  exposed: "You slept outside.",
+  coldTent: "Your tent was cold.",
+  coldCabin: "Your cabin was cold.",
 } as const;
 
 export class Campaign {
   private autumnSleep?: keyof typeof autumnSleepNotes;
+  private autumnHungry = false;
 
   get dawnNote() {
-    return this.autumnSleep && autumnSleepNotes[this.autumnSleep];
+    if (!this.autumnSleep) return undefined;
+    if (this.autumnSleep === "rested" && !this.autumnHungry) return autumnSleepNotes.rested;
+    return [
+      this.autumnSleep !== "rested" && autumnSleepNotes[this.autumnSleep],
+      this.autumnHungry && "You missed a meal.",
+      "You woke an hour late.",
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   constructor(readonly market: Market) {
@@ -91,6 +100,7 @@ export class Campaign {
     const spring = new Spring(finalDay);
     spring.seeds = { turnip: 0, squash: 0 };
     const game = new Homestead();
+    game.plot(game.position).stock.food = 2;
     // The settler builds to the lone-settler recipe: weeks of work before winter.
     game.rules = "realistic";
     const market = new Market(game, spring);
@@ -235,13 +245,17 @@ export class Campaign {
     );
     const warm = watchWarmth(shelter, this.season, !!shelterFire && heated.has(shelterFire)) >= 0;
     this.autumnSleep = undefined;
+    this.autumnHungry = false;
     if (spring.day >= winterDay) {
       this.retreat = takeNightlyRations(game, this.rations);
       if (!warm && this.unheated && !this.retreat) this.retreat = "cold";
       this.unheated = !warm;
-    } else if (!shelter) this.autumnSleep = "exposed";
-    else if (warm) this.autumnSleep = "rested";
-    else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
+    } else {
+      this.autumnHungry = !takeAutumnMeal(game, shelter, this.market.inTown);
+      if (!shelter) this.autumnSleep = "exposed";
+      else if (warm) this.autumnSleep = "rested";
+      else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
+    }
     if (this.retreat) {
       game.daylight = 0;
       game.planning = false;
@@ -254,7 +268,8 @@ export class Campaign {
     spring.rest();
     game.planning = false;
     game.daylight = spring.ended ? 0 : daylightOn(winterAlmanac, spring.day);
-    if (this.autumnSleep && this.autumnSleep !== "rested") game.daylight -= 60;
+    if (this.autumnSleep && (this.autumnSleep !== "rested" || this.autumnHungry))
+      game.daylight -= 60;
   }
 
   /** The last day a week's rest from today would reach. */
@@ -311,6 +326,7 @@ export class Campaign {
         retreat: this.retreat,
         unheated: this.unheated,
         autumnSleep: this.autumnSleep,
+        autumnHungry: this.autumnHungry,
       }),
     );
   }
@@ -332,6 +348,9 @@ export class Campaign {
         throw Error("Invalid autumn sleep history");
       campaign.autumnSleep = data.autumnSleep;
     }
+    if (data.autumnHungry !== undefined && typeof data.autumnHungry !== "boolean")
+      throw Error("Invalid autumn meal history");
+    campaign.autumnHungry = data.autumnHungry ?? false;
     if (data.rations !== undefined) {
       if (typeof data.rations?.hungry !== "boolean" || typeof data.rations?.thirsty !== "boolean")
         throw Error("Invalid ration history");

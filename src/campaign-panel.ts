@@ -85,7 +85,7 @@ export function renderCampaign(
     if (spring.day < winterDay)
       paragraph(
         box,
-        `For a full day tomorrow, sleep in your tent or cabin beside a lit fire. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
+        `For a full day tomorrow, keep a meal in your pack or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
       );
     const { meals, drinks } = pantryReserves(game);
     paragraph(
