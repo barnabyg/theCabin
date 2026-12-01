@@ -11,7 +11,7 @@ import {
 import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
 import { isTent } from "./night";
-import { pantryReserves } from "./rations";
+import { pailDrinks, pantryReserves } from "./rations";
 import { road } from "./market";
 import { renderMerchant, roadDirections } from "./market-panel";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
@@ -85,8 +85,10 @@ export function renderCampaign(
     if (spring.day < winterDay)
       paragraph(
         box,
-        `For a full day tomorrow, keep a meal in your pack or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
+        `For a full day tomorrow, keep a meal and a drink with you or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
       );
+    if (spring.day < winterDay || game.drinkingPail)
+      paragraph(box, `Drinking pail · ${game.drinkingPail}/${pailDrinks} drinks`);
     const { meals, drinks } = pantryReserves(game);
     paragraph(
       box,

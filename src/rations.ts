@@ -1,6 +1,61 @@
 import type { Shelter } from "./night";
 import type { Pantry } from "./outbuilding";
-import { stepMinutes, type Homestead, type Job } from "./world";
+import { stepMinutes, streamBank, type Homestead, type Job } from "./world";
+
+export const pailDrinks = 4;
+
+/** The pail can be emptied into the ground stock at a shelter or the finished pantry. */
+export function drinkingPailJobs(game: Homestead, autumn: boolean): Job[] {
+  const { stock, site } = game.plot(game.position);
+  const jobs: Job[] = [];
+  if (autumn && (streamBank(game.position) || (site?.kind === "Well" && site.complete)))
+    jobs.push({
+      label: `Fill drinking pail · ${pailDrinks} drinks`,
+      minutes: 2,
+      enabled: game.drinkingPail < pailDrinks,
+      reason: "Pail full",
+      run: () => {
+        game.drinkingPail = pailDrinks;
+      },
+    });
+  if (game.shelter) {
+    if (game.drinkingPail)
+      jobs.push({
+        label: "Leave drinking water at camp",
+        minutes: 1,
+        run: () => {
+          stock.water += game.drinkingPail;
+          game.drinkingPail = 0;
+        },
+      });
+    const take = Math.min(stock.water, pailDrinks - game.drinkingPail);
+    if (take)
+      jobs.push({
+        label: "Take camp water in pail",
+        minutes: 1,
+        run: () => {
+          stock.water -= take;
+          game.drinkingPail += take;
+        },
+      });
+  }
+  return jobs;
+}
+
+export function autumnDrinks(game: Homestead, shelter: Shelter | undefined, inTown = false) {
+  return autumnStocks(game, shelter, inTown).reduce(
+    (sum, stock) => sum + stock.water,
+    game.drinkingPail,
+  );
+}
+
+export function takeAutumnDrink(game: Homestead, shelter: Shelter | undefined, inTown = false) {
+  const stock = autumnStocks(game, shelter, inTown).find((source) => source.water > 0);
+  if (stock) stock.water--;
+  else if (game.drinkingPail) game.drinkingPail--;
+  else return false;
+  return true;
+}
 
 export interface MissedRations {
   hungry: boolean;
@@ -57,11 +112,12 @@ export function storeDrinkingWater(game: Homestead): Job[] {
       label: "Store drinking water",
       paceAfter: stepMinutes({ ...game.load, water: 0 }),
       minutes: 1,
-      enabled: game.load.water > 0,
+      enabled: game.load.water > 0 || game.drinkingPail > 0,
       reason: "No water carried",
       run: () => {
-        pantry.water = (pantry.water ?? 0) + game.load.water;
+        pantry.water = (pantry.water ?? 0) + game.load.water + game.drinkingPail;
         game.load.water = 0;
+        game.drinkingPail = 0;
       },
     },
   ];

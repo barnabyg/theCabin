@@ -280,6 +280,8 @@ export class Homestead {
     this.message = "Cabin footprint reserved.";
   }
   load = freshStock();
+  /** Drinks in the First winter settler's pail, carried separately from the pack. */
+  drinkingPail = 0;
   daylight = 360;
   message = "Daybreak. Select a tile to inspect the clearing.";
   constructor() {
