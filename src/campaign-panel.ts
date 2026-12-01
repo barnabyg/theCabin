@@ -10,7 +10,7 @@ import {
 } from "./campaign";
 import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
-import { fireOf, isTent } from "./night";
+import { isTent } from "./night";
 import { pantryReserves } from "./rations";
 import { marketRules, road } from "./market";
 import { renderMerchant } from "./market-panel";
@@ -102,6 +102,11 @@ export function renderCampaign(
       box,
       `Covered woodpiles · ${fuelCoverage(covered)}. In hearths · ${loaded} firewood.`,
     );
+    if (game.storageStock)
+      paragraph(
+        box,
+        `Storage area · ${game.storageStock.firewood} firewood available to lit fires.`,
+      );
     if (spring.day === winterDay - 1 && (!meals || !drinks)) {
       const missing = [!meals && "meal", !drinks && "drink"].filter(Boolean).join(" and ");
       paragraph(
@@ -120,16 +125,15 @@ export function renderCampaign(
       if (campaign.unheated)
         paragraph(box, "Last night was unheated. Another unheated night will force a retreat.");
       const shelter = campaign.shelter;
-      const hearth = fireOf(shelter);
       if (isTent(shelter))
         paragraph(
           box,
           "The tent loses warmth on a winter night, even beside a campfire. Sleep in a finished cabin with a lit hearth.",
         );
-      else if (!hearth?.lit || hearth.fuel < fuel)
+      else if (!campaign.warmShelter(shelter))
         paragraph(
           box,
-          "Before resting, return to a finished cabin, add split firewood and light the hearth.",
+          "Before resting, light the hearth in a finished cabin and leave enough split firewood in the hearth or storage area.",
         );
       if (!meals)
         paragraph(

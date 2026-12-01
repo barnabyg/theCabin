@@ -5,13 +5,6 @@ import type { Job, Stock } from "./world";
 export class Hearth {
   fuel = 0;
   lit = false;
-  burn(pieces: number) {
-    if (!this.lit) return false;
-    const warm = this.fuel >= pieces;
-    this.fuel = Math.max(0, this.fuel - pieces);
-    if (!this.fuel) this.lit = false;
-    return warm;
-  }
   /** Feeding and lighting the fire. `name` is what the settler calls it: hearth or campfire. */
   tending(load: Stock, stacks: Stock[], minutes: number, name = "hearth"): Job[] {
     const source = [load, ...stacks].find((stock) => stock.firewood > 0);
@@ -44,6 +37,30 @@ export class Hearth {
       });
     return jobs;
   }
+}
+
+/** Burn this watch's or night's fuel before setting aside the next piece for each lit fire. */
+export function burnFires(fires: (Hearth | undefined)[], pieces: number, storage?: Stock) {
+  const heated = new Set<Hearth>();
+  for (const fire of new Set(fires)) {
+    if (!fire?.lit) continue;
+    if (storage && fire.fuel < pieces) {
+      const needed = Math.min(pieces - fire.fuel, storage.firewood);
+      fire.fuel += needed;
+      storage.firewood -= needed;
+    }
+    if (fire.fuel >= pieces) heated.add(fire);
+    fire.fuel = Math.max(0, fire.fuel - pieces);
+    fire.lit = fire.fuel > 0;
+  }
+  for (const fire of heated) {
+    if (!fire.lit && storage && storage.firewood > 0) {
+      storage.firewood--;
+      fire.fuel = 1;
+      fire.lit = true;
+    }
+  }
+  return heated;
 }
 
 /** Where the settler spends the night: a finished cabin or the pitched tent. */
@@ -79,6 +96,7 @@ export class Night {
   constructor(
     readonly shelter: Shelter | undefined,
     readonly season: NightSeason = "Autumn",
+    private readonly storage?: Stock,
   ) {}
   get temperature() {
     return temperatures[Math.min(this.watch, temperatures.length - 1)];
@@ -88,7 +106,7 @@ export class Night {
   }
   keepWatch() {
     if (this.outcome) return;
-    const burning = fireOf(this.shelter)?.burn(1) ?? false;
+    const burning = burnFires([fireOf(this.shelter)], 1, this.storage).size > 0;
     const change = watchWarmth(this.shelter, this.season, burning);
     this.warmth = Math.min(3, Math.max(0, this.warmth + change));
     this.watch++;

@@ -1,6 +1,59 @@
 import { expect, test } from "@playwright/test";
-import { action, at, chooseBuilding, pointDoorAt } from "./controls";
-import { day, finishedPantry, openWinter, rest, restWeek, setDay } from "./winter-route";
+import { action, at, chooseBuilding, plotAt, pointDoorAt, standAt } from "./controls";
+import {
+  day,
+  finishedCabin,
+  finishedPantry,
+  openWinter,
+  rest,
+  restWeek,
+  setDay,
+} from "./winter-route";
+
+test("a lit hearth draws on marked storage through the cold spell and stops when it runs out", async ({
+  page,
+}) => {
+  await openWinter(page, ({ market: { homestead } }) => {
+    setDay(homestead, day.coldSpell);
+    standAt(homestead, "K4");
+    finishedCabin(homestead, 1);
+    finishedPantry(homestead, "F6", 4, 4);
+    homestead.storage = at("H6");
+    plotAt(homestead, "H6").stock.firewood = 2;
+    plotAt(homestead, "G6").stock.firewood = 4;
+  });
+  await restWeek(page);
+  await expect(page.locator("#message")).toContainText("Not resting · Cold night ahead");
+  await expect(page.locator("#night")).toContainText("Storage area · 2 firewood");
+  await action(page, /^Light hearth/);
+  await expect(page.locator("#night")).not.toContainText("Before resting");
+  await rest(page);
+  await expect(page.locator("#night")).toContainText("Storage area · 0 firewood");
+  await expect(page.locator("#inspect")).toContainText("Hearth · 1 firewood · Lit");
+  await action(page, /^Save First winter/);
+  await page.reload();
+  await restWeek(page);
+  await expect(page.locator("#calendar")).toContainText(`Day ${day.last}`);
+  await expect(page.locator("#message")).toContainText("Cold night ahead");
+  await expect(page.locator("#inspect")).toContainText("Hearth · 0 firewood · Unlit");
+});
+
+test("two lit fires share stored firewood with the occupied cabin first", async ({ page }) => {
+  await openWinter(page, ({ market: { homestead } }) => {
+    setDay(homestead, day.coldSpell);
+    standAt(homestead, "K4");
+    finishedCabin(homestead, 1, true);
+    finishedPantry(homestead, "F6", 4, 4);
+    homestead.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
+    homestead.storage = at("H6");
+    plotAt(homestead, "H6").stock.firewood = 1;
+  });
+  await restWeek(page);
+  await expect(page.locator("#calendar")).toContainText(`Day ${day.coldSpell + 1}`);
+  await expect(page.locator("#night")).not.toContainText("Last night was unheated");
+  await expect(page.locator("#night")).toContainText("Storage area · 0 firewood");
+  await expect(page.locator("#inspect")).toContainText("Hearth · 0 firewood · Unlit");
+});
 
 for (const site of ["open ground", "wooded ground"]) {
   test(`a new First winter player can try sites and reserve a realistic cabin on the ${site}`, async ({
