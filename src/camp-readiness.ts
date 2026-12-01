@@ -1,6 +1,5 @@
 import { autumnRainDay, finalDay, fuelOn, winterDay, type Campaign } from "./campaign";
 import { firewoodExposed } from "./firewood";
-import { nearestShelter } from "./haul";
 import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
 import { coordinate, type Homestead } from "./world";
 
@@ -24,10 +23,7 @@ const nightsLabel = (count: number) => `${count} ${count === 1 ? "night" : "nigh
 /** Show the current sleeping place, or the camp a work order would return to from here. */
 export function campReadiness(campaign: Campaign) {
   const { game, spring } = campaign.market;
-  const place = campaign.shelter
-    ? undefined
-    : (nearestShelter(game, game.position, (shelter) => !campaign.orderNightStop(shelter)) ??
-      nearestShelter(game, game.position));
+  const place = campaign.shelter ? undefined : campaign.returnShelter(game.position);
   const shelter = campaign.shelter ?? place?.shelter;
   const location = place
     ? `${campaign.market.inTown ? "Walk home. " : ""}Return to the ${isTent(shelter) ? "tent" : "cabin"} at ${coordinate(place.tile)} before resting. `

@@ -28,7 +28,7 @@ import {
 } from "./calendar";
 import { Spring } from "./spring";
 import { workBeforeRest } from "./work";
-import { coordinate, distance, Homestead, land, type Job } from "./world";
+import { coordinate, distance, Homestead, land, type Job, type Point } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
 /** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
@@ -173,6 +173,19 @@ export class Campaign {
     return workBeforeRest(this.market.game.daylight, this.shelterReserve({}).minutes);
   }
 
+  returnShelter(from: Point, available: (shelter: Shelter) => boolean = () => true) {
+    const { game } = this.market;
+    return (
+      nearestShelter(
+        game,
+        from,
+        (shelter) => available(shelter) && !this.orderNightStop(shelter),
+      ) ??
+      nearestShelter(game, from, (shelter) => available(shelter) && this.warmShelter(shelter)) ??
+      nearestShelter(game, from, available)
+    );
+  }
+
   private shelterReserve(
     job: Pick<Job, "kind" | "destination" | "paceAfter" | "campChange">,
     roadBack = 0,
@@ -180,9 +193,7 @@ export class Campaign {
     const game = this.market.game;
     const end = job.destination ?? game.position;
     const available = (shelter: Shelter) => job.campChange !== "pack" || !isTent(shelter);
-    const place =
-      nearestShelter(game, end, (shelter) => available(shelter) && this.warmShelter(shelter)) ??
-      nearestShelter(game, end, available);
+    const place = this.returnShelter(end, available);
     if (!place) {
       const pace = job.paceAfter ?? game.pace;
       const openTiles = plotTiles.filter((p) => land(p) && !pitchBlocked(game, p));

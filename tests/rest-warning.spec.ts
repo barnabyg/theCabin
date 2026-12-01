@@ -69,6 +69,25 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
   await expect(page.locator("#night")).toContainText("woke rested");
 });
 
+test("work until dusk reserves the walk to a supplied cabin past a closer empty tent", async ({
+  page,
+}) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "H6");
+    plotAt(home, "H6").timber = "Felled";
+    home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
+    Object.assign(plotAt(home, "K4").stock, { food: 2, water: 2 });
+    home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
+    home.daylight = 20;
+  });
+  await expect(page.locator("#night")).toContainText("Return to the cabin at K5");
+  await action(page, /^Limb and buck until dusk · 15 min$/);
+  await walkTo(page, "K5");
+  await expect(page.locator("#clock")).toHaveText("0h 01m");
+  await action(page, /^Rest until tomorrow/);
+  await expect(page.locator("#night")).toContainText("woke rested");
+});
+
 test("a fixed job warns when the walk home would spend the last minute", async ({ page }) => {
   await startFromSave(page, "winter", (home) => {
     standAt(home, "K4");
