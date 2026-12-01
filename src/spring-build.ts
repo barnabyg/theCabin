@@ -19,6 +19,11 @@ export function springBuildMenu(
     const kind = game.planKind;
     const plan = planFor(kind, game.rules);
     paragraph(menu, `${kind} · 1 tile · ${plan.purpose}`);
+    if (kind === "Well")
+      paragraph(
+        menu,
+        "Look for loose stone on the forest floor north, west and east of the clearing.",
+      );
     // Realistic outbuildings take hours of work, so their recipe gives them.
     const hours = game.rules === "realistic" ? ` · ${clockHours(plan.minutes)} h of work` : "";
     paragraph(

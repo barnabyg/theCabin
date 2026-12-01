@@ -1,6 +1,6 @@
+import { plotTiles, clearing } from "./map-grid";
 import type { Cabin } from "./cabin";
 import {
-  COLS,
   distance,
   land,
   longestFitting,
@@ -49,10 +49,19 @@ export function nextCabinStep(game: Homestead, cabin: Cabin, workDaylight: numbe
 
   const needed = stage[material] - cabin.delivered[material];
   const note = `Bring ${needed} more ${material === "logs" && needed === 1 ? "log" : material} to the cabin.`;
-  const sources = game.plots
-    .map((plot, i) => ({ plot, tile: { x: i % COLS, y: Math.floor(i / COLS) } }))
+  const available = game.plots
+    .map((plot, i) => ({ plot, tile: plotTiles[i] }))
     .filter(({ tile }) => land(tile))
     .sort((a, b) => distance(game.position, a.tile) - distance(game.position, b.tile));
+  // Use sources in the settler's current area first, then head farther afield.
+  const local = available.filter(({ tile }) => clearing(tile) === clearing(game.position));
+  const sources = local.some(({ plot }) =>
+    material === "logs"
+      ? plot.stock.logs || plot.timber === "Tree" || plot.timber === "Felled"
+      : plot.stock.stone || plot.looseStone || plot.rawStone,
+  )
+    ? local
+    : available;
   const pile = sources.find(({ plot }) => plot.stock[material] > 0);
   if (pile)
     return at(
@@ -82,5 +91,5 @@ export function nextCabinStep(game: Homestead, cabin: Cabin, workDaylight: numbe
     const gather = gatherStoneJob(bar.plot);
     if (gather) return at(bar.tile, "Walk to the gravel bar", gather, note);
   }
-  return { note: `This stage needs ${material}. The clearing has no more to gather.` };
+  return { note: `This stage needs ${material}. There is no more to gather on the map.` };
 }

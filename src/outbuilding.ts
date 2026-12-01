@@ -30,7 +30,7 @@ export interface Plan {
 // one settler's full labour, scaled like the cabin by `realisticScale`:
 // - Well: a shaft about 5 m deep and 1 m across in bottomland loam, dug with spade and bucket on
 //   a windlass (about 35 h), its lower shaft cribbed with split boards and a dry-stone curb and
-//   upper lining laid (about 25 h). 60 h and 4 stone; the gravel bar must also feed the cabin.
+//   upper lining laid (about 25 h). 60 h and 4 stone; the stone is carried to the site.
 // - Pantry: a small notched-log storehouse about 2 × 2 m, set off the ground on sills with a
 //   bark-and-board roof. 40 h and 6 logs.
 // - Covered woodpile: four posts set in the ground, two plates and a lean-to roof of split

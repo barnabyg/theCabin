@@ -10,7 +10,6 @@ interface Detail {
   groundMap: string;
   tufts: number;
   hiddenTufts: number;
-  clutter: number;
   worn: number;
   forest: number;
   broadleaves: number;

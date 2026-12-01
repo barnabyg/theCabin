@@ -9,17 +9,14 @@ import { splitJobs } from "./firewood";
 import { gatherStoneJob, plantEdges } from "./woodlot";
 import { remainingWork, workJob, workJobs, type Resumable, type Task } from "./work";
 
-export const COLS = 16,
-  ROWS = 9,
-  CAPACITY = 2;
+import { plotIndex, plotTiles, forestTiles, land, type Point } from "./map-grid";
+export { COLS, LAND_ROWS, coordinate, land, type Point } from "./map-grid";
+
+export const CAPACITY = 2;
 export const minutes = { emptyStep: 1, loadedStep: 2, dragStep: 3, transfer: 1 };
 const materials = ["logs", "stone", "firewood", "water", "food", "fur"] as const;
 export type Material = (typeof materials)[number];
 export type Stock = Record<Material, number>;
-export interface Point {
-  x: number;
-  y: number;
-}
 /**
  * What stands or lies on a plot. A felled tree lies from its stump until it is limbed and bucked
  * into logs; the stump then stays until it is cleared.
@@ -78,7 +75,6 @@ export const stockLabel = (s: Stock) =>
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${n} ${k === "logs" && n === 1 ? "log" : k}`)
     .join(", ") || "Empty";
-export const coordinate = (p: Point) => String.fromCharCode(65 + p.x) + (p.y + 1);
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // The settler walks along x first, then along y.
 export function stepFrom(from: Point, target: Point): Point {
@@ -93,8 +89,6 @@ export function walkRoute(from: Point, target: Point) {
     route.push(stepFrom(route[route.length - 1], target));
   return route;
 }
-export const LAND_ROWS = 7;
-export const land = (p: Point) => p.x >= 0 && p.x < COLS && p.y >= 0 && p.y < LAND_ROWS;
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
 /** "camp" is pitching or striking the tent or building its campfire. */
@@ -232,7 +226,7 @@ export class Homestead {
   }
   position: Point = { x: 6, y: 5 };
   selected: Point = { ...this.position };
-  plots: Plot[] = Array.from({ length: COLS * ROWS }, () => ({
+  plots: Plot[] = plotTiles.map(() => ({
     timber: null,
     stock: freshStock(),
   }));
@@ -269,9 +263,7 @@ export class Homestead {
     this.message = "Night has fallen on the clearing.";
   }
   cabinStacks(cabin: Cabin) {
-    return this.plots
-      .filter((_, i) => cabin.contains({ x: i % COLS, y: Math.floor(i / COLS) }))
-      .map((plot) => plot.stock);
+    return this.plots.filter((_, i) => cabin.contains(plotTiles[i])).map((plot) => plot.stock);
   }
   // Reserve the previewed footprint. With `clearing`, trees and rock may remain to be cleared.
   reserve(clearing = false) {
@@ -318,9 +310,19 @@ export class Homestead {
     this.plot({ x: 4, y: 4 }).rawStone = 2;
     this.plot({ x: 5, y: 2 }).rawStone = 4;
     plantEdges(this);
+    // A repeatable scatter, shared by fresh games and the unexplored woods in older saves.
+    let seed = 173;
+    for (const tile of forestTiles) {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      const roll = seed / 2 ** 32;
+      const plot = this.plot(tile);
+      if (roll < 0.12) plot.timber = "Tree";
+      else if (roll < 0.25) plot.stock.logs = 1;
+      else if (roll < 0.45) plot.stock.stone = 1 + (seed % 3);
+    }
   }
   plot(p: Point) {
-    return this.plots[p.y * COLS + p.x];
+    return this.plots[plotIndex(p)];
   }
   get pace() {
     return stepMinutes(this.load);

@@ -14,7 +14,8 @@ import { buildTerrain } from "./scene3d-terrain";
 import { startWeather } from "./scene3d-weather";
 import type { TreeDetail } from "./scene3d-models";
 import { startWorld3d } from "./scene3d-world";
-import { type Homestead, land, type Point } from "./world";
+import { plotTiles } from "./map-grid";
+import { coordinate, type Homestead, land, type Point } from "./world";
 
 // The map view. It draws the game in WebGL and turns pointer input into tile choices.
 // The tile buttons stay in the DOM, visually hidden, as the keyboard and screen-reader path.
@@ -36,10 +37,7 @@ export interface Scene3dInput {
 const dragThreshold = 5;
 const zoomStep = 1.25;
 const panKeys = new Set(["w", "a", "s", "d", "q", "e", "r", "f"]);
-const parseTile = (code: string): Point => ({
-  x: code.toUpperCase().charCodeAt(0) - 65,
-  y: Number(code.slice(1)) - 1,
-});
+const tilesByName = new Map(plotTiles.map((p) => [coordinate(p).toUpperCase(), p]));
 
 /** True when WebGL runs on the CPU, as in headless test browsers or machines without a GPU. */
 function softwareRendering() {
@@ -397,7 +395,8 @@ export function startScene3d(
       screenAt,
       /** Client coordinates of a tile's centre, such as "D4". */
       screenOf(code: string) {
-        const tile = parseTile(code);
+        const tile = tilesByName.get(code.toUpperCase());
+        if (!tile) throw Error("Unknown tile");
         return screenAt(tile.x + 0.5, 0, tile.y + 0.5);
       },
       camera: () => ({ ...rig.goal }),

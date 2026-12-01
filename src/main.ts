@@ -57,7 +57,6 @@ import { seasonSounds } from "./season-sounds";
 import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
 import {
-  COLS,
   coordinate,
   stockLabel,
   streamBank,
@@ -71,6 +70,7 @@ import {
   type Point,
   type Job,
 } from "./world";
+import { clearing, plotIndex, plotTiles } from "./map-grid";
 import { gravel } from "./woodlot";
 import { requestedRules } from "./rules";
 import { hoursDone, workBeforeRest } from "./work";
@@ -317,19 +317,19 @@ function renderHaul() {
     reason: game.planning ? "Close the build menu first" : "Return from town first",
   });
 }
-const cells: HTMLButtonElement[] = [];
+const cells = new Map<number, HTMLButtonElement>();
 const tiles = element("tiles");
-for (let y = 0; y < 7; y++)
-  for (let x = 0; x < COLS; x++) {
-    const p = { x, y },
-      cell = document.createElement("button");
-    cell.type = "button";
-    cell.className = "cell";
-    cell.setAttribute("aria-label", coordinate(p));
-    tiles.append(cell);
-    cells.push(cell);
-  }
-const cellAt = (p?: Point) => (p ? cells[p.y * COLS + p.x] : undefined);
+for (const [i, p] of plotTiles.entries()) {
+  if (!land(p)) continue;
+  const cell = document.createElement("button");
+  cell.dataset.plot = String(i);
+  cell.type = "button";
+  cell.className = "cell";
+  cell.setAttribute("aria-label", coordinate(p));
+  tiles.append(cell);
+  cells.set(i, cell);
+}
+const cellAt = (p?: Point) => (p ? cells.get(plotIndex(p)) : undefined);
 // A click on the map goes through the tile button, as a keyboard press would.
 function selectFromScene(p: Point) {
   const cell = cellAt(p);
@@ -338,8 +338,7 @@ function selectFromScene(p: Point) {
 }
 function pointForTile(tile: EventTarget | null | undefined) {
   if (!(tile instanceof HTMLButtonElement)) return;
-  const index = cells.indexOf(tile);
-  if (index >= 0) return { x: index % COLS, y: Math.floor(index / COLS) };
+  return plotTiles[Number(tile.dataset.plot)];
 }
 let placeButton: HTMLButtonElement | undefined;
 let showingModel = false;
@@ -513,7 +512,7 @@ function moveTo(p: Point) {
 function siteName(p: Point) {
   if (trader && !distance(p, road)) return "Town road";
   if (trader && !distance(p, trapline)) return "Trapline";
-  return "Clearing";
+  return clearing(p) ? "Clearing" : "Forest floor";
 }
 element("build").onclick = () => {
   if (haul && !haul.finished) {
@@ -620,7 +619,7 @@ function refreshPlan(showModel: boolean) {
   showingModel = !!placeButton && showModel;
   setPreview(placeButton && !placeButton.disabled, showingModel);
   for (const [i, cell] of cells.entries()) {
-    const tile = { x: i % COLS, y: Math.floor(i / COLS) };
+    const tile = plotTiles[i];
     const reason =
       game.planning && withinFootprint(game.preview, tile, planSize(game.planKind, game.planFacing))
         ? obstructionAt(game, tile)
@@ -947,8 +946,8 @@ function render() {
     });
   else renderNight(game, render, haltHaul, !!haul && !haul.paused && !haul.finished);
   showMessage(game.message);
-  for (const [i, cell] of cells.entries())
-    cell.setAttribute("aria-pressed", String(i === p.y * COLS + p.x));
+  const selectedIndex = plotIndex(p);
+  for (const [i, cell] of cells) cell.setAttribute("aria-pressed", String(i === selectedIndex));
   if (campaign) sound(campaign);
   if (distance(revealed, game.position)) {
     revealed = { ...game.position };

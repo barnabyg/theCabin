@@ -848,7 +848,7 @@ export function plotModel3d(plot: Plot, x: number, z: number, floor: number, see
     const size = plot.rawStone > 2 ? 0.41 : 0.31;
     rock3d(mesh, x, z, floor - 0.02, size * 0.85, size * 0.75, size * 0.7, seed * 19);
   }
-  if (plot.stock.stone) stonePile3d(mesh, x, z, floor, 3, seed * 23);
+  if (plot.stock.stone) stonePile3d(mesh, x, z, floor, plot.stock.stone, seed * 23);
   if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
   if (plot.stock.food) provisionsSack(mesh, x - 0.1, z + 0.31, floor);
   if (plot.stock.fur) provisionsSack(mesh, x + 0.07, z + 0.33, floor);

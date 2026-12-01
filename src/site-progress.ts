@@ -1,8 +1,9 @@
+import { plotTiles } from "./map-grid";
 import { buildingMaterials, cabinStageCount, siteCleared, type Cabin } from "./cabin";
 import type { Vertex } from "./mesh";
 import { sitePlan, type Outbuilding } from "./outbuilding";
 import { hoursDone } from "./work";
-import { COLS, coordinate, type Homestead } from "./world";
+import { coordinate, type Homestead } from "./world";
 
 // A small label over each reserved site: its next stage's materials delivered against needed,
 // then, for a cabin ready to build, the stage's hours done against hours needed.
@@ -45,7 +46,7 @@ function outbuildingProgress(site: Outbuilding, index: number): Progress | undef
   // A realistic site, once supplied, counts its hours done against hours needed.
   const work = ready && site.rules ? hoursDone(site.worked ?? 0, minutes) : ready;
   return {
-    at: [(index % COLS) + 0.5, 0.75, Math.floor(index / COLS) + 0.5],
+    at: [plotTiles[index].x + 0.5, 0.75, plotTiles[index].y + 0.5],
     text: work ?? `${site.delivered}/${amount} ${material}`,
     share: site.delivered / amount,
   };
@@ -61,7 +62,7 @@ export function siteProgress(game: Homestead) {
   for (const [i, { site }] of game.plots.entries())
     if (site && site.kind !== "Garden") {
       const progress = outbuildingProgress(site, i);
-      if (progress) wanted.set(coordinate({ x: i % COLS, y: Math.floor(i / COLS) }), progress);
+      if (progress) wanted.set(coordinate(plotTiles[i]), progress);
     }
   return wanted;
 }

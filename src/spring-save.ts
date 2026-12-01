@@ -20,8 +20,6 @@ import { Spring, springDays } from "./spring";
 import { gravel, moveGravelFromUnderCabins, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
-  COLS,
-  ROWS,
   freshStock,
   Homestead,
   land,
@@ -32,6 +30,8 @@ import {
   type Plot,
   type Stock,
 } from "./world";
+
+import { clearingPlotCount, plotTiles } from "./map-grid";
 
 export const saveKey = "the-cabin.first-harvest";
 
@@ -222,7 +222,7 @@ export function restoreSpring(
   if (data.woodlot !== undefined && data.woodlot !== true) throw Error("Invalid woodlot");
   if (
     !Array.isArray(data.plots) ||
-    data.plots.length !== COLS * ROWS ||
+    (data.plots.length !== clearingPlotCount && data.plots.length !== plotTiles.length) ||
     !validPosition(data.position) ||
     !validPosition(data.selected) ||
     !count(data.spring.day, lastDay + 1) ||
@@ -240,7 +240,8 @@ export function restoreSpring(
   game.position = data.position;
   game.selected = data.selected;
   game.daylight = restoreDaylight(data, almanac);
-  game.plots = data.plots.map((plot) => restorePlot(plot, growing));
+  // Overlay only saved plots. A clearing-only save inherits the untouched forest around it.
+  for (const [i, plot] of data.plots.entries()) game.plots[i] = restorePlot(plot, growing);
   game.load = restoreStock(data.load);
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {
