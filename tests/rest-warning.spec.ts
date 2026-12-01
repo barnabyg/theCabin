@@ -171,6 +171,7 @@ test("a long autumn building order pauses with time to prepare a cold camp", asy
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6") };
+    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
     home.daylight = 70;
   });
   await action(page, /^Work on cabin until stage done/);

@@ -89,6 +89,8 @@ To ferry several loads at once, fell, limb and buck the tree at D4 and choose **
 
 Select an unfinished cabin on a cleared site and choose **Work on cabin until stage done** to put in each day's work on its next stage with one command. The settler walks to the cabin, fetches any of the stage's missing logs or stone that lie in the storage area, and works until only the walk back to shelter is left. In First winter the settler then sleeps in the pitched tent or a finished cabin, using the scenario's normal rest, so rations, hearth and campfire fuel, rain and garden growth all apply, and walks back at dawn until the stage completes. **Work until done** does the same for clearing a stump. **Pause work** holds the order, **Resume work** carries on, and **Cancel work** on a paused order drops it, keeping the hours worked. A save made during an order resumes with it paused at the same point.
 
+When an autumn camp is short of rations, the order leaves time to walk back, forage for an hour if a meal is missing, and make a round trip to the nearest stream bank or finished well if a drink is missing. The budget includes two minutes to fill the pail, time to prepare a cold camp and a final minute to choose **Rest until tomorrow**.
+
 An order stops and pauses with its reason in the status message, then resumes with **Resume work** once you have dealt with it:
 
 | Stop               | When                                                                                                    |

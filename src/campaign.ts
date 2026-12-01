@@ -8,6 +8,9 @@ import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from
 import {
   autumnDrinks,
   autumnMeals,
+  drinkingWaterSource,
+  fillPailMinutes,
+  forageMinutes,
   pailDrinks,
   pantryReserves,
   takeAutumnDrink,
@@ -234,6 +237,24 @@ export class Campaign {
           drinks: autumnDrinks(game, shelter, inTown && !shelter),
         }
       : pantryReserves(game);
+  }
+
+  /** Time to fix known shortages after the work order has allowed for the walk back to camp. */
+  orderPreparationMinutes(shelter: Shelter | undefined, camp: Point, pace: number) {
+    if (this.season !== "Autumn") return eveningMinutes;
+    const { meals, drinks } = this.overnightRations(shelter);
+    if (meals && drinks) return eveningMinutes;
+
+    let chores = this.warmShelter(shelter) ? 0 : eveningMinutes;
+    if (!meals) chores += forageMinutes;
+    if (!drinks) {
+      const game = this.market.game;
+      const sources = plotTiles.filter((tile) => drinkingWaterSource(game, tile));
+      const steps = Math.min(...sources.map((tile) => distance(camp, tile)));
+      chores += fillPailMinutes + 2 * steps * pace;
+    }
+    // Keep the last minute so the player can choose Rest back at shelter.
+    return Math.max(eveningMinutes, chores + 1);
   }
 
   /** Check the intended sleeping place before an order or week's rest spends the night. */

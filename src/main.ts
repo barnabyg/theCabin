@@ -246,7 +246,10 @@ function clearSite(storage: Point) {
 }
 function startHaul() {
   stopTimer();
-  if (haul instanceof WorkUntilDone) haul.nightCheck = workNightCheck;
+  if (haul instanceof WorkUntilDone) {
+    haul.nightCheck = workNightCheck;
+    haul.preparationMinutes = campaign?.orderPreparationMinutes.bind(campaign);
+  }
   advanceHaul();
   if (haul && !haul.finished && !haul.paused) ticker = window.setInterval(advanceHaul, 320);
 }

@@ -1,17 +1,24 @@
 import type { Shelter } from "./night";
 import type { Pantry } from "./outbuilding";
-import { stepMinutes, streamBank, type Homestead, type Job } from "./world";
+import { stepMinutes, streamBank, type Homestead, type Job, type Point } from "./world";
 
 export const pailDrinks = 4;
+export const fillPailMinutes = 2;
+export const forageMinutes = 60;
+
+export function drinkingWaterSource(game: Homestead, tile: Point) {
+  const site = game.plot(tile).site;
+  return streamBank(tile) || (site?.kind === "Well" && site.complete);
+}
 
 /** The pail can be emptied into the ground stock at a shelter or the finished pantry. */
 export function drinkingPailJobs(game: Homestead, autumn: boolean): Job[] {
-  const { stock, site } = game.plot(game.position);
+  const { stock } = game.plot(game.position);
   const jobs: Job[] = [];
-  if (autumn && (streamBank(game.position) || (site?.kind === "Well" && site.complete)))
+  if (autumn && drinkingWaterSource(game, game.position))
     jobs.push({
       label: `Fill drinking pail · ${pailDrinks} drinks`,
-      minutes: 2,
+      minutes: fillPailMinutes,
       enabled: game.drinkingPail < pailDrinks,
       reason: "Pail full",
       run: () => {
@@ -83,7 +90,7 @@ export function takeAutumnMeal(game: Homestead, shelter: Shelter | undefined, in
 export function forageForFood(game: Homestead): Job {
   return {
     label: "Forage for food · 4 portions",
-    minutes: 60,
+    minutes: forageMinutes,
     run: () => {
       game.plot(game.position).stock.food += 4;
     },

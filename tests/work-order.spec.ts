@@ -8,6 +8,7 @@ import {
   plotAt,
   standAt,
   startFromSave,
+  walkTo,
 } from "./controls";
 
 // A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
@@ -163,6 +164,40 @@ test("a rain day stops the order at dawn so the settler can prepare", async ({ p
   await expect(page.locator("#message")).toHaveText("Set footings and sills done.");
   await expect(page.locator("#calendar")).toContainText("Day 36");
 });
+
+for (const source of ["K7", "J2"] as const) {
+  test(`an autumn order leaves time to forage and fetch drinking water from ${source}`, async ({
+    page,
+  }) => {
+    await setUp(page, "winter", (home) => {
+      home.daylight = 120;
+      home.load.logs = 1;
+      plotAt(home, "K4").timber = "Stump";
+      home.tent = { pitched: at("K2"), campfire: { fuel: 1, lit: true } };
+      if (source === "J2")
+        plotAt(home, source).site = {
+          kind: "Well",
+          rules: "realistic",
+          complete: true,
+          delivered: 4,
+        };
+    });
+    await action(page, /^Work until done · Clear stump/);
+    await ticks(page, 8);
+    await expect(page.locator("#haul-summary")).toContainText("Paused");
+    await expect(page.locator("#message")).toContainText("forage for a meal");
+    await expect(page.locator("#message")).toContainText("fill the drinking pail");
+    await expect(page.locator("#clock")).toHaveText(source === "K7" ? "1h 39m" : "1h 15m");
+    await walkTo(page, "K2");
+    await action(page, /^Forage for food/);
+    await walkTo(page, source);
+    await action(page, /^Fill drinking pail/);
+    await walkTo(page, "K2");
+    await expect(page.locator("#clock")).toHaveText("0h 01m");
+    await action(page, /^Rest until tomorrow/);
+    await expect(page.locator("#night")).toContainText("woke rested");
+  });
+}
 
 test("a winter night without stored rations stops the order before dark", async ({ page }) => {
   await setUp(page, "winter", (home) => {
