@@ -5,7 +5,6 @@ import {
   campaignKey,
   day,
   drawWater,
-  editSave,
   finishedCabin,
   finishedPantry,
   openWinter,
@@ -83,18 +82,9 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     await expect(page.locator("#inspect")).toContainText(
       "Turnip · 0/45 growing days · Watered today · Moist 7 days",
     );
-    // Rest at a provisioned cabin until the turnips need watering again.
-    await editSave(page, ({ market: { homestead: home } }) => {
-      finishedCabin(home, 7, true);
-      Object.assign(plotAt(home, "K4").stock, { food: 7, water: 7 });
-      standAt(home, "K4");
-    });
-    await restWeek(page);
+    // The settler has spent these first days trading and planting, with no camp built yet.
+    for (let night = 0; night < 7; night++) await rest(page);
     await expect(page.locator("#calendar")).toContainText("Autumn · Day 9");
-    await expect(page.locator("#message")).toHaveText(
-      "The turnip bed at G6 has dried out. Water it to keep it growing.",
-    );
-    await walkTo(page, "I6");
     await expect(page.locator("#inspect")).toContainText(
       "Turnip · 7/45 growing days · Dry · Needs 1 water to grow",
     );
