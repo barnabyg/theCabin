@@ -816,8 +816,7 @@ function render() {
     : plot.timber
       ? timberName(plot.timber)
       : "Grassland";
-  const packHere = game.toolPackTile && !distance(p, game.toolPackTile);
-  paragraph(info, packHere ? `${ground} · Tool pack on the ground` : ground);
+  paragraph(info, ground);
   if (plot.looseStone)
     paragraph(
       info,
@@ -890,9 +889,6 @@ function render() {
   if (!game.planning && (!haul || haul.finished || haul.paused)) workOrderOffers(actions, p);
   element("load").textContent =
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
-  element("tools-label").textContent = game.toolPackTile
-    ? `Tools · ${coordinate(game.toolPackTile)}`
-    : "Tools · Worn";
   renderClock();
   if (campaign)
     renderCampaign(

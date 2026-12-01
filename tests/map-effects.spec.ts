@@ -132,7 +132,7 @@ test("labour makes no sound while muted", async ({ page }) => {
   await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up logs/);
-  await action(page, /^Set down load/);
+  await action(page, /^Set down log/);
   expect(await soundsStarted(page)).toBe(0);
   // The setting persists for the next visit.
   await page.reload();

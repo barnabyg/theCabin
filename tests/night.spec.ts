@@ -171,7 +171,7 @@ test.describe("a night in the quick cabin", () => {
       await action(page, /^Pick up firewood/);
       await walkTo(page, "M2");
       if (!trip) await expect(night(page)).toContainText("Short by 2 firewood");
-      await action(page, /^Set down load/);
+      await action(page, /^Set down firewood/);
     }
     await expect(night(page)).toContainText("Short by 1 firewood");
     await action(page, /^Add firewood/);

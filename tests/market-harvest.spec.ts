@@ -47,7 +47,7 @@ test("four minutes left is too late to finish sowing before sundown", async ({ p
   await walkTo(page, "G6");
   await walkTo(page, "H6");
   await action(page, /^Draw well water/);
-  await action(page, /^Set down load/);
+  await action(page, /^Set down water/);
   expect(await objects(page)).toContainEqual(expect.stringMatching(/^H6 1 water/));
   await walkTo(page, "G6");
   // Skip to four minutes before sunset through the save.

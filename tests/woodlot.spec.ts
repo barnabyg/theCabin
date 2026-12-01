@@ -43,7 +43,7 @@ test("fell a woodlot tree at the forest edge and drag a log home", async ({ page
   await action(page, /^Pick up logs/);
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
   await walkTo(page, "K4");
-  await action(page, /^Set down load/);
+  await action(page, /^Set down log/);
   await expect(page.locator("#inspect")).toContainText("On the ground · 1 log");
 });
 

@@ -277,8 +277,6 @@ export class Homestead {
     this.message = "Cabin footprint reserved.";
   }
   load = freshStock();
-  /** Where the tool pack was set down. With no tile, the settler wears it. */
-  toolPackTile?: Point;
   daylight = 360;
   message = "Daybreak. Select a tile to inspect the clearing.";
   constructor() {
@@ -360,15 +358,18 @@ export class Homestead {
       },
     };
   }
-  setDownJob(): Job {
+  setDownJob(): Job | undefined {
     const game = this;
+    const carried = materials.filter((material) => this.load[material] > 0);
+    if (!carried.length) return;
+    const names = carried.map((m) => (m === "logs" && this.load.logs === 1 ? "log" : m));
     return {
-      label: "Set down load",
+      label: `Set down ${names.join(" and ")}`,
       paceAfter: minutes.emptyStep,
       kind: "set-down",
       // commit checks this again before spending daylight, even if a control kept the job.
       get enabled() {
-        return !game.toolPackTile || quantity(game.load) > 0;
+        return quantity(game.load) > 0;
       },
       reason: "Nothing to set down",
       minutes: minutes.transfer,
@@ -376,7 +377,6 @@ export class Homestead {
         const tile = this.plot(this.position);
         for (const material of materials) tile.stock[material] += this.load[material];
         this.load = freshStock();
-        this.toolPackTile ??= { ...this.position };
       },
     };
   }
@@ -393,15 +393,8 @@ export class Homestead {
     if (gather) jobs.push(gather);
     for (const material of materials)
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
-    jobs.push(this.setDownJob());
-    if (this.toolPackTile && !distance(p, this.toolPackTile))
-      jobs.push({
-        label: "Pick up tool pack",
-        minutes: minutes.transfer,
-        run: () => {
-          this.toolPackTile = undefined;
-        },
-      });
+    const unload = this.setDownJob();
+    if (unload) jobs.push(unload);
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
     if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
