@@ -700,7 +700,7 @@ function renderClock() {
   );
 }
 // Work orders that put in each day's work until a task is done: the next stage of an
-// unfinished cabin on a cleared site, and the timber work on a felled tree or stump.
+// unfinished cabin on a cleared site, and clearing a stump.
 function workOrderOffers(actions: HTMLElement, p: Point) {
   const start = (order: WorkUntilDone) => () => {
     haul = order;
@@ -714,7 +714,7 @@ function workOrderOffers(actions: HTMLElement, p: Point) {
     });
   const plot = game.plot(p);
   const task = timberTask(plot);
-  if (task && (plot.timber === "Felled" || plot.timber === "Stump"))
+  if (task && plot.timber === "Stump")
     button(
       actions,
       `Work until done · ${task.label}`,

@@ -86,7 +86,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await action(page, /^Build menu/);
   await expect(menu).toHaveAttribute("data-blocked", /D4 · Felled tree/);
   await action(page, /^Return to clearing/);
-  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Limb and buck 2 logs · 90 min/);
   await action(page, /^Build menu/);
   await expect(menu).toHaveAttribute("data-blocked", /D4 · Stump/);
   await action(page, /^Return to clearing/);

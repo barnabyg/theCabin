@@ -36,7 +36,7 @@ test("fell timber and drag a log, alone in the pack, to another tile", async ({ 
   // The felled tree lies on its tile until it is limbed and bucked into two logs.
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   await expect(page.getByRole("button", { name: /Pick up logs/ })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Limb and buck · 2 logs · Finish/ }).click();
+  await page.getByRole("button", { name: /^Limb and buck 2 logs · 90 min/ }).click();
   await expect(page.locator("#inspect")).toContainText("Stump");
   await expect(page.locator("#inspect")).toContainText("2 logs");
   await expect(page.locator("#inspect")).toContainText("1 min per step");

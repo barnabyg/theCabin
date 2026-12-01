@@ -50,21 +50,16 @@ test("a right-click on rock works it, and on the stone pile picks the stone up",
   await expect(page.locator("#load")).toContainText("2 stone");
 });
 
-test("a right-click on a tree fells it, but bucking and logs offer several jobs so none runs", async ({
+test("successive right-clicks fell and buck a tree, then leave the log pile for a choice", async ({
   page,
 }) => {
   await page.goto("/?build=cabin");
   await rightClickTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
-  const daylight = await clock(page).textContent();
+  const buck = page.getByRole("button", { name: /limb and buck/i });
+  await expect(buck).toHaveCount(1);
+  await expect(buck).toHaveAccessibleName("Limb and buck 2 logs · 90 min");
   await rightClickTile(page, "D4");
-  // Working an hour and finishing are both on offer, so the settler waits for a choice.
-  await expect(
-    page.getByRole("button", { name: /^Limb and buck · 2 logs · Work 1 h/ }),
-  ).toBeVisible();
-  await expect(page.locator("#inspect")).toContainText("Felled tree");
-  await expect(clock(page)).toHaveText(daylight ?? "");
-  await action(page, /^Limb and buck · 2 logs · Finish/);
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
   await rightClickTile(page, "D4");
   // Picking up and splitting are all on offer, so the settler waits for a choice.
@@ -79,7 +74,7 @@ test("right-clicking the cabin with a bucked log keeps it available for delivery
   await page.goto("/?build=cabin");
   await reserveOpen(page);
   await rightClickTile(page, "D4");
-  await action(page, /^Limb and buck · 2 logs · Finish/);
+  await action(page, /^Limb and buck 2 logs · 90 min/);
   await action(page, /^Pick up logs/);
   await rightClickTile(page, "K4");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "K4");
