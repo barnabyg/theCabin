@@ -45,6 +45,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
+    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
     home.load.logs = 1;
     home.daylight = 9;
   });
@@ -65,6 +66,25 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
   await expect(page.locator("#calendar")).toHaveText(/Autumn · Day 1\b/);
   await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#calendar")).toHaveText(/Autumn · Day 2\b/);
+  await expect(page.locator("#night")).toContainText("woke rested");
+});
+
+test("work until dusk reserves the walk to a supplied cabin past a closer empty tent", async ({
+  page,
+}) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "H6");
+    plotAt(home, "H6").timber = "Felled";
+    home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
+    Object.assign(plotAt(home, "K4").stock, { food: 2, water: 2 });
+    home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
+    home.daylight = 20;
+  });
+  await expect(page.locator("#night")).toContainText("Return to the cabin at K5");
+  await action(page, /^Limb and buck until dusk · 15 min$/);
+  await walkTo(page, "K5");
+  await expect(page.locator("#clock")).toHaveText("0h 01m");
+  await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("woke rested");
 });
 
@@ -90,6 +110,7 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
 }) => {
   await startFromSave(page, "winter", (home) => {
     standAt(home, "D4");
+    Object.assign(plotAt(home, "G6").stock, { food: 1, water: 1 });
     home.load.firewood = 1;
     home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
     home.daylight = 55;
@@ -150,6 +171,7 @@ test("a long autumn building order pauses with time to prepare a cold camp", asy
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6") };
+    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
     home.daylight = 70;
   });
   await action(page, /^Work on cabin until stage done/);

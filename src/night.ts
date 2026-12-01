@@ -1,6 +1,6 @@
 import type { Cabin } from "./cabin";
 import type { Tent } from "./tent";
-import type { Job, Stock } from "./world";
+import type { Homestead, Job, Stock } from "./world";
 
 export class Hearth {
   fuel = 0;
@@ -40,8 +40,12 @@ export class Hearth {
 }
 
 /** Burn this watch's or night's fuel before setting aside the next piece for each lit fire. */
-export function burnFires(fires: (Hearth | undefined)[], pieces: number, storage?: Stock) {
-  const heated = new Set<Hearth>();
+export function burnFires<T extends Pick<Hearth, "fuel" | "lit">>(
+  fires: (T | undefined)[],
+  pieces: number,
+  storage?: Pick<Stock, "firewood">,
+) {
+  const heated = new Set<T>();
   for (const fire of new Set(fires)) {
     if (!fire?.lit) continue;
     if (storage && fire.fuel < pieces) {
@@ -72,6 +76,13 @@ export const isTent = (shelter: Shelter | undefined): shelter is Tent =>
 /** The shelter's fire: a cabin's hearth or the tent's campfire, if one has been built. */
 export const fireOf = (shelter: Shelter | undefined) =>
   isTent(shelter) ? shelter.campfire : shelter?.hearth;
+/** The occupied fire has first claim on marked storage. Other lit fires burn overnight too. */
+export function nightFires(game: Homestead, shelter: Shelter | undefined) {
+  return [
+    ...new Set([fireOf(shelter), ...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire]),
+  ];
+}
+
 /** What the shelter's fire is called. */
 export const fireName = (shelter: Shelter | undefined) => (isTent(shelter) ? "campfire" : "hearth");
 

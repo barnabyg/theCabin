@@ -1,4 +1,4 @@
-import { storeDrinkingWater } from "./rations";
+import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
 import { button, element, jobReason, needsTime, paragraph, setAction, showMessage } from "./ui";
 import { gardenNotes, springJobs } from "./garden";
@@ -176,8 +176,6 @@ function workNightCheck(shelter: Shelter | undefined) {
       : "Evening · The work order stops an hour before dark. Make ready for the night.";
   if (spring.day >= spring.lastDay)
     return "Last day · The work order stops an hour before dark. The scenario ends tonight.";
-  if (campaign?.season === "Autumn" && shelter && !campaign.warmShelter(shelter))
-    return "Cold night ahead · Work paused to leave time to return to shelter and light the fire. Prepare for the night, then resume work or rest.";
   return campaign?.orderNightStop(shelter);
 }
 // A work order at dusk, back at shelter, rests the night with the scenario's normal rest and
@@ -248,7 +246,10 @@ function clearSite(storage: Point) {
 }
 function startHaul() {
   stopTimer();
-  if (haul instanceof WorkUntilDone) haul.nightCheck = workNightCheck;
+  if (haul instanceof WorkUntilDone) {
+    haul.nightCheck = workNightCheck;
+    haul.preparationMinutes = campaign?.orderPreparationMinutes.bind(campaign);
+  }
   advanceHaul();
   if (haul && !haul.finished && !haul.paused) ticker = window.setInterval(advanceHaul, 320);
 }
@@ -883,6 +884,11 @@ function render() {
     });
   }
   const jobs = tileJobs();
+  // Provisioning is an explicit choice and does not change a tile's right-click action.
+  if (!steps && campaign && !campaign.market.inTown) {
+    if (campaign.season === "Autumn") jobs.push(forageForFood(game));
+    jobs.push(...drinkingPailJobs(game, campaign.season === "Autumn"));
+  }
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)
     button(
       actions,

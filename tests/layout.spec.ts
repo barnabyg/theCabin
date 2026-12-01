@@ -35,6 +35,12 @@ test("the homestead fills a 1280 × 720 window under a slim top bar", async ({ p
   expect(overlaps(notes, board)).toBe(true);
   for (const id of ["#field-notes", "#night", ".inventory", "#walk-controls"])
     await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Camp readiness/)).toBeVisible();
+  const stores = page.getByText(/^Pantry reserves/);
+  await expect(stores).toBeHidden();
+  await page.getByText("Stores and field guide").click();
+  await selectTile(page, "H6");
+  await expect(stores).toBeVisible();
 });
 
 test("the panels collapse and the picture recentres on the uncovered map", async ({ page }) => {

@@ -27,6 +27,8 @@ test("a lit hearth draws on marked storage through the cold spell and stops when
   await expect(page.locator("#night")).toContainText("Storage area · 2 firewood");
   await action(page, /^Light hearth/);
   await expect(page.locator("#night")).not.toContainText("Before resting");
+  await expect(page.locator("#night")).toContainText("2 prepared nights");
+  await expect(page.locator("#night")).toContainText("Fuel runs out first");
   await rest(page);
   await expect(page.locator("#night")).toContainText("Storage area · 0 firewood");
   await expect(page.locator("#inspect")).toContainText("Hearth · 1 firewood · Lit");
@@ -48,6 +50,7 @@ test("two lit fires share stored firewood with the occupied cabin first", async 
     homestead.storage = at("H6");
     plotAt(homestead, "H6").stock.firewood = 1;
   });
+  await expect(page.locator("#night")).toContainText("1 prepared night");
   await restWeek(page);
   await expect(page.locator("#calendar")).toContainText(`Day ${day.coldSpell + 1}`);
   await expect(page.locator("#night")).not.toContainText("Last night was unheated");

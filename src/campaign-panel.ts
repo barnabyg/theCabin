@@ -11,7 +11,8 @@ import {
 import { ordinaryNightFuel, fuelCoverage } from "./firewood";
 import type { WorkOrder } from "./haul";
 import { isTent } from "./night";
-import { pantryReserves } from "./rations";
+import { pailDrinks, pantryReserves } from "./rations";
+import { campReadiness } from "./camp-readiness";
 import { road } from "./market";
 import { renderMerchant, roadDirections } from "./market-panel";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
@@ -65,6 +66,7 @@ export function renderCampaign(
   const { game, spring } = market;
   const box = element("night");
   const town = element("town");
+  const guideOpen = box.querySelector("details")?.open;
   box.replaceChildren();
   town.replaceChildren();
   town.hidden = !market.inTown;
@@ -81,15 +83,24 @@ export function renderCampaign(
   element("seeds").textContent = `${spring.seeds.turnip} turnip · ${spring.seeds.squash} squash`;
   element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
   if (!campaign.ended) {
+    const guide = document.createElement("details");
+    guide.open =
+      guideOpen ?? !window.matchMedia("(min-width: 821px) and (max-height: 800px)").matches;
+    const summary = document.createElement("summary");
+    summary.textContent = "Stores and field guide";
+    guide.append(summary);
     if (campaign.dawnNote) paragraph(box, campaign.dawnNote);
+    paragraph(box, campReadiness(campaign));
     if (spring.day < winterDay)
       paragraph(
-        box,
-        `For a full day tomorrow, sleep in your tent or cabin beside a lit fire. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
+        guide,
+        `For a full day tomorrow, keep a meal and a drink with you or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
       );
+    if (spring.day < winterDay || game.drinkingPail)
+      paragraph(box, `Drinking pail · ${game.drinkingPail}/${pailDrinks} drinks`);
     const { meals, drinks } = pantryReserves(game);
     paragraph(
-      box,
+      guide,
       `Pantry reserves · ${meals} meal${meals === 1 ? "" : "s"} · ${drinks} drink${drinks === 1 ? "" : "s"} · Each winter night uses 1 portion and 1 water.`,
     );
     const covered = game.plots.reduce(
@@ -99,12 +110,12 @@ export function renderCampaign(
     );
     const loaded = game.cabins.reduce((pieces, cabin) => pieces + cabin.hearth.fuel, 0);
     paragraph(
-      box,
+      guide,
       `Covered woodpiles · ${fuelCoverage(covered)}. In hearths · ${loaded} firewood.`,
     );
     if (game.storageStock)
       paragraph(
-        box,
+        guide,
         `Storage area · ${game.storageStock.firewood} firewood available to lit fires.`,
       );
     if (spring.day === winterDay - 1 && (!meals || !drinks)) {
@@ -149,7 +160,7 @@ export function renderCampaign(
     const sowBy = winterDay - 1 - spring.growing.crops.turnip.days;
     if (spring.day <= sowBy)
       paragraph(
-        box,
+        guide,
         `Autumn turnips need ${spring.growing.crops.turnip.days} growing days. Sow by ${shortDate(sowBy)} to lift them before winter, and water each bed once a week.`,
       );
     if (spring.day >= coldSpellDay - restWeekNights && spring.day < coldSpellDay)
@@ -168,7 +179,8 @@ export function renderCampaign(
       );
     }
     if (market.inTown) renderMerchant(town, market, render);
-    else paragraph(box, roadDirections);
+    else paragraph(guide, roadDirections);
+    box.append(guide);
     const busy = !!haul && !haul.finished && !haul.paused;
     if (market.inTown || (!distance(game.position, road) && !distance(game.selected, road)))
       button(

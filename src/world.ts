@@ -280,6 +280,8 @@ export class Homestead {
     this.message = "Cabin footprint reserved.";
   }
   load = freshStock();
+  /** Drinks in the First winter settler's pail, carried separately from the pack. */
+  drinkingPail = 0;
   daylight = 360;
   message = "Daybreak. Select a tile to inspect the clearing.";
   constructor() {
@@ -339,6 +341,7 @@ export class Homestead {
   onLabour?: (labour: Labour) => void;
   private stockTotals() {
     const totals = { ...this.load };
+    totals.water += this.drinkingPail;
     for (const plot of this.plots)
       for (const material of materials) totals[material] += plot.stock[material];
     return totals;

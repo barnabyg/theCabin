@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { look, standAt } from "./controls";
+import { look, plotAt, standAt } from "./controls";
 import { day, finishedCabin, finishedPantry, openWinter, restWeek } from "./winter-route";
 
 /** Rest a week at a time until the calendar shows `text`, as the rest stops on each change. */
@@ -18,6 +18,7 @@ for (const muted of [false, true]) {
       const home = market.homestead;
       finishedCabin(home, day.winter - 1 + 22, true);
       finishedPantry(home, "F6", 21, 21);
+      Object.assign(plotAt(home, "K4").stock, { food: day.winter - 1, water: day.winter - 1 });
       standAt(home, "K4");
     });
     const sounds = page.getByRole("button", { name: "Game sounds" });

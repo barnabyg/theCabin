@@ -6,7 +6,7 @@ test("an exposed autumn night costs one hour and a heated tent restores a full d
   page,
 }) => {
   await openWinter(page, ({ market: { homestead } }) => {
-    plotAt(homestead, "G6").stock.firewood = 2;
+    Object.assign(plotAt(homestead, "G6").stock, { firewood: 2, food: 1, water: 1 });
   });
   await action(page, /^Pitch tent/);
   await action(page, /^Build campfire/);

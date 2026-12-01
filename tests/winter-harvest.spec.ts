@@ -82,12 +82,9 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     await expect(page.locator("#inspect")).toContainText(
       "Turnip · 0/45 growing days · Watered today · Moist 7 days",
     );
-    // One watering keeps the beds growing for a week; the rest stops when they dry out.
-    await restWeek(page);
+    // The settler has spent these first days trading and planting, with no camp built yet.
+    for (let night = 0; night < 7; night++) await rest(page);
     await expect(page.locator("#calendar")).toContainText("Autumn · Day 9");
-    await expect(page.locator("#message")).toHaveText(
-      "The turnip bed at G6 has dried out. Water it to keep it growing.",
-    );
     await expect(page.locator("#inspect")).toContainText(
       "Turnip · 7/45 growing days · Dry · Needs 1 water to grow",
     );
@@ -111,14 +108,18 @@ test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) =
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
     setDay(home, 46);
+    plotAt(home, "G6").stock.food = 0;
     for (const bed of beds)
       plotAt(home, bed).site = {
         kind: "Garden",
         crop: { variety: "turnip", days: 44, watered: false, moist: 1 },
       };
     finishedPantry(home);
-    standAt(home, "G6");
+    finishedCabin(home, 1, true);
+    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
+    standAt(home, "K4");
   });
+  await selectTile(page, "G6");
   await expect(page.locator("#inspect")).toContainText("Turnip · 44/45 growing days · Moist 1");
   await restWeek(page);
   await expect(page.locator("#calendar")).toContainText("Autumn · Day 47");
@@ -146,6 +147,7 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
     setDay(home, day.winter - 1);
     finishedCabin(home, 23, true);
     finishedPantry(home, "F6", 24, 21);
+    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
     standAt(home, "K4");
   });
   await expect(page.locator("#inspect")).toContainText("23 firewood · Lit");

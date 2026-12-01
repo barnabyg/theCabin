@@ -191,9 +191,11 @@ export abstract class WorkUntilDone extends Order {
   dusk = false;
   /**
    * Why tonight should not be slept through in `shelter`, such as a missed ration or the
-   * scenario's last day. The order then stops with an hour of daylight left to prepare.
+   * scenario's last day. The order then stops with daylight left to prepare.
    */
   nightCheck?: (shelter: Shelter | undefined) => string | undefined;
+  /** Time to prepare for a warned night, starting from camp with the given walking pace. */
+  preparationMinutes?: (shelter: Shelter | undefined, camp: Point, pace: number) => number;
   /** The task's name, such as "Raise wall posts". */
   abstract readonly title: string;
   /** Where the order works. */
@@ -215,17 +217,23 @@ export abstract class WorkUntilDone extends Order {
     const warning = this.nightCheck?.(place?.shelter);
     // Keep the walk back to shelter in hand, or the time to pitch the tent when there is none,
     // and an evening to prepare when tonight needs it.
+    const preparation = (pace: number) =>
+      warning
+        ? (this.preparationMinutes?.(place?.shelter, shelter ?? game.position, pace) ??
+          eveningMinutes)
+        : 0;
     const reserve =
       (shelter ? distance(game.position, shelter) * game.pace : tentMinutes.pitch) +
-      (warning ? eveningMinutes : 0);
+      preparation(game.pace);
     const budget = game.daylight - reserve;
     const job = this.work(game, budget);
     if (typeof job === "string") return job;
     if (job.enabled === false) return job.reason ?? "This step cannot be done now.";
+    const paceAfter = job.paceAfter ?? game.pace;
     const returnTime = shelter
-      ? distance(job.destination ?? game.position, shelter) * (job.paceAfter ?? game.pace)
+      ? distance(job.destination ?? game.position, shelter) * paceAfter
       : tentMinutes.pitch;
-    if (job.minutes + returnTime + (warning ? eveningMinutes : 0) <= game.daylight) return job;
+    if (job.minutes + returnTime + preparation(paceAfter) <= game.daylight) return job;
     if (warning) return warning;
     if (!shelter)
       return `Dusk is near and there is no shelter. Pitch the tent on open ground (${tentMinutes.pitch} min) or finish a cabin, then choose Resume work.`;
