@@ -118,6 +118,22 @@ test("reduced motion shows gains statically and skips the tree and chips", async
   await expect(effects(page)).toHaveAttribute("data-effects", "");
 });
 
+test("filling the drinking pail shows the water gained and leaving it at camp shows only time", async ({
+  page,
+}) => {
+  await pausedClock(page);
+  await page.goto("/?scenario=winter");
+  await action(page, /^Pitch tent/);
+  await walkTo(page, "G7");
+  await action(page, /^Fill drinking pail/);
+  await expect(floatText(page, "+4 water")).toHaveCount(1);
+  await walkTo(page, "G6");
+  await action(page, /^Leave drinking water/);
+  const transfer = floats(page).last().locator("span");
+  await expect(transfer).toHaveCount(1);
+  await expect(transfer).toHaveAttribute("data-text", "−1 min");
+});
+
 test("labour makes no sound while muted", async ({ page }) => {
   await spyOnAudio(page);
   // Hold the float in place; on slow software WebGL it could expire before the check.

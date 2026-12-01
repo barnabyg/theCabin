@@ -341,6 +341,7 @@ export class Homestead {
   onLabour?: (labour: Labour) => void;
   private stockTotals() {
     const totals = { ...this.load };
+    totals.water += this.drinkingPail;
     for (const plot of this.plots)
       for (const material of materials) totals[material] += plot.stock[material];
     return totals;
