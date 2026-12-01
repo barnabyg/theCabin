@@ -1,4 +1,13 @@
-import { packFull, streamBank, type Homestead, type Job, type Plot, type Stock } from "./world";
+import {
+  loadedStepFor,
+  stepMinutes,
+  packFull,
+  streamBank,
+  type Homestead,
+  type Job,
+  type Plot,
+  type Stock,
+} from "./world";
 import type { Spring } from "./spring";
 
 export const sowingMinutes = 4;
@@ -106,6 +115,7 @@ export function gardenNotes(garden: Garden, spring: Spring): string[] {
 export function drawWater(load: Stock, label: string): Job {
   return {
     label,
+    paceAfter: loadedStepFor("water"),
     minutes: 2,
     enabled: !packFull(load),
     reason: "Pack full",
@@ -149,6 +159,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
   } else
     jobs.push({
       label: "Water crop",
+      paceAfter: stepMinutes({ ...game.load, water: Math.max(0, game.load.water - 1) }),
       minutes: 2,
       enabled: !crop.watered && game.load.water > 0,
       reason: crop.watered ? "Watered today" : "No water carried",

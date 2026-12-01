@@ -1,5 +1,6 @@
 import {
   minutes,
+  stepMinutes,
   coordinate,
   distance,
   land,
@@ -217,6 +218,11 @@ export class Cabin {
       return;
     return {
       label: "Deliver materials",
+      paceAfter: stepMinutes({
+        ...load,
+        logs: Math.max(0, load.logs - this.remaining("logs")),
+        stone: Math.max(0, load.stone - this.remaining("stone")),
+      }),
       kind: "set-down",
       minutes: minutes.transfer,
       run: () => {

@@ -18,6 +18,7 @@ export class Hearth {
     const jobs: Job[] = [
       {
         label: "Add firewood · 1 piece",
+        campChange: "feed",
         minutes,
         enabled: !!source,
         reason: "No firewood within reach",
@@ -32,6 +33,7 @@ export class Hearth {
     if (!this.lit)
       jobs.push({
         label: `Light ${name}`,
+        campChange: "light",
         kind: "light-hearth",
         minutes,
         enabled: this.fuel > 0,

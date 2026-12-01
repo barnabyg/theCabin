@@ -175,6 +175,13 @@ export function renderCampaign(
         market.inTown ? town : element("actions"),
         `${market.inTown ? "Walk home" : "Walk to town"} · ${market.roadMinutes} min`,
         () => {
+          const cost = market.roadMinutes;
+          const warning = !market.inTown && campaign.restWarning({ minutes: cost }, cost);
+          if (
+            warning &&
+            !window.confirm(`Walking to town takes ${cost} min. ${warning}\n\nContinue anyway?`)
+          )
+            return;
           market.travel();
           render();
         },

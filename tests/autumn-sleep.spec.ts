@@ -35,7 +35,13 @@ test("pitching the tent at dusk resolves a cold night without pressing Rest", as
   await openWinter(page, ({ market: { homestead } }) => {
     homestead.daylight = 45;
   });
+  let warning = "";
+  page.once("dialog", async (dialog) => {
+    warning = dialog.message();
+    await dialog.accept();
+  });
   await action(page, /^Pitch tent/);
+  expect(warning).toContain("0 min before dusk");
   await expect(page.locator("#clock-date")).toHaveText("12 October 1750");
   await expect(page.locator("#night")).toContainText("tent was cold");
   await expect(page.locator("#clock")).toHaveText("10h 05m");
