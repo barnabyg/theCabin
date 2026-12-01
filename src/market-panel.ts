@@ -1,6 +1,8 @@
 import { Market, marketKey, marketRules, road, saleOffers } from "./market";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { distance, minutes, packFull } from "./world";
+import { coordinate, distance, minutes, packFull } from "./world";
+
+export const roadDirections = `Use Find town road to locate ${coordinate(road)} on the east edge. From there, Walk to town takes ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`;
 
 function restart(penniless = false) {
   try {
@@ -153,10 +155,7 @@ export function renderMarket(market: Market, render: () => void) {
     renderMerchant(town, market, render);
     walk(town, "Walk home");
   } else {
-    paragraph(
-      box,
-      `Town road at the clearing's east edge · ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`,
-    );
+    paragraph(box, roadDirections);
     if (!distance(game.selected, road) && !distance(game.position, road))
       walk(element("actions"), "Walk to town");
   }

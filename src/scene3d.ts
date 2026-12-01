@@ -335,9 +335,10 @@ export function startScene3d(
   // --- Map interface for the game ----------------------------------------------------------
   const projected = new THREE.Vector3();
   // Keep a ground point (the settler, a focused tile) within the middle of the picture.
-  function reveal(p: Point) {
+  function reveal(p: Point, centre = false) {
     projected.set(p.x + 0.5, 0, p.y + 0.5).project(camera);
-    if (Math.abs(projected.x) < 0.7 && Math.abs(projected.y) < 0.7 && projected.z < 1) return;
+    if (!centre && Math.abs(projected.x) < 0.7 && Math.abs(projected.y) < 0.7 && projected.z < 1)
+      return;
     rig.lookAt(p.x + 0.5, p.y + 0.5);
     moved();
   }

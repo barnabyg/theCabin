@@ -13,7 +13,8 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
 
     await walkTo(page, "I7");
     await action(page, /^Collect 1 fur/);
-    await walkTo(page, "P6");
+    await action(page, /^Find town road$/);
+    await action(page, /^Walk here/);
     await action(page, /^Walk to town/);
     await expect(page.locator("#town")).toContainText("24 food portions in stock");
     await expect(page.locator("#town")).toContainText("Walk home with food · 60 min");

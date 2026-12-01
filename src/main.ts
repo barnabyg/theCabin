@@ -130,7 +130,7 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
   claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
   places: trader
     ? [
-        { text: "TOWN ROAD", tile: road },
+        { text: `TOWN ROAD · ${coordinate(road)}`, tile: road },
         { text: "TRAPLINE", tile: trapline },
       ]
     : [],
@@ -781,6 +781,8 @@ function render() {
   if (game.night || scenarioEnded()) haltHaul();
   element("build").hidden = !buildOffered || !!market || !!game.night || scenarioEnded();
   element("field-notes").hidden = !!game.night || scenarioEnded();
+  element("find-road").hidden =
+    !trader || trader.inTown || game.planning || !game.daylight || scenarioEnded();
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
   element("placement-controls").hidden = !game.planning;
@@ -795,6 +797,13 @@ function render() {
   element("tile-title").dataset.tile = coordinate(p);
   const info = element("inspect");
   info.replaceChildren();
+  if (trader && !distance(p, road))
+    paragraph(
+      info,
+      distance(game.position, road)
+        ? "Choose Walk here to reach the road, then Walk to town to visit the merchant."
+        : "Choose Walk to town to visit the merchant.",
+    );
   const atStorage = game.storage && !distance(p, game.storage);
   if (atStorage) paragraph(info, "Storage area");
   if (spring && streamBank(p)) paragraph(info, "Stream bank · Draw water here.");
@@ -954,6 +963,12 @@ function render() {
   scene3d.sync();
 }
 const panelToggle = element("panel-toggle");
+element("find-road").onclick = () => {
+  if (element("panel-stack").hidden) panelToggle.click();
+  selectFromScene(road);
+  mapCamera.reveal(road, true);
+  element("tile-title").focus();
+};
 panelToggle.onclick = () => {
   const stack = element("panel-stack");
   stack.hidden = !stack.hidden;
