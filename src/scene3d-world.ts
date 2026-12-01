@@ -1,3 +1,4 @@
+import { plotTiles } from "./map-grid";
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
@@ -19,7 +20,7 @@ import {
   type TreeDetail,
 } from "./scene3d-models";
 import { Mesh } from "./mesh";
-import { COLS, coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
+import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
 // Every object from game state, built from the game's own Mesh models.
 
@@ -128,8 +129,8 @@ export function startWorld3d(
   }
 
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
-    const x = (i % COLS) + 0.5,
-      z = Math.floor(i / COLS) + 0.5;
+    const x = plotTiles[i].x + 0.5,
+      z = plotTiles[i].y + 0.5;
     const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
     if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
@@ -265,7 +266,7 @@ export function startWorld3d(
   function sync() {
     const stagedCabinAt = (tile: Point) => game.cabins.find((c) => c.stage && c.contains(tile));
     for (const [i, plot] of game.plots.entries()) {
-      const tile = { x: i % COLS, y: Math.floor(i / COLS) };
+      const tile = plotTiles[i];
       const cabin = stagedCabinAt(tile);
       // Under a roof the floor's contents stay hidden unless the settler is inside.
       const hidden = cabin?.roofed && !cabin.contains(game.position);
@@ -348,8 +349,7 @@ export function startWorld3d(
   /** Each plot and cabin the scene shows, as "A1 tree" or "K4 cabin south stage 2". */
   function objects() {
     const list: string[] = [];
-    for (const [i, { signature }] of plots)
-      list.push(`${coordinate({ x: i % COLS, y: Math.floor(i / COLS) })} ${signature}`);
+    for (const [i, { signature }] of plots) list.push(`${coordinate(plotTiles[i])} ${signature}`);
     for (const { signature } of cabins.values()) list.push(signature);
     if (camp.signature) list.push(camp.signature);
     list.push(`${coordinate(game.position)} settler`);

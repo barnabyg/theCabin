@@ -1,3 +1,4 @@
+import { plotTiles, plotIndex } from "./map-grid";
 import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
 import { currentDusk } from "./daylight";
@@ -15,7 +16,7 @@ import {
   type TreeDetail,
 } from "./scene3d-models";
 import type { startLabels } from "./scene3d-labels";
-import { COLS, type Homestead, type Labour, type Point } from "./world";
+import type { Homestead, Labour, Point } from "./world";
 
 // Labour feedback in the 3D view: a felled tree
 // topples, splitting throws chips, a stage just built rises, a lit hearth smokes and, from
@@ -125,8 +126,8 @@ export function startEffects3d(
   }
 
   function fall(index: number, now: number) {
-    const x = (index % COLS) + 0.5,
-      z = Math.floor(index / COLS) + 0.72;
+    const x = plotTiles[index].x + 0.5,
+      z = plotTiles[index].y + 0.72;
     const geometry = geometryOf([pine3d(0, 0, index, trees)]);
     const material = fading(modelLook);
     // The needle cards fade with the trunk.
@@ -206,13 +207,9 @@ export function startEffects3d(
       const index = game.plots.findIndex((plot) => plot.site === target);
       if (index < 0) return;
       const plot = game.plots[index];
-      const x = (index % COLS) + 0.5,
-        z = Math.floor(index / COLS) + 0.5;
-      const floor = game.cabins.some(
-        (c) => c.stage && c.contains({ x: index % COLS, y: Math.floor(index / COLS) }),
-      )
-        ? 0.13
-        : 0;
+      const x = plotTiles[index].x + 0.5,
+        z = plotTiles[index].y + 0.5;
+      const floor = game.cabins.some((c) => c.stage && c.contains(plotTiles[index])) ? 0.13 : 0;
       model = risingModel(
         [plotModel3d(plot, x, z, floor, index + 1)],
         [
@@ -254,8 +251,7 @@ export function startEffects3d(
     labels.float(labour);
     const now = performance.now();
     if (!reducedMotion()) {
-      const { x, y } = labour.tile;
-      if (labour.kind === "fell") fall(y * COLS + x, now);
+      if (labour.kind === "fell") fall(plotIndex(labour.tile), now);
       if (labour.kind === "split") chips(labour.tile, now);
       for (const [target, stage] of sites()) {
         const before = built.get(target);

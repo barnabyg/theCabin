@@ -1,3 +1,4 @@
+import { plotTiles } from "./map-grid";
 import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
 import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./garden";
 import { eveningMinutes, nearestShelter, type WorkOrder } from "./haul";
@@ -19,7 +20,7 @@ import {
 } from "./calendar";
 import { Spring } from "./spring";
 import { workBeforeRest } from "./work";
-import { COLS, coordinate, distance, Homestead, land, type Job } from "./world";
+import { coordinate, distance, Homestead, land, type Job } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
 /** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
@@ -155,9 +156,7 @@ export class Campaign {
       nearestShelter(game, end, available);
     if (!place) {
       const pace = job.paceAfter ?? game.pace;
-      const openTiles = game.plots
-        .map((_, i) => ({ x: i % COLS, y: Math.floor(i / COLS) }))
-        .filter((p) => land(p) && !pitchBlocked(game, p));
+      const openTiles = plotTiles.filter((p) => land(p) && !pitchBlocked(game, p));
       const steps =
         job.campChange === "pack" ? 0 : Math.min(...openTiles.map((p) => distance(end, p)));
       if (!Number.isFinite(steps))
@@ -298,9 +297,7 @@ export class Campaign {
   /** The garden beds with crops in them. */
   private beds() {
     return this.market.game.plots.flatMap(({ site }, i) =>
-      site?.kind === "Garden" && site.crop
-        ? [{ tile: { x: i % COLS, y: Math.floor(i / COLS) }, crop: site.crop }]
-        : [],
+      site?.kind === "Garden" && site.crop ? [{ tile: plotTiles[i], crop: site.crop }] : [],
     );
   }
 

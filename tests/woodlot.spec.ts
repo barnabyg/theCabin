@@ -26,7 +26,9 @@ test("fell a woodlot tree at the forest edge and drag a log home", async ({ page
   await expect(page.locator("#terrain canvas")).toBeVisible();
   const scene: string[] = await objects(page);
   // 21 clearing trees and 16 in the woodlot, and stone enough for a realistic cabin.
-  expect(scene.filter((entry) => / tree\b/.test(entry)).length).toBe(37);
+  expect(
+    scene.filter((entry) => !entry.startsWith("Forest ") && / tree\b/.test(entry)).length,
+  ).toBe(37);
   for (const code of woodlot) expect(scene).toContain(`${code} tree`);
   const stone = scene
     .flatMap((entry) => [...entry.matchAll(/(?:rock|gravel) (\d+)/g)])

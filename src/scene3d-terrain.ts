@@ -5,6 +5,7 @@ import { lookParams, type SceneLook } from "./scene3d-look";
 import { foliageAtlas } from "./scene3d-foliage";
 import { broadleaf, detailMaterial, modelMaterials, pine3d } from "./scene3d-models";
 import { riverGround } from "./scene3d-river";
+import { forestDepth } from "./map-grid";
 import { COLS, LAND_ROWS } from "./world";
 
 // The ground, hills and the forest around the clearing.
@@ -42,7 +43,7 @@ export function buildTerrain(
   while (trees.length < 520) {
     const x = -40 + random() * 96,
       z = -45 + random() * (bank + 44);
-    if (x > -3 && x < COLS + 3 && z > -4) continue;
+    if (x > -forestDepth - 1 && x < COLS + forestDepth + 1 && z > -forestDepth - 1) continue;
     const n = trees.length;
     const broad = random() < 0.13;
     const variation = (0.85 + (n % 10) * 0.04) * (0.93 + (n % 5) * 0.045);

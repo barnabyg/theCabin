@@ -12,6 +12,7 @@ import {
   type Stock,
   type Point,
 } from "./world";
+import { forestDepth, plotTiles } from "./map-grid";
 import { Hearth } from "./night";
 import { hoursDone, workJobs } from "./work";
 import { scaledMinutes, type Rules } from "./rules";
@@ -46,9 +47,9 @@ export function placementOrigin(
   const { width, height } = planSize(kind, facing);
   const door = doorwayOffset(kind, facing);
   const clamp = (value: number, size: number, limit: number) =>
-    Math.min(Math.max(0, value), limit - size);
+    Math.min(Math.max(-forestDepth, value), limit - size);
   return {
-    x: clamp(pointer.x - door.x, width, COLS),
+    x: clamp(pointer.x - door.x, width, COLS + forestDepth),
     y: clamp(pointer.y - door.y, height, LAND_ROWS),
   };
 }
@@ -303,9 +304,10 @@ export function blockedSummary(blocked: string[]) {
 }
 
 export function obstructionAt(game: Homestead, tile: Point, own?: Cabin) {
+  const fixed = fixedObstruction(game, tile, own);
+  if (fixed) return fixed;
   const { timber, rawStone, looseStone, stock } = game.plot(tile);
   return (
-    fixedObstruction(game, tile, own) ??
     (timber && timberName(timber)) ??
     (rawStone ? "Raw rock" : looseStone ? "Gravel bar" : stock.stone ? "Loose stone" : null)
   );
@@ -335,13 +337,12 @@ export function nearestStorage(
 ): Point | undefined {
   const tiles = footprintTiles(origin, size);
   let best: { tile: Point; score: number } | undefined;
-  for (let y = 0; y < LAND_ROWS; y++)
-    for (let x = 0; x < COLS; x++) {
-      const tile = { x, y };
-      if (withinFootprint(origin, tile, size) || obstructionAt(game, tile)) continue;
-      const near = Math.min(...tiles.map((t) => distance(t, tile)));
-      const score = near * 100 + distance(game.position, tile);
-      if (!best || score < best.score) best = { tile, score };
-    }
+  for (const tile of plotTiles) {
+    if (!land(tile)) continue;
+    if (withinFootprint(origin, tile, size) || obstructionAt(game, tile)) continue;
+    const near = Math.min(...tiles.map((t) => distance(t, tile)));
+    const score = near * 100 + distance(game.position, tile);
+    if (!best || score < best.score) best = { tile, score };
+  }
   return best?.tile;
 }

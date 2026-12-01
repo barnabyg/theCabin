@@ -1,3 +1,4 @@
+import { land, plotIndex, plotTiles } from "./map-grid";
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
 import { pileSpot } from "./cabin-layout";
@@ -7,7 +8,7 @@ import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world"
 
 // The ground at the scale of a tile of about 2 m: grass and packed earth textures blended
 // by low-frequency noise so no repeat shows, worn earth where the settler walks and around
-// buildings, soft contact shadows under objects, and grass tufts and small clutter.
+// buildings, soft contact shadows under objects, and grass tufts.
 
 /** World units the ground map covers, and its resolution in pixels per unit. */
 const area = { x: -42, z: -47, width: 100, depth: 56, scale: 10 };
@@ -292,7 +293,7 @@ diffuseColor.rgb *= ground;`,
   if (full) material.defines = { FULL_DETAIL: "" };
   material.customProgramCacheKey = () => `cabin-ground-${full}`;
 
-  // --- Grass tufts and clutter ---------------------------------------------------------------
+  // --- Grass tufts ---------------------------------------------------------------
   const random = seeded(31);
   const tuftGeometry = (() => {
     const positions: number[] = [],
@@ -357,43 +358,11 @@ diffuseColor.rgb *= ground;`,
   }
   scene.add(tufts);
 
-  const pebbleSpots: Tuft[] = [];
-  if (full) scatter(-5, -5, COLS + 5, LAND_ROWS - 0.15, 520, pebbleSpots);
-  const pebbleGeometry = new THREE.IcosahedronGeometry(0.022, 0)
-    .scale(1, 0.55, 0.8)
-    .translate(0, 0.004, 0);
-  const pebbles = new THREE.InstancedMesh(
-    pebbleGeometry,
-    new THREE.MeshLambertMaterial({ color: 0x9a978a, flatShading: true }),
-    pebbleSpots.length,
-  );
-  const twigSpots: Tuft[] = [];
-  if (full) scatter(-5, -5, COLS + 5, LAND_ROWS - 0.15, 220, twigSpots);
-  const twigs = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.11, 0.008, 0.008).translate(0, 0.004, 0),
-    new THREE.MeshLambertMaterial({ color: 0x6d553d }),
-    twigSpots.length,
-  );
   const matrix = new THREE.Matrix4(),
     rotation = new THREE.Quaternion(),
     up = new THREE.Vector3(0, 1, 0),
     position = new THREE.Vector3(),
     scale = new THREE.Vector3();
-  for (const [mesh, spots] of [
-    [pebbles, pebbleSpots],
-    [twigs, twigSpots],
-  ] as const) {
-    for (const [i, spot] of spots.entries()) {
-      rotation.setFromAxisAngle(up, spot.turn);
-      matrix.compose(position.set(spot.x, 0, spot.z), rotation, scale.setScalar(spot.scale));
-      mesh.setMatrixAt(i, matrix);
-      tint.setScalar(0.75 + random() * 0.45);
-      mesh.setColorAt(i, tint);
-    }
-    mesh.receiveShadow = true;
-    if (spots.length) scene.add(mesh);
-  }
-
   // --- The ground map: worn earth in red, contact shadow in green ------------------------------
   const px = (x: number) => (x - area.x) * area.scale,
     pz = (z: number) => (z - area.z) * area.scale;
@@ -428,20 +397,20 @@ diffuseColor.rgb *= ground;`,
   // Tiles the settler has walked, wearing a path as the days go by.
   const wear = new Map<number, number>();
   let from: Point | undefined;
-  const key = (p: Point) => p.y * COLS + p.x;
   function walked(game: Homestead) {
     const to = game.position;
     if (from && from.x === to.x && from.y === to.y) return false;
     const steps = from ? walkRoute(from, to) : [to];
-    for (const step of steps) wear.set(key(step), Math.min(1, (wear.get(key(step)) ?? 0) + 0.14));
+    for (const step of steps)
+      wear.set(plotIndex(step), Math.min(1, (wear.get(plotIndex(step)) ?? 0) + 0.14));
     from = { ...to };
     return true;
   }
 
   let painted = "";
   let hidden = 0;
-  const tileWear = new Float32Array(COLS * LAND_ROWS);
-  const blocked = new Uint8Array(COLS * LAND_ROWS);
+  const tileWear = new Float32Array(plotTiles.length);
+  const blocked = new Uint8Array(plotTiles.length);
   /** Repaint wear and contact shadows, and thin the tufts, when the clearing changes. */
   function update(game: Homestead) {
     const moved = walked(game);
@@ -464,15 +433,15 @@ diffuseColor.rgb *= ground;`,
     tileWear.fill(0);
     blocked.fill(0);
     for (const [k, amount] of wear) {
-      const x = k % COLS,
-        y = Math.floor(k / COLS);
+      const x = plotTiles[k].x,
+        y = plotTiles[k].y;
       tileWear[k] = amount;
       shadow(ctx, x + 0.5, y + 0.5, 0.62, Math.min(0.9, amount * 1.1), "255,0,0");
     }
     for (const cabin of game.cabins) {
       const { x, y } = cabin.origin;
       const { width, height } = cabin.size;
-      for (const tile of footprintTiles(cabin.origin, cabin.size)) blocked[key(tile)] = 1;
+      for (const tile of footprintTiles(cabin.origin, cabin.size)) blocked[plotIndex(tile)] = 1;
       if (!cabin.stage) {
         softRect(x, y, width, height, 0.15, "rgba(255,0,0,.35)");
         continue;
@@ -481,11 +450,11 @@ diffuseColor.rgb *= ground;`,
       softRect(x + 0.05, y + 0.05, width - 0.1, height - 0.1, 0.12, "rgba(0,255,0,.55)");
       const [lx, , lz] = pileSpot(cabin, "logs");
       shadow(ctx, lx, lz, 0.9, 0.7, "255,0,0");
-      for (const tile of footprintTiles(cabin.origin, cabin.size)) tileWear[key(tile)] = 1;
+      for (const tile of footprintTiles(cabin.origin, cabin.size)) tileWear[plotIndex(tile)] = 1;
     }
     for (const [i, plot] of game.plots.entries()) {
-      const x = (i % COLS) + 0.5,
-        z = Math.floor(i / COLS) + 0.5;
+      const x = plotTiles[i].x + 0.5,
+        z = plotTiles[i].y + 0.5;
       if (plot.timber === "Tree") shadow(ctx, x, z + 0.22, 0.5, 0.55);
       if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, z, 0.32, 0.5);
       if (plot.timber === "Felled") shadow(ctx, x + 0.55, z - 0.07, 0.3, 0.4);
@@ -512,8 +481,9 @@ diffuseColor.rgb *= ground;`,
     hidden = 0;
     for (const [i, spot] of tuftSpots.entries()) {
       let s = spot.scale;
-      if (spot.x >= 0 && spot.x < COLS && spot.z >= 0 && spot.z < LAND_ROWS) {
-        const k = Math.floor(spot.z) * COLS + Math.floor(spot.x);
+      const tile = { x: Math.floor(spot.x), y: Math.floor(spot.z) };
+      if (land(tile)) {
+        const k = plotIndex(tile);
         const cx = spot.x - Math.floor(spot.x) - 0.5,
           cz = spot.z - Math.floor(spot.z) - 0.5;
         if (blocked[k] === 1 || (blocked[k] === 2 && Math.hypot(cx, cz) < 0.32)) s = 0;
@@ -542,7 +512,6 @@ diffuseColor.rgb *= ground;`,
     tuftMaterial.color.setHex(params.tuft);
     tufts.visible = params.tuftHeight > 0;
     tufts.scale.y = Math.max(0.01, params.tuftHeight);
-    pebbles.visible = twigs.visible = params.snow < 0.9;
   }
 
   return {
@@ -566,7 +535,6 @@ diffuseColor.rgb *= ground;`,
       groundMap: `${mapCanvas.width}x${mapCanvas.height}`,
       tufts: tuftSpots.length,
       hiddenTufts: hidden,
-      clutter: pebbleSpots.length + twigSpots.length,
       worn: [...wear.values()].filter((w) => w > 0).length,
     }),
   };

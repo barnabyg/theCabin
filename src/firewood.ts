@@ -1,4 +1,5 @@
-import { COLS, stepMinutes, type Homestead, type Job, type Stock } from "./world";
+import { plotTiles } from "./map-grid";
+import { stepMinutes, type Homestead, type Job, type Stock } from "./world";
 
 export const ordinaryNightFuel = 1;
 
@@ -10,7 +11,7 @@ export function fuelCoverage(pieces: number) {
 export function soakExposedFirewood(game: Homestead) {
   for (const [index, plot] of game.plots.entries()) {
     if (!plot.stock.firewood) continue;
-    const tile = { x: index % COLS, y: Math.floor(index / COLS) };
+    const tile = plotTiles[index];
     if (!game.cabins.some((cabin) => cabin.complete && cabin.contains(tile))) plot.stock.firewood--;
   }
 }

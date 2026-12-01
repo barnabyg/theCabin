@@ -103,7 +103,7 @@ test("keep the wooded footprint while clearing the tree, stump and stone", async
   await expect(page.getByText("Blueprint", { exact: true })).toBeVisible();
 });
 
-test("the cabin footprint stays on buildable land at every edge of the clearing", async ({
+test("the cabin footprint stays on buildable land at the river and across the edges of the clearing", async ({
   page,
 }) => {
   await page.goto("/?build=cabin");
@@ -111,11 +111,11 @@ test("the cabin footprint stays on buildable land at every edge of the clearing"
   await frameClearing(page);
   const menu = page.locator("#plan-menu");
   for (const [pointer, origin] of [
-    ["A1", "A1"],
-    ["P1", "N1"],
-    ["A7", "A6"],
-    ["P7", "N6"],
-    ["H1", "G1"],
+    ["A1", "Forest E5"],
+    ["P1", "Forest T5"],
+    ["A7", "Forest E11"],
+    ["P7", "O6"],
+    ["H1", "Forest L5"],
     ["H7", "G6"],
   ]) {
     await hoverTile(page, pointer);
