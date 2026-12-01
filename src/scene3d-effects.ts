@@ -187,18 +187,19 @@ export function startEffects3d(
     });
   }
 
-  function rise(target: Cabin | Outbuilding, now: number) {
+  function rise(target: Cabin | Outbuilding, now: number, minutes: number) {
     let model: ReturnType<typeof risingModel>;
     let hides: () => THREE.Object3D | undefined;
     if (target instanceof Cabin) {
       const inside = target.stage > 0 && target.contains(game.position);
-      const before = new Cabin(target.origin, target.facing);
+      const before = new Cabin(target.origin, target.facing, target.rules);
       before.stage = target.stage - 1;
+      before.worked = Math.max(0, before.stages[before.stage].minutes - minutes);
       before.hearth = target.hearth;
       const piles = target.unused("logs") || target.unused("stone") ? [cabinPiles3d(target)] : [];
       model = risingModel(
         [cabinModel3d(target, inside), ...piles],
-        before.stage ? [cabinModel3d(before, inside), ...piles] : piles,
+        [cabinModel3d(before, inside), ...piles],
       );
       hides = () => targets.cabinObject(target);
     } else {
@@ -258,7 +259,7 @@ export function startEffects3d(
       if (labour.kind === "split") chips(labour.tile, now);
       for (const [target, stage] of sites()) {
         const before = built.get(target);
-        if (before !== undefined && stage > before) rise(target, now);
+        if (before !== undefined && stage > before) rise(target, now, labour.minutes);
       }
     }
     record();

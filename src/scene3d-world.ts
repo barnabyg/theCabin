@@ -4,6 +4,7 @@ import { geometryOf, groundMark, marks } from "./scene3d-common";
 import { blobTexture } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import {
+  builtFoundationPieces,
   cabinModel3d,
   cabinPiles3d,
   campfire3d,
@@ -55,6 +56,8 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
   for (const material of ["logs", "stone"] as const)
     if (cabin.unused(material)) parts.push(`${material} piled ${cabin.unused(material)}`);
   if (!cabin.stage) {
+    const pieces = builtFoundationPieces(cabin);
+    if (pieces) parts.push(`foundation pieces ${pieces}`);
     const blocked = footprintTiles(cabin.origin, cabin.size).filter(
       (tile) => obstructionAt(game, tile, cabin) || game.plot(tile).stock.logs,
     );
@@ -147,7 +150,7 @@ export function startWorld3d(
     const group = new THREE.Group();
     const { x, y } = cabin.origin;
     const { width, height } = cabin.size;
-    const meshes = cabin.stage ? [cabinModel3d(cabin, inside)] : [];
+    const meshes = builtFoundationPieces(cabin) ? [cabinModel3d(cabin, inside)] : [];
     if (cabin.unused("logs") || cabin.unused("stone")) meshes.push(cabinPiles3d(cabin));
     const geometry = meshes.length ? geometryOf(meshes) : undefined;
     if (geometry) group.add(detailed(geometry));

@@ -1148,6 +1148,16 @@ export function cabinPiles3d(cabin: Cabin) {
   return mesh;
 }
 
+const floorPlanks = 14;
+const foundationPieces = 6 + 4 + floorPlanks; // Footing stones, sill logs and floorboards.
+
+/** Show the first stone as soon as work starts and the last board when the stage finishes. */
+export function builtFoundationPieces(cabin: Cabin) {
+  if (cabin.stage > 0) return foundationPieces;
+  if (!cabin.worked) return 0;
+  return Math.max(1, Math.floor((foundationPieces * cabin.worked) / cabin.stages[0].minutes));
+}
+
 /**
  * The cabin as built so far: footings, sills and floor, notched log walls with daubed
  * joints, a shingled roof with log gables, a plank door, a paned window and a stone
@@ -1163,9 +1173,10 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
   const w = footprint.width - 0.24,
     d = footprint.height - 0.26;
   const floor = 0.12;
-  if (!cabin.stage) return mesh;
+  let pieces = builtFoundationPieces(cabin);
   for (const dx of [0, w / 2 - 0.12, w - 0.24])
-    for (const dz of [0, d - 0.24])
+    for (const dz of [0, d - 0.24]) {
+      if (pieces-- <= 0) return mesh;
       rock3d(
         mesh,
         x + dx + 0.12,
@@ -1177,18 +1188,22 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
         seed + dx * 10 + dz * 3,
         0x9d9888,
       );
-  log3d(mesh, x - 0.04, z + 0.07, 0.04, w + 0.08, 0.04, true, seed + 1);
-  log3d(mesh, x - 0.04, z + d - 0.07, 0.04, w + 0.08, 0.04, true, seed + 2);
-  log3d(mesh, x + 0.075, z, 0.04, d, 0.04, false, seed + 3);
-  log3d(mesh, x + w - 0.075, z, 0.04, d, 0.04, false, seed + 4);
-  const planks = 14;
-  for (let i = 0; i < planks; i++)
+    }
+  for (const [i, sillZ] of [z + 0.07, z + d - 0.07].entries()) {
+    if (pieces-- <= 0) return mesh;
+    log3d(mesh, x - 0.04, sillZ, 0.04, w + 0.08, 0.04, true, seed + 1 + i);
+  }
+  for (const [i, sillX] of [x + 0.075, x + w - 0.075].entries()) {
+    if (pieces-- <= 0) return mesh;
+    log3d(mesh, sillX, z, 0.04, d, 0.04, false, seed + 3 + i);
+  }
+  for (let i = 0; i < pieces; i++)
     mesh.box(
       shade(0xb88755, 0.84 + random() * 0.3),
-      x + (i * w) / planks,
+      x + (i * w) / floorPlanks,
       z + 0.05,
       0.08,
-      w / planks - 0.01,
+      w / floorPlanks - 0.01,
       d - 0.1,
       floor - 0.08 + random() * 0.006,
     );

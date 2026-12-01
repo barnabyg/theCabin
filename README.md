@@ -193,6 +193,8 @@ A fresh First winter campaign builds to the realistic recipe. Making camp builds
 
 Each stage and outbuilding is worked an hour at a time or until dusk, and the hours done stay with it through rest and saving. The build bar, build menu, Field Notes and site labels show the realistic needs and hours. A save records the rules, so a realistic game resumes realistic without the switch. Saves without them, and every cabin or outbuilding begun under the quick recipe, stay quick. The map's 37 trees give 74 logs, so the cabin's 40 logs leave enough for firewood and outbuildings. Later tickets move the scenarios onto the realistic rules and then retire the quick recipe.
 
+With the first stage supplied, **Set footings and sills · Work 1 h** puts one hour toward the 22-hour stage. Footing stones appear first, followed by the sill logs and floorboards. The cabin guide shows how much work is left. At 22 hours the next step becomes **Raise wall posts**.
+
 To try it, open a fresh First winter campaign, choose **Build menu** and check that the Cabin card reads "Recipe · 40 logs, 20 stone · 267 h". Reserve the cabin at K4 and deliver a log: its label should read "Stage 1/5 · 1/4 logs · 0/6 stone".
 
 ## Verify

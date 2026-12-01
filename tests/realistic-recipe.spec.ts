@@ -7,12 +7,14 @@ import {
   editStoredSave,
   type Home,
   hoverTile,
+  objects,
   plotAt,
   readSave,
   reserveOpen,
   saves,
   selectTile,
   standAt,
+  startFromSave,
   walkTo,
 } from "./controls";
 
@@ -23,6 +25,26 @@ const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
 const siteLabel = (page: Page, code: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${code}"]`);
+
+test("each of the first two hours visibly advances the cabin footings", async ({ page }) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "K4");
+    home.cabins = [cabinRecord(0, { rules: "realistic", delivered: { logs: 4, stone: 6 } })];
+  });
+  const foundation = async () => (await objects(page)).find((item) => item.startsWith("K4 cabin"));
+  for (const hour of [1, 2]) {
+    await action(page, /^Set footings and sills · Work 1 h/);
+    await expect(siteLabel(page, "K4")).toHaveAttribute(
+      "data-text",
+      `Stage 1/5 · ${hour}:00/22:00 h`,
+    );
+    expect(await foundation()).toContain(`foundation pieces ${hour}`);
+    await expect(page.locator("#cabin-instruction")).toContainText(`${22 - hour}:00 h`);
+  }
+  await action(page, saves.winter.button);
+  await page.reload();
+  expect(await foundation()).toContain("foundation pieces 2");
+});
 
 /** Save the spring day, rewrite the save and reload the page at `url`. */
 async function editSave(page: Page, edit: (save: Home) => void, url = "/?scenario=harvest") {
