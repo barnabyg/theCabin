@@ -23,7 +23,15 @@ import {
   timeOfDay,
   winterAlmanac,
 } from "./calendar";
-import { BuildStage, ClearArea, Haul, TimberWork, WorkUntilDone, type WorkOrder } from "./haul";
+import {
+  BuildStage,
+  ClearArea,
+  Haul,
+  nearestShelter,
+  TimberWork,
+  WorkUntilDone,
+  type WorkOrder,
+} from "./haul";
 import { nextCabinStep } from "./cabin-guide";
 import {
   type Cabin,
@@ -446,17 +454,25 @@ function takeAction(job: Job) {
   return true;
 }
 
+function workDaylight() {
+  if (campaign) return campaign.workDaylight;
+  const shelter = nearestShelter(game, game.position);
+  const walk = shelter ? distance(game.position, shelter.tile) * game.pace : 0;
+  return Math.max(0, game.daylight - walk);
+}
+
 // Every job the actions panel offers for the selected tile.
 function tileJobs() {
   const p = game.selected,
     plot = game.plot(p),
     here = !distance(game.position, p);
-  const jobs = game.jobs();
+  const budget = workDaylight();
+  const jobs = game.jobs(budget);
   if (here && growingSeason) jobs.push(...springJobs(game, growingSeason, market?.sowingOpen));
   if (here && campaign) jobs.push(...storeDrinkingWater(game));
   if (here && trader) jobs.push(...trader.jobs());
   if (here && plot.site && plot.site.kind !== "Garden")
-    jobs.push(...buildingJobs(plot.site, game.load, game.daylight));
+    jobs.push(...buildingJobs(plot.site, game.load, budget));
   return jobs;
 }
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
@@ -658,7 +674,7 @@ function renderCabinGuide() {
     };
     return;
   }
-  const { note, job } = nextCabinStep(game, cabin);
+  const { note, job } = nextCabinStep(game, cabin, workDaylight());
   const shortDay = job && job.minutes > game.daylight;
   element("cabin-instruction").textContent = shortDay
     ? `${note} This step needs ${job.minutes} minutes of daylight. You have ${game.daylight} left.`

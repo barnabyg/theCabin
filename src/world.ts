@@ -388,13 +388,13 @@ export class Homestead {
       },
     };
   }
-  jobs(): Job[] {
+  jobs(workDaylight: number): Job[] {
     const p = this.selected,
       tile = this.plot(p),
       here = distance(this.position, p) === 0;
     if (!here) return [this.walkJob(p)];
     const jobs: Job[] = [];
-    jobs.push(...timberJobs(tile, this.daylight));
+    jobs.push(...timberJobs(tile, workDaylight));
     const quarry = pickaxeJob(tile);
     if (quarry) jobs.push(quarry);
     const gather = gatherStoneJob(tile);
@@ -404,7 +404,7 @@ export class Homestead {
     const unload = this.setDownJob();
     if (unload) jobs.push(unload);
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
-    if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
+    if (plan) jobs.push(...plan.jobs(this.load, workDaylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
     jobs.push(...tentJobs(this));
     jobs.push(...splitJobs(this.load, tile.stock));
