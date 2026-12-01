@@ -81,6 +81,12 @@ export function renderCampaign(
   element("seeds").textContent = `${spring.seeds.turnip} turnip · ${spring.seeds.squash} squash`;
   element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
   if (!campaign.ended) {
+    if (campaign.dawnNote) paragraph(box, campaign.dawnNote);
+    if (spring.day < winterDay)
+      paragraph(
+        box,
+        "For a full day tomorrow, sleep in your tent or cabin beside a lit fire. Each lit fire burns 1 firewood tonight.",
+      );
     const { meals, drinks } = pantryReserves(game);
     paragraph(
       box,
