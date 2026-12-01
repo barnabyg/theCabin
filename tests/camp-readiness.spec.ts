@@ -38,6 +38,23 @@ test("builders return to a provisioned tent for three nights and pause before th
   await expect(page.locator("#calendar")).toContainText("Autumn · Day 5 ");
 });
 
+test("camp readiness accounts for the road home before counting distant supplies", async ({
+  page,
+}) => {
+  await openWinter(page, ({ market: { homestead: home } }) => {
+    standAt(home, "P6");
+    home.daylight = 40;
+    home.tent = { pitched: at("G6"), campfire: { fuel: 3, lit: true } };
+    Object.assign(plotAt(home, "G6").stock, { food: 3, water: 3 });
+  });
+  await expect(page.locator("#night")).toContainText("3 prepared nights");
+  page.once("dialog", (dialog) => dialog.accept());
+  await action(page, /^Walk to town/);
+  await expect(page.getByRole("button", { name: /^Walk home/ })).toBeDisabled();
+  await expect(page.locator("#night")).toContainText("0 prepared nights here tonight");
+  await expect(page.locator("#night")).toContainText("takes 39 min. Only 10 min");
+});
+
 test("the last prepared tent night ends at winter even with autumn supplies left", async ({
   page,
 }) => {

@@ -1,7 +1,7 @@
 import { autumnRainDay, finalDay, fuelOn, winterDay, type Campaign } from "./campaign";
 import { firewoodExposed } from "./firewood";
 import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
-import { coordinate, type Homestead } from "./world";
+import { coordinate, distance, type Homestead } from "./world";
 
 /** Project the same burns and outdoor storage loss as rest, without spending the player's fuel. */
 function heatedNights(game: Homestead, shelter: Shelter, day: number, end: number) {
@@ -25,9 +25,15 @@ export function campReadiness(campaign: Campaign) {
   const { game, spring } = campaign.market;
   const place = campaign.shelter ? undefined : campaign.returnShelter(game.position);
   const shelter = campaign.shelter ?? place?.shelter;
-  const location = place
-    ? `${campaign.market.inTown ? "Walk home. " : ""}Return to the ${isTent(shelter) ? "tent" : "cabin"} at ${coordinate(place.tile)} before resting. `
-    : "";
+  let location = "";
+  if (place) {
+    const name = `the ${isTent(shelter) ? "tent" : "cabin"} at ${coordinate(place.tile)}`;
+    const road = campaign.market.inTown ? campaign.market.roadMinutes : 0;
+    const travel = road + distance(game.position, place.tile) * game.pace;
+    if (travel > game.daylight)
+      return `Camp readiness · 0 prepared nights here tonight. Reaching ${name} takes ${travel} min. Only ${game.daylight} min of daylight remain.`;
+    location = `${campaign.market.inTown ? "Walk home. " : ""}Return to ${name} before resting. `;
+  }
   const { meals, drinks } = campaign.overnightRations(shelter);
   const supplies = `${meals} ${meals === 1 ? "meal" : "meals"} · ${drinks} ${drinks === 1 ? "drink" : "drinks"}`;
   if (!shelter)
