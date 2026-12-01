@@ -407,6 +407,7 @@ export function startScene3d(
         moved();
       },
       objects: world.objects,
+      cabinVertexCount: world.cabinVertexCount,
       river: river.hook,
       ghost: ghost.describe,
       hearth: effects.hearthGlow,

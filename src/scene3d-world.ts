@@ -53,6 +53,7 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
   const parts = [`cabin ${cabin.facing} stage ${cabin.stage}`];
   if (cabin.complete && cabin.hearth.lit) parts.push("lit");
   if (inside) parts.push("cutaway");
+  if (cabin.stage > 0 && cabin.worked) parts.push(cabin.stageWork);
   for (const material of ["logs", "stone"] as const)
     if (cabin.unused(material)) parts.push(`${material} piled ${cabin.unused(material)}`);
   if (!cabin.stage) {
@@ -386,6 +387,8 @@ export function startWorld3d(
   return {
     plotObject: (index: number) => plots.get(index)?.object,
     cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,
+    cabinVertexCount: (index: number) =>
+      cabins.get(index)?.geometry?.getAttribute("position").count ?? 0,
     setLook,
     pickables,
     sync,

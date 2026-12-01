@@ -61,6 +61,7 @@ interface Hook {
   camera(): Framing;
   setCamera(framing: Partial<Framing>): void;
   objects(): string[];
+  cabinVertexCount(index: number): number;
   ghost(): string;
   hearth(): number[];
   look(): SceneLook;
@@ -91,6 +92,8 @@ export const setCamera = (page: Page, framing: Partial<Framing>) =>
 /** What the scene shows, such as "G6 settler" or "K4 cabin south stage 1". */
 export const objects = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.objects());
+export const cabinVertexCount = (page: Page, index = 0) =>
+  page.evaluate((i) => (window as unknown as Scene).__cabin3d.cabinVertexCount(i), index);
 /** The placement ghost, such as "K4 Cabin south allowed", or "" when none shows. */
 export const ghost = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.ghost());
