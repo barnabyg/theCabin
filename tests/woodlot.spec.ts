@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   at,
   cabinRecord,
@@ -68,14 +69,13 @@ test("gather river stone on the gravel bar, one at a time until it runs out", as
 });
 
 test("a saved spring day keeps felled woodlot trees and gathered stone", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await walkTo(page, "N1");
   await fellTree(page);
   await walkTo(page, "M7");
   await action(page, /^Gather river stone/);
   await action(page, /^Save spring day/);
-  await page.goto("/");
-  await page.getByRole("link", { name: "Resume First harvest" }).click();
+  await page.goto("/?scenario=harvest");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "M7");
   await expect(page.locator("#inspect")).toContainText("Gravel bar · 3 loose stone");
   await expect(page.locator("#inspect")).toContainText("On the ground · 1 stone");
@@ -134,8 +134,7 @@ test.describe("a save from before the woodlot", () => {
     },
   });
   test("gets the woodlot and gravel bar untouched", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await page.goto("/?scenario=harvest");
     await expect(page.locator("#calendar")).toContainText("Day 2");
     await expect.poll(() => shown(page, "K1")).toBe("K1 tree");
     for (const code of woodlot) expect(await shown(page, code)).toBe(`${code} tree`);

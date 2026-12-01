@@ -22,7 +22,7 @@ test("Making camp stops a timber order an hour before dark, without starting the
 }) => {
   const evening = "Evening · The work order stops an hour before dark. Make ready for the night.";
   await pausedClock(page);
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   // Pitch the tent at G6, then fell D4 and split one of its logs at camp, so the five-hour stump
   // no longer fits the day.
   await action(page, /^Pitch tent/);

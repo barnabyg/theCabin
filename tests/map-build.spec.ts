@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   cameraOf,
   ghost,
@@ -93,7 +94,7 @@ test("reserves and clears the wooded site, then hands over to the cabin guide", 
 });
 
 test("places an outbuilding with its own ghost and progress label", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await action(page, /^Well$/);
   await hoverTile(page, "H6");

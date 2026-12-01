@@ -5,7 +5,7 @@ import { gardenNotes, springJobs } from "./garden";
 import { buildingNotes, buildingJobs } from "./outbuilding";
 import { springBuildMenu } from "./spring-build";
 import { buildChoices, cardReason, startBuildBar, type PlanKind } from "./build-bar";
-import { openScenario, renderSpring, nextSpringDay } from "./spring-panel";
+import { openSavedHarvest, renderSpring, nextSpringDay } from "./spring-panel";
 import { harvestProgress, springDays } from "./spring";
 import { renderNight } from "./night-panel";
 import type { Shelter } from "./night";
@@ -67,9 +67,14 @@ import { requestedRules } from "./rules";
 import { hoursDone } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
-const session = openScenario();
+const params = new URLSearchParams(location.search);
+const scenario = params.get("scenario");
+const session = scenario === "harvest" ? openSavedHarvest() : undefined;
+const cabinTest = params.get("build") === "cabin";
+const makingCamp = scenario === "camp" || scenario === "night" || (!scenario && cabinTest);
+element("camp-link").hidden = makingCamp;
 const market = openMarket();
-const winter = openCampaign();
+const winter = openCampaign(!makingCamp && !market && !session);
 const campaign = winter?.campaign;
 const trader = campaign?.market ?? market;
 const spring = campaign?.market.spring ?? session?.spring;
@@ -82,17 +87,15 @@ const almanac = campaign
       ? harvestAlmanac
       : nightAlmanac;
 const game = trader?.game ?? session?.game ?? freshHomestead();
-// Making camp is the scenario none of the others claims, including the old One cold night
-// address. It is about the tent and campfire, so it offers no buildings. `?build=cabin` is a
-// test path that keeps its 1 November clearing but offers the quick cabin, as One cold night did.
-const makingCamp = !session && !market && !winter;
-const buildOffered = !makingCamp || new URLSearchParams(location.search).get("build") === "cabin";
-if (makingCamp && !game.night)
+const buildOffered = !makingCamp || cabinTest;
+if (makingCamp) {
+  document.title = "The Cabin · Making camp";
+  element("scenario-title").textContent = "Making camp";
+  element("calendar").textContent = "TUTORIAL · ONE DAY";
+  element("objective").textContent =
+    "Pitch the tent, lay in firewood and keep the campfire burning until dawn.";
   game.message = "Daybreak, 1 November. Make camp and lay in firewood before nightfall.";
-// A fresh First harvest builds to the realistic recipe. `?rules=realistic` or `?rules=quick`
-// sets the recipe for new buildings in any scenario; without it, a resumed game keeps the rules
-// it was saved with. Buildings already begun always keep theirs.
-if (session && !session.game) game.rules = "realistic";
+}
 const rules = requestedRules(location.search);
 if (rules) game.rules = rules;
 // A fresh clearing starts at sunrise on the scenario's first date.

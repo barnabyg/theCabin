@@ -13,7 +13,9 @@ test.use({
 
 test("resume older harvest and market saves with their original goods", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Resume First harvest" }).click();
+  await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /harvest/i })).toHaveCount(0);
+  await page.goto("/?scenario=harvest");
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
   await expect(page.locator("#load")).toHaveText("2 stone (2/2)");
@@ -56,8 +58,7 @@ test.describe("a save from before logs were dragged", () => {
     },
   });
   test("keeps both carried logs until they are set down", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await page.goto("/?scenario=harvest");
     await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
     await expect(page.locator("#load")).toHaveText("2 logs (2/1)");
     await expect(page.locator("#inspect")).toContainText("3 min per step");
@@ -79,8 +80,7 @@ test.describe("a pack already holding food", () => {
     },
   });
   test("has no room for a log", async ({ page }) => {
-    await page.goto("/");
-    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await page.goto("/?scenario=harvest");
     await expect(page.locator("#load")).toHaveText("1 food (1/2)");
     await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeDisabled();
     await action(page, /^Set down load/);
@@ -109,8 +109,7 @@ for (const [stage, logs, nextStage] of [
       },
     });
     test("keeps delivered timber, completes the cabin and reopens", async ({ page, context }) => {
-      await page.goto("/");
-      await page.getByRole("link", { name: "Resume First harvest" }).click();
+      await page.goto("/?scenario=harvest");
       await expect(page.locator("#inspect")).toContainText(`Delivered · ${logs} logs, 0 stone`);
       await expect(page.locator("#cabin-heading")).toHaveText(nextStage);
       const next = page.locator("#cabin-next");
@@ -119,8 +118,7 @@ for (const [stage, logs, nextStage] of [
       await action(page, /^Save spring day/);
       const reopened = await context.newPage();
       await page.close();
-      await reopened.goto("/");
-      await reopened.getByRole("link", { name: "Resume First harvest" }).click();
+      await reopened.goto("/?scenario=harvest");
       await expect(reopened.locator("#inspect")).toContainText("Stone hearth ready");
       await expect(reopened.locator("#inspect")).toContainText("Delivered · 4 logs, 2 stone");
     });
@@ -140,7 +138,6 @@ test.describe("a ten-day First winter save", () => {
   });
   test("maps onto the current calendar and keeps its quick cabin", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Resume First winter" }).click();
     // Old day 4 becomes 16 October, day 6 of the calendar that begins on 11 October, with the
     // whole day's daylight it had.
     await expect(page.locator("#calendar")).toHaveText(

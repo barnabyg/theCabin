@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, selectTile, walkTo, chooseBuilding } from "./controls";
+import { openLegacyHarvest, action, selectTile, walkTo, chooseBuilding } from "./controls";
 
 async function sow(page: Page, tile: string, variety: "turnip" | "squash") {
   await action(page, /^Build menu/);
@@ -20,7 +20,7 @@ async function water(page: Page, tiles: string[]) {
 }
 
 test("an early squash bed resumes its variety and yields six portions", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await sow(page, "G6", "squash");
   await water(page, ["G6"]);
   await action(page, /^Save spring day/);
@@ -32,7 +32,7 @@ test("an early squash bed resumes its variety and yields six portions", async ({
 });
 
 test("a day-four sowing gives turnips time to mature before frost", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   for (let i = 0; i < 3; i++) await action(page, /^Rest until tomorrow/);
   await sow(page, "G6", "turnip");
   await sow(page, "H6", "squash");

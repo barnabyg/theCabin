@@ -1,5 +1,12 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, chooseBuilding, hoverTile, selectTile, walkTo } from "./controls";
+import {
+  openLegacyHarvest,
+  action,
+  chooseBuilding,
+  hoverTile,
+  selectTile,
+  walkTo,
+} from "./controls";
 
 test("finish a well after reopening with two of its four stone delivered", async ({
   baseURL,
@@ -9,7 +16,7 @@ test("finish a well after reopening with two of its four stone delivered", async
   let context = await launch();
   try {
     let page = context.pages()[0];
-    await page.goto("/?scenario=harvest&rules=quick");
+    await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
     await action(page, /^Build menu/);
     await expect(page.getByRole("button", { name: "Well", exact: true })).toBeVisible();
     await chooseBuilding(page, "Well");

@@ -56,7 +56,6 @@ test("autumn rain spoils loose fuel while covered firewood survives reopening an
     context = await launch();
     page = context.pages()[0];
     await page.goto("/");
-    await page.getByRole("link", { name: "Resume First winter" }).click();
     await expect(page.locator("#night")).toContainText("Rain tonight");
     await rest(page);
     await expect(page.locator("#inspect")).toContainText("3 firewood");

@@ -56,7 +56,7 @@ const shapes = (page: Page, xs: number[]) =>
   );
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 });
 

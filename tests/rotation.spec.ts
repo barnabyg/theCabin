@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   clickTile,
   hoverTile,
@@ -64,7 +65,7 @@ test("the Rotate button toggles the orientation", async ({ page }) => {
 });
 
 test("a turned cabin keeps its orientation through a save", async ({ page, context }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "L5");
   await action(page, /^Rotate/);
@@ -86,7 +87,7 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
 }) => {
   // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
   await pausedClock(page);
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
   await hoverTile(page, "E4");

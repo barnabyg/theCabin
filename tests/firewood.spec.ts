@@ -1,10 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { action, fellTree, plotAt, rewriteSave, selectTile, standAt } from "./controls";
+import {
+  openLegacyHarvest,
+  action,
+  fellTree,
+  plotAt,
+  rewriteSave,
+  selectTile,
+  standAt,
+} from "./controls";
 
 test("split the gathered timber a log at a time and haul the resulting firewood", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await selectTile(page, "D4");
   await page.getByRole("button", { name: /Walk here/ }).click();
   await fellTree(page);
@@ -35,7 +43,7 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
 });
 
 test("splitting never runs past dusk", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   // Stand at D4 on the save with one log and 100 minutes of daylight left.
   await rewriteSave(page, "harvest", (save) => {
     save.daylight = 100;

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   editStoredSave,
   fellTree,
@@ -76,7 +77,7 @@ test("a lit campfire keeps the settler warm through an autumn night in the tent"
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await action(page, pitch);
   await action(page, /^Build campfire/);
   await firewoodAtCamp(page);
@@ -99,7 +100,7 @@ test("a lit campfire keeps the settler warm through an autumn night in the tent"
 });
 
 test("without a campfire the autumn night drives the settler from the tent", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await action(page, pitch);
   await expect(night(page)).toContainText("Build a campfire beside the tent");
   await action(page, /^Wait for nightfall/);
@@ -121,7 +122,7 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
     selected: camp,
     tent: { pitched: camp, campfire: { fuel: 6, lit: true } },
   });
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await page.evaluate(
     (v) => localStorage.setItem("the-cabin.first-winter", v),
     JSON.stringify(day),
@@ -142,7 +143,7 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
 test("the pitched tent and campfire are saved, and older saves have it packed", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, pitch);
   await action(page, /^Build campfire/);
   await action(page, /^Save spring day/);

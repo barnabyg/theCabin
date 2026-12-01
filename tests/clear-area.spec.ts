@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   objects,
   pausedClock,
@@ -64,7 +65,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
 test("save a loaded clearing trip and resume after an overnight rest", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
@@ -123,7 +124,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
 async function shortHarvestDay(page: Page, daylight: number) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/);
   await rewriteSave(page, "harvest", (save) => {
     save.daylight = daylight;
@@ -176,7 +177,7 @@ test("a clearing order pauses with a reason when the next felling does not fit b
 
 test("reserve and clear gathers the gravel bar's stone into storage", async ({ page }) => {
   await pausedClock(page);
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Mark storage area/); // G6, where the settler starts
   // Leave one stone on each bar tile under the footprint at L6, through the save.
   await rewriteSave(page, "harvest", (save) => {

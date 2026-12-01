@@ -9,7 +9,8 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
   try {
     let page = browser.pages()[0];
     await page.goto("/");
-    await page.getByRole("link", { name: "First winter" }).click({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /harvest/i })).toHaveCount(0);
     await expect(page.locator("#objective")).toContainText("thaw");
     await expect(page.locator("#purse")).toHaveText("4 coins");
     await expect(page.locator("#seeds")).toContainText("0 turnip");
@@ -26,7 +27,6 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
     browser = await launch();
     page = browser.pages()[0];
     await page.goto("/");
-    await page.getByRole("link", { name: "Resume First winter" }).click();
     await expect(page.getByRole("status")).toHaveText("First winter resumed.");
     await expect(page.locator("#inspect")).toContainText("Turnip · 0/45 growing days");
     await expect(page.locator("#calendar")).toContainText("Day 1");

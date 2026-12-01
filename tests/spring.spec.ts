@@ -1,18 +1,11 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, chooseBuilding, selectTile, walkTo } from "./controls";
+import { openLegacyHarvest, action, chooseBuilding, selectTile, walkTo } from "./controls";
 
-test("restart after frost when browser storage is disabled", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "localStorage", {
-      get() {
-        throw new DOMException("Storage disabled", "SecurityError");
-      },
-    });
-  });
-  await page.goto("/?scenario=harvest&rules=quick");
-  for (let i = 0; i < 6; i++) await action(page, /^Rest until tomorrow/);
-  await action(page, /^Start a fresh spring/);
-  await expect(page.locator("#calendar")).toContainText("Day 1");
+test("the retired harvest address opens First winter without a saved spring", async ({ page }) => {
+  await page.goto("/?scenario=harvest");
+  await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build menu" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /harvest/i })).toHaveCount(0);
 });
 
 test("resume First harvest on the same day with the load and the well's work intact", async ({
@@ -23,14 +16,13 @@ test("resume First harvest on the same day with the load and the well's work int
   let context = await launch();
   try {
     let page = context.pages()[0];
-    await page.goto("/");
-    await page.getByRole("link", { name: "First harvest" }).click();
+    await openLegacyHarvest(page);
     await expect(page.getByRole("heading", { name: "First harvest" })).toBeVisible();
     await expect(page.locator("#seeds")).toContainText("2 turnip");
     await expect(page.locator("#night")).toContainText(
       "Well · Unfinished · Pantry · Unfinished · Stored · 0 portions",
     );
-    // A fresh First harvest builds its well to the realistic recipe.
+    // This saved run uses the realistic well recipe.
     await action(page, /^Build menu/);
     await chooseBuilding(page, "Well");
     await selectTile(page, "H6");
@@ -51,8 +43,7 @@ test("resume First harvest on the same day with the load and the well's work int
     await context.close();
     context = await launch();
     page = context.pages()[0];
-    await page.goto("/");
-    await page.getByRole("link", { name: "Resume First harvest" }).click();
+    await page.goto("/?scenario=harvest");
     await expect(page.locator("#calendar")).toContainText("Day 2");
     await expect(page.locator("#clock")).toHaveText(clock);
     await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "E5");
@@ -64,7 +55,9 @@ test("resume First harvest on the same day with the load and the well's work int
     await expect(page.getByText(/Frost arrived with no harvest in the pantry/)).toBeVisible();
     await expect(page.locator("#night")).toContainText("The pantry was unfinished at frost.");
     await expect(page.locator("#night")).toContainText("The well was unfinished at frost.");
-    await action(page, /^Start a fresh spring/);
+    page.once("dialog", (dialog) => dialog.accept());
+    await action(page, /^Discard spring save/);
+    await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
     await expect(page.locator("#calendar")).toContainText("Day 1");
     await expect(page.locator("#load")).toContainText("Empty");
   } finally {

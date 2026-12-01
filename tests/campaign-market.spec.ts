@@ -33,7 +33,6 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
     browser = await launch();
     page = browser.pages()[0];
     await page.goto("/");
-    await page.getByRole("link", { name: "Resume First winter" }).click();
     await expect(page.locator("#purse")).toHaveText("2 coins");
     await expect(page.locator("#load")).toHaveText("1 food (1/2)");
     await expect(page.locator("#town")).toContainText("23 food portions in stock");

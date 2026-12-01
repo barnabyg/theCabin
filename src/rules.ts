@@ -1,8 +1,6 @@
 // Building rules: which recipe a game builds its cabin and outbuildings to.
 // "quick" is the short recipe the scenarios used first. "realistic" follows the lone-settler
-// research (docs/research/lone-settler-labour.md): weeks of work for one settler. Scenarios
-// switch to the realistic rules one by one (First harvest starts realistic); the quick rules
-// then go.
+// research (docs/research/lone-settler-labour.md): weeks of work for one settler in First winter.
 
 export type Rules = "quick" | "realistic";
 

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   clickTile,
   fellTree,
@@ -146,7 +147,7 @@ test("an outbuilding site shows its delivered stone and rises when finished", as
   // This test watches the animation, so it opts out of the suite's reduced motion.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await pausedClock(page);
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await action(page, /^Well$/);
   await selectTile(page, "H6");

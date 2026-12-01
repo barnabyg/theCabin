@@ -642,6 +642,27 @@ aside {
     display: none;
   }
 }
+/* Fit the campaign overview and its four actions beside the map on short desktop screens. */
+@media (min-width: 821px) and (max-height: 800px) {
+  .winter-campaign main {
+    --panel-width: clamp(300px, 32vw, 400px);
+  }
+  .winter-campaign .panel-stack .card {
+    padding: 12px;
+  }
+  .winter-campaign #night:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .winter-campaign #night :is(p, h2) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .winter-campaign #night button {
+    margin: 0;
+  }
+}
 /* Narrow windows scroll the page and stack the panels below the map. */
 @media (max-width: 820px) {
   body {

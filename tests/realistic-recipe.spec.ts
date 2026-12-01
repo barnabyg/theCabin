@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   cabinRecord,
   chooseBuilding,
@@ -39,7 +40,7 @@ const pack = (logs: number, stone: number) => ({
 });
 
 test("the build bar and cabin menu show the realistic recipe", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=realistic");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
   await action(page, /^Build menu/);
   await expect(card(page, "Cabin")).toContainText("Recipe · 40 logs, 20 stone · 267 h");
   await expect(card(page, "Cabin")).toContainText("In pack · logs 0/40 · stone 0/20");
@@ -56,7 +57,7 @@ test("the build bar and cabin menu show the realistic recipe", async ({ page }) 
 test("a realistic cabin takes deliveries, keeps stage hours across a rest and resumes realistic", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest&rules=realistic");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
   await reserveOpen(page);
   // Carry one log to the blueprint and deliver it.
   await editSave(page, (save) => {
@@ -103,7 +104,7 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
 });
 
 test("a realistic well is built in hours of resumable work", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=realistic");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
   await hoverTile(page, "H6");
@@ -128,7 +129,7 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
 test("a cabin begun under the quick recipe stays quick under the realistic switch", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest");
+  await openLegacyHarvest(page);
   await editSave(
     page,
     (save) => {

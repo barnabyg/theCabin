@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, fellTree, rewriteSave, walkTo } from "./controls";
+import { openLegacyHarvest, action, fellTree, rewriteSave, walkTo } from "./controls";
 
 const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
@@ -33,7 +33,7 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
 });
 
 test("choosing a card enters placement and choosing it again leaves", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
   for (const kind of ["Cabin", "Garden", "Well", "Pantry"])
@@ -73,7 +73,7 @@ test("the first winter adds the realistic covered woodpile card", async ({ page 
 });
 
 test("a card that cannot start says why", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await rewriteSave(page, "harvest", (save) => {
     save.daylight = 3;
   });

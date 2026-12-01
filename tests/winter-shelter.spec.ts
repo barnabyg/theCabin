@@ -8,8 +8,6 @@ for (const site of ["open ground", "wooded ground"]) {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    await page.getByRole("link", { name: "First winter" }).click();
-    // Wait for the new page so the next click does not land on the old one.
     await expect(page.locator("#objective")).toContainText("thaw");
     await action(page, /^Build menu$/);
     await chooseBuilding(page, "Cabin");

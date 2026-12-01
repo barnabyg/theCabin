@@ -1,47 +1,36 @@
 import { daylightOn, harvestAlmanac } from "./calendar";
-import { harvestProgress, Spring, springDays } from "./spring";
+import { harvestProgress, type Spring, springDays } from "./spring";
 import { growGardens } from "./garden";
 import { saveKey, resumeSpring, saveSpring } from "./spring-save";
 import { button, element, heading, paragraph, showMessage } from "./ui";
 import type { Homestead } from "./world";
 import type { WorkOrder } from "./haul";
 
-export function openScenario() {
-  const link = element("scenario-link");
-  const harvest = new URLSearchParams(location.search).get("scenario") === "harvest";
-  let saved: string | null = null;
+export function openSavedHarvest() {
+  let saved: string | null;
   try {
     saved = localStorage.getItem(saveKey);
   } catch {
-    // The player can still play with browser storage disabled.
-  }
-  if (!harvest) {
-    if (saved) link.textContent = "Resume First harvest";
     return;
   }
-  link.textContent = "Making camp";
-  link.setAttribute("href", location.pathname);
+  if (saved === null) return;
   document.title = "The Cabin · First harvest";
   element("scenario-title").textContent = "First harvest";
   element("objective").textContent =
     "Dig a well, build a pantry and store a harvest in it before frost.";
   for (const id of ["seed-label", "seeds"]) element(id).hidden = false;
-  if (saved) {
-    try {
-      return resumeSpring(saved);
-    } catch {
-      showMessage("This spring save could not be opened.");
-      const box = element("night");
-      paragraph(box, "Your spring save could not be opened in this build.");
-      button(box, "Discard save and start a fresh spring", restart);
-      element("build").hidden = true;
-      throw Error("Unreadable First harvest save");
-    }
+  try {
+    return resumeSpring(saved);
+  } catch {
+    const box = element("night");
+    paragraph(box, "Your spring save could not be opened in this build.");
+    button(box, "Discard spring save and return to First winter", discard);
+    element("build").hidden = true;
+    throw Error("Unreadable First harvest save");
   }
-  return { spring: new Spring(), game: undefined, haul: undefined };
 }
 
-function restart() {
+function discard() {
   try {
     localStorage.removeItem(saveKey);
   } catch (error) {
@@ -50,7 +39,7 @@ function restart() {
       return;
     }
   }
-  location.reload();
+  location.assign(location.pathname);
 }
 
 export function renderSpring(
@@ -98,8 +87,8 @@ export function renderSpring(
       showMessage("The browser could not save this spring day.");
     }
   });
-  button(box, "Start a fresh spring", () => {
-    if (spring.ended || window.confirm("Discard this spring run and its save?")) restart();
+  button(box, "Discard spring save and return to First winter", () => {
+    if (window.confirm("Discard this spring run and its save?")) discard();
   });
 }
 

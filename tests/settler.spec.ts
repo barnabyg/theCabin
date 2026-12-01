@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { selectTile } from "./controls";
 
 test("fell timber and drag a log, alone in the pack, to another tile", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByText("Making camp", { exact: true })).toBeVisible();
+  await page.goto("/?scenario=camp");
+  await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
   await expect(page.locator("#terrain canvas")).toBeVisible();
   await selectTile(page, "D4");
   await page.getByRole("button", { name: /Walk here/ }).click();
