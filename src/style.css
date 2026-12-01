@@ -665,7 +665,7 @@ aside {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
-  .winter-campaign #night :is(p, h2) {
+  .winter-campaign #night :is(p, h2, details) {
     grid-column: 1 / -1;
     margin: 0;
   }
