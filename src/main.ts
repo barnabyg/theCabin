@@ -73,7 +73,7 @@ import {
 } from "./world";
 import { gravel } from "./woodlot";
 import { requestedRules } from "./rules";
-import { hoursDone } from "./work";
+import { hoursDone, workBeforeRest } from "./work";
 import { road, trapline } from "./market";
 import { openMarket, renderMarket } from "./market-panel";
 const params = new URLSearchParams(location.search);
@@ -457,8 +457,8 @@ function takeAction(job: Job) {
 function workDaylight() {
   if (campaign) return campaign.workDaylight;
   const shelter = nearestShelter(game, game.position);
-  const walk = shelter ? distance(game.position, shelter.tile) * game.pace : 0;
-  return Math.max(0, game.daylight - walk);
+  if (!shelter) return game.daylight;
+  return workBeforeRest(game.daylight, distance(game.position, shelter.tile) * game.pace);
 }
 
 // Every job the actions panel offers for the selected tile.
@@ -497,7 +497,13 @@ function moveTo(p: Point) {
   );
   if (doable.length === 1) {
     const job = doable[0];
-    if (job.rightClick !== "never" && (!walk.minutes || job.rightClick !== "when-standing-here"))
+    // On arrival at camp, let the player choose how to spend the last minute.
+    const endsDayOnArrival = walk.minutes > 0 && game.shelter && job.minutes === game.daylight;
+    if (
+      !endsDayOnArrival &&
+      job.rightClick !== "never" &&
+      (!walk.minutes || job.rightClick !== "when-standing-here")
+    )
       takeAction(job);
   }
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
