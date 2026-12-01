@@ -78,6 +78,7 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
     clearingFacing: haul instanceof ClearArea && !haul.finished ? haul.facing : undefined,
     plots: game.plots,
     load: game.load,
+    toolPackTile: game.toolPackTile,
     cabins: game.cabins.map(({ origin, facing, rules, delivered, stage, worked, hearth }) => ({
       origin,
       facing,
@@ -242,6 +243,11 @@ export function restoreSpring(
   game.daylight = restoreDaylight(data, almanac);
   game.plots = data.plots.map((plot) => restorePlot(plot, growing));
   game.load = restoreStock(data.load);
+  if (data.toolPackTile !== undefined) {
+    if (!data.toolPackTile || !validPosition(data.toolPackTile))
+      throw Error("Invalid tool pack tile");
+    game.toolPackTile = { ...data.toolPackTile };
+  }
   if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {
     const facing = restoreFacing(record.facing);

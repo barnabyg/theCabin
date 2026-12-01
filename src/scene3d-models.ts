@@ -828,6 +828,15 @@ function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
+function waterPail(mesh: Mesh, x: number, z: number, floor: number) {
+  mesh.round(0x86613f, x, z, floor, 0.06, 0.07, 0.1, 10);
+  mesh.round(0x355e66, x, z, floor + 0.1, 0.068, 0.068, 0.004, 10);
+}
+
+function provisionsSack(mesh: Mesh, x: number, z: number, floor: number) {
+  mesh.round(0xb59a6a, x, z, floor, 0.075, 0.05, 0.13, 8);
+}
+
 /** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
 export function plotModel3d(plot: Plot, x: number, z: number, floor: number, seed: number) {
   const mesh = new Mesh();
@@ -840,6 +849,9 @@ export function plotModel3d(plot: Plot, x: number, z: number, floor: number, see
     rock3d(mesh, x, z, floor - 0.02, size * 0.85, size * 0.75, size * 0.7, seed * 19);
   }
   if (plot.stock.stone) stonePile3d(mesh, x, z, floor, 3, seed * 23);
+  if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
+  if (plot.stock.food) provisionsSack(mesh, x - 0.1, z + 0.31, floor);
+  if (plot.stock.fur) provisionsSack(mesh, x + 0.07, z + 0.33, floor);
   return siteModel3d(plot.site, x, z, seed, mesh);
 }
 
@@ -1414,6 +1426,45 @@ function cabinInterior(
 // --- The settler -------------------------------------------------------------------------------
 export type Pose = "idle" | "walk" | "carry" | "drag" | "chop" | "lift";
 
+/** Canvas pack with leather lashings, three long-handled tools and an iron cooking pot. */
+function toolPack3d(m: Mesh) {
+  m.box(0xa98150, -0.104, -0.07, 0, 0.208, 0.14, 0.19);
+  m.box(0xcaa673, -0.113, -0.083, 0.15, 0.226, 0.16, 0.06);
+  for (const x of [-0.076, 0.052]) m.box(0x503724, x, -0.086, 0.006, 0.024, 0.166, 0.208);
+  const wood = 0xa46f40,
+    iron = 0x626a70;
+  // The axe and pick heads stand above the pack. The spade rides blade up.
+  for (const [x, z, height] of [
+    [-0.09, 0.045, 0.32],
+    [0.065, 0.046, 0.35],
+    [0, -0.04, 0.27],
+  ])
+    m.round(wood, x, z, 0.02, 0.009, 0.01, height, 6);
+  m.box(iron, -0.145, 0.029, 0.29, 0.067, 0.032, 0.044);
+  m.box(0xb8baba, -0.154, 0.027, 0.28, 0.018, 0.036, 0.061);
+  m.face(iron, [
+    [-0.007, 0.338, 0.046],
+    [0.058, 0.374, 0.046],
+    [0.1, 0.37, 0.046],
+    [0.158, 0.34, 0.046],
+    [0.081, 0.356, 0.046],
+    [0.047, 0.355, 0.046],
+  ]);
+  m.face(0x8f989a, [
+    [-0.031, 0.269, -0.04],
+    [0.031, 0.269, -0.04],
+    [0.032, 0.312, -0.04],
+    [0, 0.337, -0.04],
+    [-0.032, 0.312, -0.04],
+  ]);
+  // A bright rim, dark interior and bail keep the pot readable at map scale.
+  m.round(0x475358, 0.13, -0.035, 0.045, 0.047, 0.065, 0.082, 10);
+  m.round(0xc4c7bf, 0.13, -0.035, 0.127, 0.068, 0.068, 0.009, 10);
+  m.round(0x313b3e, 0.13, -0.035, 0.136, 0.056, 0.056, 0.001, 10);
+  for (const x of [0.068, 0.184]) m.box(iron, x, -0.04, 0.12, 0.01, 0.01, 0.069);
+  m.box(iron, 0.068, -0.04, 0.181, 0.126, 0.01, 0.01);
+}
+
 /**
  * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
  * the figure can walk, carry a load, drag a log and swing an axe. Faces +z.
@@ -1450,6 +1501,11 @@ export function settlerRig() {
   const torso = new THREE.Group();
   torso.position.y = hipY;
   body.add(torso);
+  const packMount = new THREE.Group();
+  packMount.position.set(0, 0.025, -0.145);
+  torso.add(packMount);
+  const toolPack = part(toolPack3d);
+  packMount.add(toolPack);
   torso.add(
     part((m) => {
       m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
@@ -1510,11 +1566,8 @@ export function settlerRig() {
       for (let i = 0; i < 3; i++)
         log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
     }),
-    sack: part((m) => m.round(0xb59a6a, 0, 0.11, 0.07, 0.075, 0.05, 0.13, 8)),
-    water: part((m) => {
-      m.round(0x86613f, 0, 0.12, 0.08, 0.06, 0.07, 0.1, 10, 0);
-      m.round(0x355e66, 0, 0.12, 0.18, 0.068, 0.068, 0.004, 10);
-    }),
+    sack: part((m) => provisionsSack(m, 0, 0.11, 0.07)),
+    water: part((m) => waterPail(m, 0, 0.12, 0.08)),
   };
   for (const item of Object.values(carried)) {
     item.visible = false;
@@ -1564,5 +1617,5 @@ export function settlerRig() {
   function carry(material: keyof typeof carried | undefined) {
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;
   }
-  return { root, pose, carry };
+  return { root, pose, carry, toolPack, packMount };
 }

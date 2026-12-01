@@ -270,6 +270,8 @@ export class Homestead {
     this.message = "Cabin footprint reserved.";
   }
   load = freshStock();
+  /** Where the tool pack was set down. With no tile, the settler wears it. */
+  toolPackTile?: Point;
   daylight = 360;
   message = "Daybreak. Select a tile to inspect the clearing.";
   constructor() {
@@ -359,6 +361,7 @@ export class Homestead {
       run: () => {
         for (const material of materials) tile.stock[material] += this.load[material];
         this.load = freshStock();
+        this.toolPackTile ??= { ...this.position };
       },
     };
   }
@@ -375,7 +378,15 @@ export class Homestead {
     if (gather) jobs.push(gather);
     for (const material of materials)
       if (tile.stock[material]) jobs.push(pickup(this.load, tile.stock, material));
-    if (quantity(this.load)) jobs.push(this.setDownJob());
+    if (quantity(this.load) || !this.toolPackTile) jobs.push(this.setDownJob());
+    if (this.toolPackTile && !distance(p, this.toolPackTile))
+      jobs.push({
+        label: "Pick up tool pack",
+        minutes: minutes.transfer,
+        run: () => {
+          this.toolPackTile = undefined;
+        },
+      });
     const plan = this.cabins.find((cabin) => cabin.contains(this.position));
     if (plan) jobs.push(...plan.jobs(this.load, this.daylight, siteCleared(this, plan)));
     if (plan?.complete) jobs.push(...plan.hearth.tending(this.load, this.cabinStacks(plan), 1));
