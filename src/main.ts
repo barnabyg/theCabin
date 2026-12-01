@@ -183,7 +183,7 @@ function endWorkDay(order: WorkUntilDone) {
   if (scenarioEnded()) return;
   const dawn = campaign?.orderDawnStop();
   order.paused = !!dawn;
-  game.message = dawn ?? `Dawn · The work order carries on with ${order.title.toLowerCase()}.`;
+  game.message = dawn ?? `Morning · The work order carries on with ${order.title.toLowerCase()}.`;
 }
 function advanceHaul() {
   if (!haul) return;
