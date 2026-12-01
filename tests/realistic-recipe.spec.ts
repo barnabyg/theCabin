@@ -3,16 +3,20 @@ import {
   openLegacyHarvest,
   action,
   cabinRecord,
+  cabinStages,
+  cabinVertexCount,
   chooseBuilding,
   editStoredSave,
   type Home,
   hoverTile,
+  objects,
   plotAt,
   readSave,
   reserveOpen,
   saves,
   selectTile,
   standAt,
+  startFromSave,
   walkTo,
 } from "./controls";
 
@@ -23,6 +27,72 @@ const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
 const siteLabel = (page: Page, code: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${code}"]`);
+
+test("each of the first two hours visibly advances the cabin footings", async ({ page }) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "K4");
+    home.cabins = [cabinRecord(0, { rules: "realistic", delivered: { logs: 4, stone: 6 } })];
+  });
+  const foundation = async () => (await objects(page)).find((item) => item.startsWith("K4 cabin"));
+  for (const hour of [1, 2]) {
+    await action(page, /^Set footings and sills · Work 1 h/);
+    await expect(siteLabel(page, "K4")).toHaveAttribute(
+      "data-text",
+      `Stage 1/5 · ${hour}:00/22:00 h`,
+    );
+    expect(await foundation()).toContain(`foundation pieces ${hour}`);
+    await expect(page.locator("#cabin-instruction")).toContainText(`${22 - hour}:00 h`);
+  }
+  await action(page, saves.winter.button);
+  await page.reload();
+  expect(await foundation()).toContain("foundation pieces 2");
+});
+
+// Check each stage again when the wall courses, shingles, door or chimney are well underway.
+for (const [stage, laterHours] of [
+  [1, 24],
+  [2, 45],
+  [3, 68],
+  [4, 15],
+]) {
+  test(`${cabinStages[stage]} adds visible geometry before completion and restores it on reload`, async ({
+    page,
+  }) => {
+    await startFromSave(page, "winter", (home) => {
+      standAt(home, "K4");
+      home.cabins = [
+        cabinRecord(stage, {
+          facing: "east",
+          rules: "realistic",
+          delivered: { logs: 40, stone: 20 },
+        }),
+      ];
+    });
+    const before = await cabinVertexCount(page);
+    const work = new RegExp(`^${cabinStages[stage]} · Work 1 h`);
+    await action(page, work);
+    const started = await cabinVertexCount(page);
+    expect(started).toBeGreaterThan(before);
+    await expect(page.locator("#cabin-stage")).toContainText(`Stage ${stage + 1} of 5 · 1:00/`);
+    await action(page, saves.winter.button);
+    await page.reload();
+    expect(await cabinVertexCount(page)).toBe(started);
+    // Look at the exterior, then return to the same cutaway.
+    await walkTo(page, "J4");
+    const outside = await cabinVertexCount(page);
+    await walkTo(page, "K4");
+    expect(await cabinVertexCount(page)).toBe(started);
+    // Advance within this same stage and check both views again.
+    await action(page, saves.winter.button);
+    await editStoredSave(page, "winter", (save) => {
+      save.market.homestead.cabins[0].progress = laterHours * 60;
+    });
+    await page.reload();
+    expect(await cabinVertexCount(page)).toBeGreaterThan(started);
+    await walkTo(page, "J4");
+    expect(await cabinVertexCount(page)).toBeGreaterThan(outside);
+  });
+}
 
 /** Save the spring day, rewrite the save and reload the page at `url`. */
 async function editSave(page: Page, edit: (save: Home) => void, url = "/?scenario=harvest") {

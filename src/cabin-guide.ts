@@ -13,6 +13,7 @@ import {
   type Point,
 } from "./world";
 import { gatherStoneJob } from "./woodlot";
+import { clockHours, remainingWork } from "./work";
 
 type CabinStep = { note: string; job?: Job };
 
@@ -29,7 +30,12 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
     job: distance(game.position, target) ? { ...game.walkJob(target), label: walkLabel } : job,
   });
   const returnLabel = "Walk to the cabin";
-  if (build.enabled) return at(site, returnLabel, build, stage.instruction);
+  if (build.enabled) {
+    const note = cabin.worked
+      ? `${stage.instruction} ${clockHours(remainingWork(cabin, stage.minutes))} h left on this stage.`
+      : stage.instruction;
+    return at(site, returnLabel, build, note);
+  }
 
   const delivery = cabin.delivery(game.load);
   if (delivery)
