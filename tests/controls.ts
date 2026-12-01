@@ -1,4 +1,8 @@
-import type { Page } from "@playwright/test";
+import { type Page, test } from "@playwright/test";
+import { daylightOn, harvestAlmanac } from "../src/calendar";
+import { Spring } from "../src/spring";
+import { saveKey, snapshot } from "../src/spring-save";
+import { Homestead } from "../src/world";
 export const action = (page: Page, name: RegExp) => page.getByRole("button", { name }).click();
 // Building cards toggle, so choose one only when it is not already placing.
 export async function chooseBuilding(page: Page, kind: string) {
@@ -263,6 +267,22 @@ export async function startFromSave(
   edit: (home: Home) => void,
   url = `/?scenario=${scenario}`,
 ) {
-  await page.goto(url);
+  if (scenario === "harvest") await openLegacyHarvest(page, url);
+  else await page.goto(url);
   await rewriteHomestead(page, scenario, edit);
+}
+
+/** Start a browser check with a day-one save from before First harvest was retired. */
+export async function openLegacyHarvest(page: Page, url = "/?scenario=harvest") {
+  const origin = test.info().project.use.baseURL;
+  if (!origin) throw Error("Browser tests require a game URL");
+  const home = new Homestead();
+  home.rules = "realistic";
+  home.daylight = daylightOn(harvestAlmanac, 1);
+  const value = JSON.stringify(snapshot(home, new Spring()));
+  await page.context().setStorageState({
+    cookies: [],
+    origins: [{ origin, localStorage: [{ name: saveKey, value }] }],
+  });
+  await page.goto(url);
 }

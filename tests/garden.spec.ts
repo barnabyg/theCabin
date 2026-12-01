@@ -1,5 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, selectTile, walkTo, chooseBuilding } from "./controls";
+import { openLegacyHarvest, action, selectTile, walkTo, chooseBuilding } from "./controls";
 
 test("carry stream water, resume a growing turnip bed and gather its yield once", async ({
   baseURL,
@@ -9,7 +9,7 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
   let context = await launch();
   try {
     const page = context.pages()[0];
-    await page.goto("/?scenario=harvest&rules=quick");
+    await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
     await action(page, /^Build menu/);
     await chooseBuilding(page, "Garden");
     await selectTile(page, "D4");

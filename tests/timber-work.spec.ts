@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   fellTree,
   type Home,
@@ -17,7 +18,7 @@ const editSave = (page: Page, edit: (save: Home) => void) => rewriteSave(page, "
 test("clearing a stump takes five hours, split across days and through a save", async ({
   page,
 }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
     plotAt(save, "D4").timber = "Stump";
     standAt(save, "D4");
@@ -45,7 +46,7 @@ test("clearing a stump takes five hours, split across days and through a save", 
 });
 
 test("a save whose timber work would already be done is refused", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await editSave(page, (save) => {
     Object.assign(plotAt(save, "D4"), { timber: "Stump", worked: 300 });
   });
@@ -73,7 +74,7 @@ test("a cabin may stand beside a stump but not on it", async ({ page }) => {
 });
 
 test("an outbuilding may stand beside a stump but not on it", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await walkTo(page, "C4");
   await fellTree(page);
   await action(page, /^Build menu/);

@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { fellTree, reserveOpen, rewriteSave, selectTile, walkTo } from "./controls";
+import {
+  openLegacyHarvest,
+  fellTree,
+  reserveOpen,
+  rewriteSave,
+  selectTile,
+  walkTo,
+} from "./controls";
 
 test("action buttons show a verb, a minutes chip and detail while keeping their full names", async ({
   page,
@@ -45,7 +52,7 @@ test("a disabled action says why without changing its accessible name", async ({
 });
 
 test("an action longer than the remaining daylight shows the shortfall", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await rewriteSave(page, "harvest", (save) => {
     save.daylight = 3;
   });

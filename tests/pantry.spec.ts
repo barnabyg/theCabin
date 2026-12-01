@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, fellTree, selectTile, walkTo, chooseBuilding } from "./controls";
+import {
+  openLegacyHarvest,
+  action,
+  fellTree,
+  selectTile,
+  walkTo,
+  chooseBuilding,
+} from "./controls";
 
 async function plan(page: Page, kind: "Well" | "Garden" | "Pantry", tile: string) {
   await action(page, /^Build menu/);
@@ -40,7 +47,7 @@ async function waterTurnips(page: Page) {
 // First harvest builds to the realistic recipe: a 33-hour well and a 22-hour pantry, with the
 // 1–6 May days giving about 13 h 40 min of daylight each. Steady play wins on day five.
 test("win First harvest with a realistic well and pantry and no cabin", async ({ page }) => {
-  await page.goto("/?scenario=harvest");
+  await openLegacyHarvest(page);
   await expect(page.locator("#objective")).toHaveText(
     "Dig a well, build a pantry and store a harvest in it before frost.",
   );
@@ -94,12 +101,14 @@ test("win First harvest with a realistic well and pantry and no cabin", async ({
   await action(page, /^Save spring day/);
   await page.reload();
   await expect(page.locator("#night")).toContainText("2 portions");
-  await action(page, /^Start a fresh spring/);
+  page.once("dialog", (dialog) => dialog.accept());
+  await action(page, /^Discard spring save/);
+  await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
   await expect(page.locator("#calendar")).toContainText("Day 1");
 });
 
 test("carried harvest does not count as a pantry reserve at frost", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await plan(page, "Pantry", "F6");
   await walkTo(page, "C4");
   await fellTree(page);
@@ -120,6 +129,8 @@ test("carried harvest does not count as a pantry reserve at frost", async ({ pag
   for (let i = 3; i <= 6; i++) await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("Frost arrived with no harvest in the pantry");
   await expect(page.locator("#night")).toContainText("The well was unfinished at frost.");
-  await action(page, /^Start a fresh spring/);
+  page.once("dialog", (dialog) => dialog.accept());
+  await action(page, /^Discard spring save/);
+  await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
   await expect(page.locator("#load")).toContainText("Empty");
 });

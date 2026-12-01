@@ -31,10 +31,8 @@ async function splitAtCamp(page: Page, logs: number) {
   }
 }
 
-test("Making camp opens at the root as a one-day tutorial without the build menu", async ({
-  page,
-}) => {
-  await page.goto("/");
+test("Making camp opens as a one-day tutorial without the build menu", async ({ page }) => {
+  await page.goto("/?scenario=camp");
   await expect(page).toHaveTitle("The Cabin · Making camp");
   await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
   await expect(page.locator("#calendar")).toHaveText("TUTORIAL · ONE DAY");
@@ -46,7 +44,7 @@ test("Making camp opens at the root as a one-day tutorial without the build menu
     "Daybreak, 1 November. Make camp and lay in firewood before nightfall.",
   );
   const links = page.getByRole("navigation", { name: "Scenario" }).getByRole("link");
-  await expect(links).toHaveText(["First winter", "Market day", "First harvest"]);
+  await expect(links).toHaveText(["First winter", "Market day"]);
   // The cabin is not part of the tutorial.
   await expect(page.locator("#build")).toBeHidden();
   await expect(page.getByRole("button", { name: /storage area/ })).toHaveCount(0);
@@ -60,7 +58,7 @@ test("Making camp opens at the root as a one-day tutorial without the build menu
     await page.goto(old);
     await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
   }
-  for (const scenario of ["harvest", "market", "winter"]) {
+  for (const scenario of ["market", "winter"]) {
     await page.goto(`/?scenario=${scenario}`);
     await page.getByRole("link", { name: "Making camp" }).click();
     await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
@@ -70,7 +68,7 @@ test("Making camp opens at the root as a one-day tutorial without the build menu
 test("win Making camp: pitch the tent, split firewood and feed the campfire until dawn", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await pitchCamp(page);
   await walkTo(page, "D4");
   await expect(night(page)).toContainText("Be back at the tent on G6 with 4 split firewood");
@@ -97,7 +95,7 @@ test("win Making camp: pitch the tent, split firewood and feed the campfire unti
 });
 
 test("letting the campfire die forces the retreat from camp", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await pitchCamp(page);
   await splitAtCamp(page, 1);
   await expect(night(page)).toContainText("Short by 1 firewood for four lit watches");

@@ -20,13 +20,12 @@ import {
 
 const beds = ["G6", "H6", "I6"];
 
-/** Open the first winter from an older save, through the Resume link. */
+/** Open the default campaign with an older winter save. */
 async function resume(page: Page, fixture: string) {
   const value = readFileSync(`tests/fixtures/${fixture}.json`, "utf8");
   await page.goto("/");
   await page.evaluate(([key, v]) => localStorage.setItem(key, v), [campaignKey, value]);
   await page.goto("/");
-  await page.getByRole("link", { name: "Resume First winter" }).click();
   await expect(page.locator("#scenario-title")).toHaveText("First winter");
 }
 
@@ -38,9 +37,6 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
   try {
     let page = browser.pages()[0];
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
-    await page.getByRole("link", { name: "First winter" }).click();
-    // Wait for the new page so the next click does not land on the old one.
     await expect(page.locator("#objective")).toContainText("thaw");
     await expect(page.locator("#clock-date")).toHaveText("11 October 1750");
     await expect(page.locator("#calendar")).toHaveText(
@@ -103,7 +99,6 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     browser = await launch();
     page = browser.pages()[0];
     await page.goto("/");
-    await page.getByRole("link", { name: "Resume First winter" }).click();
     for (const [i, id] of ["#clock", "#calendar", "#inspect"].entries())
       await expect(page.locator(id)).toHaveText(before[i] ?? "");
     await expect(page.locator("#purse")).toHaveText("1 coin");
@@ -175,7 +170,7 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await selectTile(page, "K4");
   await expect(page.locator("#inspect")).not.toContainText("Hearth");
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "First winter", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "First winter", exact: true })).toBeVisible();
 });
 
 test("an older ten-day save at the cold spell maps onto 19 December and reaches the thaw", async ({

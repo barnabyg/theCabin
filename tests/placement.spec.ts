@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  openLegacyHarvest,
   action,
   chooseBuilding,
   clickTile,
@@ -40,7 +41,7 @@ test("the cabin outline follows the pointer and one click reserves its footprint
 });
 
 test("escape cancels a preview and keyboard placement uses the focused tile", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Pantry");
   await hoverTile(page, "H6");
@@ -156,7 +157,7 @@ test("the gravel bar blocks a cabin while its loose stone remains", async ({ pag
 });
 
 test("a gathered-out gravel tile can be built on", async ({ page }) => {
-  await page.goto("/?scenario=harvest&rules=quick");
+  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
   await pointDoorAt(page, "L7");

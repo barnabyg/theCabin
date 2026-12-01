@@ -85,7 +85,7 @@ test("resting carries the 3D scene into the next season", async ({ page }) => {
 });
 
 test("night darkens the scene under the moon", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?scenario=camp");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   const day = await look(page);
   expect(day).toMatchObject({ season: "None", weather: "Clear" });

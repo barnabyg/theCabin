@@ -29,7 +29,7 @@ function restart() {
   location.reload();
 }
 
-export function openCampaign() {
+export function openCampaign(active: boolean) {
   const link = element("winter-link");
   let saved: string | null = null;
   try {
@@ -37,16 +37,12 @@ export function openCampaign() {
   } catch {
     // The campaign is playable without storage.
   }
-  if (new URLSearchParams(location.search).get("scenario") !== "winter") {
+  if (!active) {
     if (saved) link.textContent = "Resume First winter";
     return;
   }
-  link.textContent = "Making camp";
-  link.setAttribute("href", location.pathname);
-  document.title = "The Cabin · First winter";
-  element("scenario-title").textContent = "First winter";
-  element("objective").textContent =
-    "Reach the spring thaw. Buy seed in town, build shelter and stock food and fuel before winter.";
+  link.hidden = true;
+  document.body.classList.add("winter-campaign");
   element("seeds").hidden = element("seed-label").hidden = false;
   if (!saved) return { campaign: Campaign.start(), haul: undefined };
   try {

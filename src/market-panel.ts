@@ -29,8 +29,7 @@ export function openMarket() {
     if (saved) link.textContent = "Resume Market day";
     return;
   }
-  link.textContent = "Making camp";
-  link.setAttribute("href", location.pathname);
+  link.hidden = true;
   document.title = "The Cabin · Market day";
   element("scenario-title").textContent = "Market day";
   element("objective").textContent =
