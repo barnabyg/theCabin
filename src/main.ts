@@ -765,14 +765,13 @@ function render() {
     );
   } else if (!game.tent.pitched && !distance(p, game.position))
     paragraph(info, "Tent · Packed, ready to pitch on open ground");
-  paragraph(
-    info,
-    plot.rawStone
-      ? `Raw rock · Yields ${plot.rawStone} stone with a pickaxe`
-      : plot.timber
-        ? timberName(plot.timber)
-        : "Grassland",
-  );
+  const ground = plot.rawStone
+    ? `Raw rock · Yields ${plot.rawStone} stone with a pickaxe`
+    : plot.timber
+      ? timberName(plot.timber)
+      : "Grassland";
+  const packHere = game.toolPackTile && !distance(p, game.toolPackTile);
+  paragraph(info, packHere ? `${ground} · Tool pack on the ground` : ground);
   if (plot.looseStone)
     paragraph(
       info,
@@ -782,8 +781,6 @@ function render() {
   if (timberWork && plot.worked)
     paragraph(info, `${timberWork.label} · ${hoursDone(plot.worked, timberWork.total)} worked`);
   if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
-  if (game.toolPackTile && !distance(p, game.toolPackTile))
-    paragraph(info, "On the ground · Tool pack");
   const steps = distance(game.position, p);
   paragraph(
     info,
