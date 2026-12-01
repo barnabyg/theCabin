@@ -32,10 +32,34 @@ test("a cabin job asks before spending the walk home and can be cancelled or con
   await expect(page.locator("#clock")).toHaveText("0h 11m");
   await expect(page.locator("#inspect")).toContainText("Blueprint");
   proceed = true;
-  await page.locator("#cabin-next").click();
+  await action(page, /^Set footings and sills · Finish/);
   expect(warnings).toHaveLength(2);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await expect(page.locator("#inspect")).toContainText("Sills set");
+});
+
+test("work until dusk leaves time to walk back to the tent with a load", async ({ page }) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "K4");
+    home.cabins = [cabinRecord(0)];
+    home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
+    home.load.logs = 1;
+    home.daylight = 9;
+  });
+  const warnings: string[] = [];
+  page.on("dialog", async (dialog) => {
+    warnings.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await expect(page.locator("#cabin-next")).toHaveAccessibleName(
+    "Next step · Set footings and sills · Work until dusk · 3 min",
+  );
+  await action(page, /^Set footings and sills · Work until dusk · 3 min$/);
+  expect(warnings).toEqual([]);
+  await expect(page.locator("#clock")).toHaveText("0h 06m");
+  await expect(page.locator("#inspect")).toContainText("0:03/0:10 h worked");
+  await walkTo(page, "K6");
+  await expect(page.locator("#night")).toContainText("woke rested");
 });
 
 test("a job can leave exactly the walk home to a lit tent", async ({ page }) => {
@@ -67,6 +91,23 @@ test("collecting a log checks the slower walk back before changing the load", as
   expect(warning).toContain("K6 takes 9 min");
   await expect(page.locator("#clock")).toHaveText("0h 09m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
+});
+
+test("bucking until dusk leaves the walk home and an hour to prepare a cold tent", async ({
+  page,
+}) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "D4");
+    plotAt(home, "D4").timber = "Felled";
+    home.tent = { pitched: at("G6") };
+    home.daylight = 85;
+  });
+  await action(page, /^Limb and buck until dusk · 20 min$/);
+  await expect(page.locator("#clock")).toHaveText("1h 05m");
+  await expect(page.locator("#inspect")).toContainText("0:20/1:30 h worked");
+  await expect(page.getByRole("button", { name: /until dusk/i })).toHaveCount(0);
+  await walkTo(page, "G6");
+  await expect(page.locator("#clock")).toHaveText("1h 00m");
 });
 
 test("a long autumn building order pauses with time to prepare a cold camp", async ({ page }) => {

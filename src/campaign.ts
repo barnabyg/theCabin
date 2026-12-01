@@ -129,6 +129,24 @@ export class Campaign {
         return `This leaves ${left} min before dusk. You still need at least ${remaining} min to get tonight's fire ready.`;
       return;
     }
+    const reserve = this.shelterReserve(job, roadBack);
+    // Walking toward shelter uses the time reserved for the return trip.
+    if (left >= reserve.minutes || (reserve.walkingHome && left > 0)) return;
+    return Number.isFinite(reserve.minutes)
+      ? `This leaves ${left} min before dusk. ${reserve.reason}`
+      : reserve.reason;
+  }
+
+  /** Minutes of stationary work that leave enough daylight to get ready for tonight. */
+  get workDaylight() {
+    return Math.max(0, this.market.game.daylight - this.shelterReserve({}).minutes);
+  }
+
+  private shelterReserve(
+    job: Pick<Job, "kind" | "destination" | "paceAfter" | "campChange">,
+    roadBack = 0,
+  ) {
+    const game = this.market.game;
     const end = job.destination ?? game.position;
     const available = (shelter: Shelter) => job.campChange !== "pack" || !isTent(shelter);
     const place =
@@ -142,20 +160,24 @@ export class Campaign {
       const steps =
         job.campChange === "pack" ? 0 : Math.min(...openTiles.map((p) => distance(end, p)));
       if (!Number.isFinite(steps))
-        return "There is no open ground for the tent. Make space for shelter before dusk.";
+        return {
+          minutes: Infinity,
+          reason: "There is no open ground for the tent. Make space for shelter before dusk.",
+        };
       const travel = steps * pace + roadBack;
-      if (left < travel + tentMinutes.pitch + tentMinutes.campfire + 2)
-        return `This leaves ${left} min before dusk. Allow ${travel ? `${travel} min to reach open ground and ` : ""}${tentMinutes.pitch} min to pitch the tent, then at least ${tentMinutes.campfire + 2} min to build, fuel and light a campfire.`;
-      return;
+      return {
+        minutes: travel + tentMinutes.pitch + tentMinutes.campfire + 2,
+        reason: `Allow ${travel ? `${travel} min to reach open ground and ` : ""}${tentMinutes.pitch} min to pitch the tent, then at least ${tentMinutes.campfire + 2} min to build, fuel and light a campfire.`,
+      };
     }
     const steps = distance(end, place.tile);
     const walk = steps * (job.paceAfter ?? game.pace) + roadBack;
-    // Walking home uses precisely the time reserved for it, even at the last minute.
-    if (left > 0 && job.kind === "walk" && steps < distance(game.position, place.tile) && !roadBack)
-      return;
     const cold = !this.warmShelter(place.shelter);
-    if (left < walk + (cold ? eveningMinutes : 0))
-      return `This leaves ${left} min before dusk. The trip to shelter at ${coordinate(place.tile)} takes ${walk} min.${cold ? " Allow an hour to prepare for a cold night." : ""}`;
+    return {
+      minutes: walk + (cold ? eveningMinutes : 0),
+      walkingHome: job.kind === "walk" && steps < distance(game.position, place.tile) && !roadBack,
+      reason: `The trip to shelter at ${coordinate(place.tile)} takes ${walk} min.${cold ? " Allow an hour to prepare for a cold night." : ""}`,
+    };
   }
 
   warmShelter(shelter: Shelter | undefined) {

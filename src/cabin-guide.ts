@@ -17,11 +17,11 @@ import { clockHours, remainingWork } from "./work";
 
 type CabinStep = { note: string; job?: Job };
 
-export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
+export function nextCabinStep(game: Homestead, cabin: Cabin, workDaylight: number): CabinStep {
   const stage = cabin.nextStage;
   // Work an hour at a time, or what daylight allows when the hour no longer fits before dusk.
-  const builds = cabin.buildJobs(game.daylight);
-  const build = builds.find((job) => job.minutes <= game.daylight) ?? builds[0];
+  const builds = cabin.buildJobs(workDaylight);
+  const build = builds.find((job) => job.minutes <= workDaylight) ?? builds[0];
   if (!stage || !build) return { note: "Your cabin is built and the stone hearth is ready." };
 
   const site = cabin.contains(game.position) ? game.position : cabin.deliverySpot;
@@ -67,8 +67,8 @@ export function nextCabinStep(game: Homestead, cabin: Cabin): CabinStep {
     (sources.find(({ plot }) => plot.timber === "Felled") ??
       sources.find(({ plot }) => plot.timber === "Tree"));
   if (timber) {
-    const jobs = timberJobs(timber.plot, game.daylight);
-    const work = longestFitting(jobs, game.daylight) ?? jobs[0];
+    const jobs = timberJobs(timber.plot, workDaylight);
+    const work = longestFitting(jobs, workDaylight) ?? jobs[0];
     const walk = timber.plot.timber === "Tree" ? "Walk to the tree" : "Walk to the felled tree";
     if (work) return at(timber.tile, walk, work, note);
   }
