@@ -227,6 +227,9 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
 }
 export class Homestead {
   storage?: Point;
+  get storageStock() {
+    return this.storage && this.plot(this.storage).stock;
+  }
   position: Point = { x: 6, y: 5 };
   selected: Point = { ...this.position };
   plots: Plot[] = Array.from({ length: COLS * ROWS }, () => ({
@@ -262,7 +265,7 @@ export class Homestead {
     this.daylight = 0;
     this.planning = false;
     this.selected = { ...this.position };
-    this.night = new Night(this.shelter, season);
+    this.night = new Night(this.shelter, season, this.storageStock);
     this.message = "Night has fallen on the clearing.";
   }
   cabinStacks(cabin: Cabin) {

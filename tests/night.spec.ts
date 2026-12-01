@@ -94,6 +94,30 @@ test("win Making camp: pitch the tent, split firewood and feed the campfire unti
   await expect(night(page)).toContainText("Firewood at camp · 0/4");
 });
 
+test("marked storage sustains a lit campfire for the remaining watches", async ({ page }) => {
+  await page.goto("/?build=cabin");
+  await pitchCamp(page);
+  await splitAtCamp(page, 1);
+  await action(page, /^Add firewood/);
+  await action(page, /^Light campfire/);
+  await walkTo(page, "H6");
+  await action(page, /^Mark storage area/);
+  await walkTo(page, "D4");
+  await action(page, /^Pick up logs/);
+  await walkTo(page, "H6");
+  await action(page, /^Split 1 log/);
+  await walkTo(page, "G6");
+  await action(page, /^Wait for nightfall/);
+  for (let left = 3; left > 0; left--) {
+    await expect(night(page)).toContainText(`Storage area · ${left} firewood`);
+    await action(page, /^Keep watch/);
+    await expect(night(page)).toContainText("Campfire · 1 firewood · Lit");
+    await expect(night(page)).toContainText("Warmth · 3/3");
+  }
+  await action(page, /^Keep watch/);
+  await expect(page.getByRole("heading", { name: "Dawn at the camp" })).toBeVisible();
+});
+
 test("letting the campfire die forces the retreat from camp", async ({ page }) => {
   await page.goto("/?scenario=camp");
   await pitchCamp(page);

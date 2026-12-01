@@ -14,6 +14,7 @@ export function renderNight(
   box.replaceChildren();
   box.hidden = game.planning;
   const night = game.night;
+  const stored = game.storageStock?.firewood ?? 0;
   document.body.classList.toggle("after-dark", !!night && !night.outcome);
   if (!night) {
     heading(box, "Before nightfall");
@@ -23,7 +24,7 @@ export function renderNight(
     if (!shelter || isTent(shelter)) {
       // The camp so far: the tent, its campfire and the split firewood at hand for the night.
       const camp = tent.pitched ? [game.plot(tent.pitched).stock] : [];
-      const firewood = reserveCount(game.load.firewood, camp) + (tent.campfire?.fuel ?? 0);
+      const firewood = stored + reserveCount(game.load.firewood, camp) + (tent.campfire?.fuel ?? 0);
       paragraph(
         box,
         `Tent · ${tent.pitched ? "Pitched" : "Packed"} · Campfire · ${tent.campfire ? "Built" : "None"} · Firewood at camp · ${Math.min(firewood, 4)}/4`,
@@ -32,12 +33,15 @@ export function renderNight(
     if (shelter && !fire)
       paragraph(box, "Build a campfire beside the tent. Without one the autumn night is too cold.");
     else if (shelter && fire) {
-      const ready = fire.fuel + reserveCount(game.load.firewood, game.fireStacks(shelter));
+      const local = fire.fuel + reserveCount(game.load.firewood, game.fireStacks(shelter));
+      const ready = local + stored;
       paragraph(
         box,
         ready < 4
           ? `Short by ${4 - ready} firewood for four lit watches. Split more logs or bring firewood ${isTent(shelter) ? "to the tent" : "inside"} before nightfall.`
-          : `Enough fuel for all four watches. Add firewood and light the ${fireName(shelter)}.`,
+          : !local
+            ? `Bring one stored piece to start the ${fireName(shelter)}. The storage area holds enough for all four watches.`
+            : `Enough fuel for all four watches.${fire.lit ? "" : ` Add firewood and light the ${fireName(shelter)}.`}`,
       );
     } else if (tent.pitched)
       paragraph(
@@ -104,6 +108,7 @@ export function renderNight(
     const reserve = reserveCount(game.load.firewood, stocks);
     paragraph(box, `${Name} · ${hearth.fuel} firewood · ${hearth.lit ? "Lit" : "Unlit"}`);
     paragraph(box, `Reserve · ${reserve} firewood within reach`);
+    if (stored) paragraph(box, `Storage area · ${stored} firewood available to lit fires.`);
     if (!hearth.lit)
       paragraph(
         box,
@@ -111,9 +116,9 @@ export function renderNight(
           ? `Cold ${name}. Light the fuel before the next watch.`
           : reserve
             ? `Cold ${name}. Add split firewood and light it before the next watch.`
-            : `Cold ${name}. Your split firewood is exhausted.`,
+            : `Cold ${name}. No split firewood within reach to start it.`,
       );
-    else if (hearth.fuel <= 1 && night.watchesLeft > hearth.fuel)
+    else if (hearth.fuel + stored <= 1 && night.watchesLeft > hearth.fuel + stored)
       paragraph(
         box,
         reserve
