@@ -81,6 +81,12 @@ export function renderCampaign(
   element("seeds").textContent = `${spring.seeds.turnip} turnip · ${spring.seeds.squash} squash`;
   element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
   if (!campaign.ended) {
+    if (campaign.dawnNote) paragraph(box, campaign.dawnNote);
+    if (spring.day < winterDay)
+      paragraph(
+        box,
+        `For a full day tomorrow, sleep in your tent or cabin beside a lit fire. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
+      );
     const { meals, drinks } = pantryReserves(game);
     paragraph(
       box,
@@ -169,6 +175,13 @@ export function renderCampaign(
         market.inTown ? town : element("actions"),
         `${market.inTown ? "Walk home" : "Walk to town"} · ${market.roadMinutes} min`,
         () => {
+          const cost = market.roadMinutes;
+          const warning = !market.inTown && campaign.restWarning({ minutes: cost }, cost);
+          if (
+            warning &&
+            !window.confirm(`Walking to town takes ${cost} min. ${warning}\n\nContinue anyway?`)
+          )
+            return;
           market.travel();
           render();
         },

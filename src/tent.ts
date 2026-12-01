@@ -33,6 +33,7 @@ export function tentJobs(game: Homestead): Job[] {
     return [
       {
         label: "Pitch tent",
+        campChange: "pitch",
         kind: "camp",
         minutes: tentMinutes.pitch,
         enabled: !blocked,
@@ -50,6 +51,7 @@ export function tentJobs(game: Homestead): Job[] {
   else
     jobs.push({
       label: "Build campfire",
+      campChange: "build-fire",
       kind: "camp",
       minutes: tentMinutes.campfire,
       run: () => {
@@ -58,6 +60,7 @@ export function tentJobs(game: Homestead): Job[] {
     });
   jobs.push({
     label: "Strike tent",
+    campChange: "pack",
     kind: "camp",
     minutes: tentMinutes.strike,
     run: () => {

@@ -1,5 +1,5 @@
 import type { Pantry } from "./outbuilding";
-import type { Homestead, Job } from "./world";
+import { stepMinutes, type Homestead, type Job } from "./world";
 
 export interface MissedRations {
   hungry: boolean;
@@ -26,6 +26,7 @@ export function storeDrinkingWater(game: Homestead): Job[] {
   return [
     {
       label: "Store drinking water",
+      paceAfter: stepMinutes({ ...game.load, water: 0 }),
       minutes: 1,
       enabled: game.load.water > 0,
       reason: "No water carried",

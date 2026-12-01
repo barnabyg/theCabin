@@ -3,9 +3,14 @@ import { gardenMinutes } from "./build-bar";
 import { planFor } from "./outbuilding";
 import { clockHours } from "./work";
 import { button, needsTime, paragraph } from "./ui";
-import { distance, stockLabel, type Homestead } from "./world";
+import { distance, stockLabel, type Homestead, type Job } from "./world";
 
-export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () => void) {
+export function springBuildMenu(
+  menu: HTMLElement,
+  game: Homestead,
+  render: () => void,
+  takeAction: (job: Job) => boolean,
+) {
   if (game.planKind === "Cabin") return;
   const p = game.preview;
   const blocked = obstructions(game, p, singleTile);
@@ -48,7 +53,8 @@ export function springBuildMenu(menu: HTMLElement, game: Homestead, render: () =
     menu,
     "Prepare garden",
     () => {
-      game.commit({
+      takeAction({
+        destination: p,
         label: "Prepare garden",
         minutes: cost,
         run: () => {

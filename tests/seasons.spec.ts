@@ -16,7 +16,7 @@ for (const muted of [false, true]) {
     // A homestead ready for winter on 11 October, so a week's rest runs to each change.
     await openWinter(page, ({ market }) => {
       const home = market.homestead;
-      finishedCabin(home, 22, true);
+      finishedCabin(home, day.winter - 1 + 22, true);
       finishedPantry(home, "F6", 21, 21);
       standAt(home, "K4");
     });

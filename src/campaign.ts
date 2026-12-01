@@ -1,8 +1,9 @@
 import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
 import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./garden";
-import type { WorkOrder } from "./haul";
+import { eveningMinutes, nearestShelter, type WorkOrder } from "./haul";
+import { pitchBlocked, tentMinutes } from "./tent";
 import { Market, marketRules } from "./market";
-import { fireOf, type Shelter, watchWarmth } from "./night";
+import { fireOf, isTent, type Shelter, watchWarmth } from "./night";
 import { pantryReserves, takeNightlyRations } from "./rations";
 import {
   dateAfter,
@@ -17,7 +18,7 @@ import {
   winterAlmanac,
 } from "./calendar";
 import { Spring } from "./spring";
-import { COLS, coordinate, Homestead } from "./world";
+import { COLS, coordinate, distance, Homestead, land, type Job } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
 /** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
@@ -42,7 +43,20 @@ export const shortDate = (day: number) => dateLabel(dateOf(winterAlmanac, day)).
 
 type Crop = NonNullable<Garden["crop"]>;
 
+const autumnSleepNotes = {
+  rested: "You woke rested after a night by the fire.",
+  exposed: "You slept outside and woke an hour late.",
+  coldTent: "Your tent was cold. You woke an hour late.",
+  coldCabin: "Your cabin was cold. You woke an hour late.",
+} as const;
+
 export class Campaign {
+  private autumnSleep?: keyof typeof autumnSleepNotes;
+
+  get dawnNote() {
+    return this.autumnSleep && autumnSleepNotes[this.autumnSleep];
+  }
+
   constructor(readonly market: Market) {
     market.foodStock ??= marketRules.foodStock;
     market.trapChecked ??= false;
@@ -91,6 +105,60 @@ export class Campaign {
     return day >= winterDay ? "Winter" : "Autumn";
   }
 
+  /** Time to return to shelter, with an evening to prepare if tonight would be cold. */
+  restWarning(
+    job: Pick<Job, "minutes" | "kind" | "destination" | "paceAfter" | "campChange">,
+    roadBack = 0,
+  ) {
+    if (!job.minutes) return;
+    const game = this.market.game;
+    const left = game.daylight - job.minutes;
+    if (job.campChange && job.campChange !== "pack") {
+      const fire = fireOf(this.shelter);
+      const fuel = (fire?.fuel ?? 0) + Number(job.campChange === "feed");
+      const lit = fire?.lit || job.campChange === "light";
+      const remaining =
+        (job.campChange === "pitch" ? tentMinutes.campfire : 0) +
+        Math.max(0, this.fuelTonight - fuel) +
+        Number(!lit);
+      if (left < remaining)
+        return `This leaves ${left} min before dusk. You still need at least ${remaining} min to get tonight's fire ready.`;
+      return;
+    }
+    const end = job.destination ?? game.position;
+    const available = (shelter: Shelter) => job.campChange !== "pack" || !isTent(shelter);
+    const place =
+      nearestShelter(game, end, (shelter) => available(shelter) && this.warmShelter(shelter)) ??
+      nearestShelter(game, end, available);
+    if (!place) {
+      const pace = job.paceAfter ?? game.pace;
+      const openTiles = game.plots
+        .map((_, i) => ({ x: i % COLS, y: Math.floor(i / COLS) }))
+        .filter((p) => land(p) && !pitchBlocked(game, p));
+      const steps =
+        job.campChange === "pack" ? 0 : Math.min(...openTiles.map((p) => distance(end, p)));
+      if (!Number.isFinite(steps))
+        return "There is no open ground for the tent. Make space for shelter before dusk.";
+      const travel = steps * pace + roadBack;
+      if (left < travel + tentMinutes.pitch + tentMinutes.campfire + 2)
+        return `This leaves ${left} min before dusk. Allow ${travel ? `${travel} min to reach open ground and ` : ""}${tentMinutes.pitch} min to pitch the tent, then at least ${tentMinutes.campfire + 2} min to build, fuel and light a campfire.`;
+      return;
+    }
+    const steps = distance(end, place.tile);
+    const walk = steps * (job.paceAfter ?? game.pace) + roadBack;
+    // Walking home uses precisely the time reserved for it, even at the last minute.
+    if (left > 0 && job.kind === "walk" && steps < distance(game.position, place.tile) && !roadBack)
+      return;
+    const cold = !this.warmShelter(place.shelter);
+    if (left < walk + (cold ? eveningMinutes : 0))
+      return `This leaves ${left} min before dusk. The trip to shelter at ${coordinate(place.tile)} takes ${walk} min.${cold ? " Allow an hour to prepare for a cold night." : ""}`;
+  }
+
+  warmShelter(shelter: Shelter | undefined) {
+    const fire = fireOf(shelter);
+    return watchWarmth(shelter, this.season, !!fire?.lit && fire.fuel >= this.fuelTonight) >= 0;
+  }
+
   /**
    * Why a work order should not sleep through tonight in `shelter`: a winter night that would
    * miss a ration, or one that would leave the settler cold. Resting by hand is still allowed.
@@ -103,9 +171,7 @@ export class Campaign {
       const missing = [!meals && "meal", !drinks && "drink"].filter(Boolean).join(" or ");
       return `Hunger and thirst · No ${missing} stored for tonight. Store food and water in a finished pantry, then choose Resume work or rest.`;
     }
-    const fire = fireOf(shelter);
-    const heated = !!fire?.lit && fire.fuel >= this.fuelTonight;
-    if (!shelter || watchWarmth(shelter, this.season, heated) < 0)
+    if (!this.warmShelter(shelter))
       return `Cold night ahead · Tonight needs a finished cabin with ${this.fuelTonight} firewood in a lit hearth. Prepare it, then choose Resume work or rest.`;
     return undefined;
   }
@@ -132,20 +198,23 @@ export class Campaign {
   rest() {
     const { game, spring } = this.market;
     if (this.ended) return;
+    const shelter = this.shelter;
+    const shelterFire = fireOf(shelter);
+    let heated = false;
+    // A fire left burning still uses fuel when the settler sleeps elsewhere.
+    for (const fire of [...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire]) {
+      const burning = fire?.burn(this.fuelTonight) ?? false;
+      if (fire === shelterFire) heated = burning;
+    }
+    const warm = watchWarmth(shelter, this.season, heated) >= 0;
+    this.autumnSleep = undefined;
     if (spring.day >= winterDay) {
       this.retreat = takeNightlyRations(game, this.rations);
-      const shelter = this.shelter;
-      let heated = false;
-      // Every lit fire burns tonight's fuel, wherever the settler sleeps.
-      for (const fire of [...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire]) {
-        const burning = fire?.burn(this.fuelTonight) ?? false;
-        if (fire && fire === fireOf(shelter)) heated = burning;
-      }
-      // A night that costs warmth is unheated: in winter the tent is, even beside a fire.
-      const warm = !!shelter && watchWarmth(shelter, this.season, heated) >= 0;
       if (!warm && this.unheated && !this.retreat) this.retreat = "cold";
       this.unheated = !warm;
-    }
+    } else if (!shelter) this.autumnSleep = "exposed";
+    else if (warm) this.autumnSleep = "rested";
+    else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
     if (this.retreat) {
       game.daylight = 0;
       game.planning = false;
@@ -158,6 +227,7 @@ export class Campaign {
     spring.rest();
     game.planning = false;
     game.daylight = spring.ended ? 0 : daylightOn(winterAlmanac, spring.day);
+    if (this.autumnSleep && this.autumnSleep !== "rested") game.daylight -= 60;
   }
 
   /** The last day a week's rest from today would reach. */
@@ -215,6 +285,7 @@ export class Campaign {
         rations: this.rations,
         retreat: this.retreat,
         unheated: this.unheated,
+        autumnSleep: this.autumnSleep,
       }),
     );
   }
@@ -228,6 +299,14 @@ export class Campaign {
     } else if (data.version !== 2) throw Error("Unknown campaign save");
     const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac, autumnGrowing);
     const campaign = new Campaign(market);
+    if (data.autumnSleep !== undefined) {
+      if (
+        typeof data.autumnSleep !== "string" ||
+        !Object.hasOwn(autumnSleepNotes, data.autumnSleep)
+      )
+        throw Error("Invalid autumn sleep history");
+      campaign.autumnSleep = data.autumnSleep;
+    }
     if (data.rations !== undefined) {
       if (typeof data.rations?.hungry !== "boolean" || typeof data.rations?.thirsty !== "boolean")
         throw Error("Invalid ration history");

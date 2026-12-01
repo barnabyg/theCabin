@@ -4,7 +4,7 @@ import { type Almanac, marketAlmanac } from "./calendar";
 import { type Growing, sowingMinutes } from "./garden";
 import { Spring } from "./spring";
 import { restoreSpring, snapshot } from "./spring-save";
-import { Homestead, distance, packFull, startSite, type Job } from "./world";
+import { Homestead, loadedStepFor, distance, packFull, startSite, type Job } from "./world";
 
 export const marketKey = "the-cabin.market-day";
 export const saleOffers = [
@@ -91,6 +91,7 @@ export class Market {
     if (!distance(game.position, trapline))
       jobs.push({
         label: "Collect 1 fur from the trapline",
+        paceAfter: loadedStepFor("fur"),
         minutes: 15,
         enabled: !packFull(game.load) && !this.trapChecked,
         reason: this.trapChecked ? "Trapline checked today" : "Pack full",
@@ -103,6 +104,7 @@ export class Market {
     if (site?.kind === "Pantry" && site.complete)
       jobs.push({
         label: "Withdraw 1 portion",
+        paceAfter: loadedStepFor("food"),
         minutes: 1,
         enabled: site.stored > 0 && !packFull(game.load),
         reason: site.stored > 0 ? "Pack full" : "Pantry empty",

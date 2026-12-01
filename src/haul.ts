@@ -13,6 +13,7 @@ import { gatherStoneJob } from "./woodlot";
 import {
   loadedStepFor,
   minutes,
+  stepMinutes,
   distance,
   pickup,
   stepFrom,
@@ -28,15 +29,7 @@ import {
 
 function stepToward(game: Homestead, target: Point): Job | undefined {
   if (!distance(game.position, target)) return;
-  const next = stepFrom(game.position, target);
-  return {
-    label: "Walking",
-    kind: "walk",
-    minutes: game.pace,
-    run: () => {
-      game.position = next;
-    },
-  };
+  return { ...game.walkJob(stepFrom(game.position, target)), label: "Walking" };
 }
 
 abstract class Order {
@@ -104,6 +97,7 @@ export class Haul extends Order {
     const amount = Math.min(room(game.load, this.material), needed, pile[this.material]);
     return {
       label: `Load ${this.material}`,
+      paceAfter: loadedStepFor(this.material),
       minutes: minutes.transfer,
       run: () => {
         game.load[this.material] += amount;
@@ -133,6 +127,7 @@ export class ClearArea extends Order {
       return (
         stepToward(game, this.storage) ?? {
           label: "Store building materials",
+          paceAfter: stepMinutes({ ...game.load, logs: 0, stone: 0 }),
           kind: "set-down",
           minutes: minutes.transfer,
           run: () => {
@@ -163,11 +158,17 @@ export class ClearArea extends Order {
 }
 
 /** The shelter nearest `from`, the pitched tent or a finished cabin, and its nearest tile. */
-function nearestShelter(game: Homestead, from: Point) {
+export function nearestShelter(
+  game: Homestead,
+  from: Point,
+  available: (shelter: Shelter) => boolean = () => true,
+) {
   const places: { tile: Point; shelter: Shelter }[] = [
-    ...(game.tent.pitched ? [{ tile: game.tent.pitched, shelter: game.tent }] : []),
+    ...(game.tent.pitched && available(game.tent)
+      ? [{ tile: game.tent.pitched, shelter: game.tent }]
+      : []),
     ...game.cabins
-      .filter((cabin) => cabin.complete)
+      .filter((cabin) => cabin.complete && available(cabin))
       .flatMap((cabin) =>
         footprintTiles(cabin.origin, cabin.size).map((tile) => ({ tile, shelter: cabin })),
       ),
@@ -207,7 +208,9 @@ export abstract class WorkUntilDone extends Order {
   /** The next job, "dusk" when the day's work is over, the reason to stop, or none when done. */
   step(game: Homestead): Job | string | undefined {
     if (this.done(game)) return;
-    const place = nearestShelter(game, game.position);
+    const place =
+      nearestShelter(game, game.position, (shelter) => !this.nightCheck?.(shelter)) ??
+      nearestShelter(game, game.position);
     const shelter = place?.tile;
     const warning = this.nightCheck?.(place?.shelter);
     // Keep the walk back to shelter in hand, or the time to pitch the tent when there is none,
@@ -219,8 +222,10 @@ export abstract class WorkUntilDone extends Order {
     const job = this.work(game, budget);
     if (typeof job === "string") return job;
     if (job.enabled === false) return job.reason ?? "This step cannot be done now.";
-    // A step away from shelter lengthens the walk back by one step.
-    if (job.minutes + (job.kind === "walk" ? game.pace : 0) <= budget) return job;
+    const returnTime = shelter
+      ? distance(job.destination ?? game.position, shelter) * (job.paceAfter ?? game.pace)
+      : tentMinutes.pitch;
+    if (job.minutes + returnTime + (warning ? eveningMinutes : 0) <= game.daylight) return job;
     if (warning) return warning;
     if (!shelter)
       return `Dusk is near and there is no shelter. Pitch the tent on open ground (${tentMinutes.pitch} min) or finish a cabin, then choose Resume work.`;

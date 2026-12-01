@@ -110,6 +110,10 @@ export interface Labour {
 export interface Job {
   label: string;
   kind?: LabourKind;
+  /** Where a walk ends and how fast the settler can walk home after a load change. */
+  destination?: Point;
+  paceAfter?: number;
+  campChange?: "pitch" | "build-fire" | "feed" | "light" | "pack";
   /** By default a right-click can do the tile's only available job, even after walking. */
   rightClick?: "when-standing-here" | "never";
   minutes: number;
@@ -203,6 +207,7 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
   const amount = Math.min(room(load, material), pile[material]);
   return {
     label: `Pick up ${material}`,
+    paceAfter: loadedStepFor(material),
     minutes: minutes.transfer,
     enabled: amount > 0,
     reason: pile[material] ? "Pack full" : `No ${material} here`,
@@ -347,6 +352,7 @@ export class Homestead {
   walkJob(p: Point): Job {
     return {
       label: "Walk here",
+      destination: p,
       kind: "walk",
       minutes: distance(this.position, p) * this.pace,
       run: () => {
@@ -358,6 +364,7 @@ export class Homestead {
     const game = this;
     return {
       label: "Set down load",
+      paceAfter: minutes.emptyStep,
       kind: "set-down",
       // commit checks this again before spending daylight, even if a control kept the job.
       get enabled() {

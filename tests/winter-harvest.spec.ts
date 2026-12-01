@@ -144,11 +144,11 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
     setDay(home, day.winter - 1);
-    finishedCabin(home, 22, true);
+    finishedCabin(home, 23, true);
     finishedPantry(home, "F6", 24, 21);
     standAt(home, "K4");
   });
-  await expect(page.locator("#inspect")).toContainText("22 firewood · Lit");
+  await expect(page.locator("#inspect")).toContainText("23 firewood · Lit");
   const winterSound = await page.locator("audio").getAttribute("src");
   await winterToThaw(page, 24);
   await expect(page.locator("#night")).not.toContainText("meals");

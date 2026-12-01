@@ -1,4 +1,4 @@
-import { COLS, type Homestead, type Job, type Stock } from "./world";
+import { COLS, stepMinutes, type Homestead, type Job, type Stock } from "./world";
 
 export const ordinaryNightFuel = 1;
 
@@ -27,6 +27,7 @@ export function splitJobs(load: Stock, ground: Stock): Job[] {
   return [1, 2].map((logs) => ({
     label: `Split ${logs} ${logs === 1 ? "log" : "logs"} → ${logs * piecesPerLog} firewood`,
     kind: "split" as const,
+    paceAfter: stepMinutes({ ...load, logs: Math.max(0, load.logs - logs) }),
     rightClick: "never",
     minutes: logs * minutesPerLog,
     get enabled() {

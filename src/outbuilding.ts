@@ -1,6 +1,6 @@
 import { fuelCoverage } from "./firewood";
 import { drawWater } from "./garden";
-import { packFull, stockLabel, type Job, type Stock } from "./world";
+import { loadedStepFor, stepMinutes, packFull, stockLabel, type Job, type Stock } from "./world";
 import { scaledMinutes, type Rules } from "./rules";
 import { hoursDone, workJobs, type Resumable } from "./work";
 
@@ -103,6 +103,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
       return [
         {
           label: "Store firewood",
+          paceAfter: stepMinutes({ ...load, firewood: 0 }),
           minutes: 1,
           enabled: load.firewood > 0,
           reason: "No firewood carried",
@@ -113,6 +114,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
         },
         {
           label: "Withdraw 1 firewood",
+          paceAfter: loadedStepFor("firewood"),
           minutes: 1,
           enabled: site.stored > 0 && !packFull(load),
           reason: site.stored > 0 ? "Pack full" : "Woodpile empty",
@@ -125,6 +127,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
     return [
       {
         label: "Store harvest",
+        paceAfter: stepMinutes({ ...load, food: 0 }),
         minutes: 1,
         enabled: load.food > 0,
         reason: "No food carried",
@@ -140,6 +143,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
   const name = site.kind.toLowerCase();
   const deliver: Job = {
     label: `Deliver to ${name}`,
+    paceAfter: stepMinutes({ ...load, [plan.material]: load[plan.material] - transfer }),
     minutes: 1,
     enabled: transfer > 0,
     reason: site.delivered === plan.amount ? "All delivered" : `No ${plan.material} carried`,

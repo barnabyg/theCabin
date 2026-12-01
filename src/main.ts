@@ -61,6 +61,7 @@ import {
   timberName,
   timberTask,
   type Point,
+  type Job,
 } from "./world";
 import { gravel } from "./woodlot";
 import { requestedRules } from "./rules";
@@ -167,6 +168,8 @@ function workNightCheck(shelter: Shelter | undefined) {
       : "Evening · The work order stops an hour before dark. Make ready for the night.";
   if (spring.day >= spring.lastDay)
     return "Last day · The work order stops an hour before dark. The scenario ends tonight.";
+  if (campaign?.season === "Autumn" && shelter && !campaign.warmShelter(shelter))
+    return "Cold night ahead · Work paused to leave time to return to shelter and light the fire. Prepare for the night, then resume work or rest.";
   return campaign?.orderNightStop(shelter);
 }
 // A work order at dusk, back at shelter, rests the night with the scenario's normal rest and
@@ -183,10 +186,30 @@ function endWorkDay(order: WorkUntilDone) {
   if (scenarioEnded()) return;
   const dawn = campaign?.orderDawnStop();
   order.paused = !!dawn;
-  game.message = dawn ?? `Dawn · The work order carries on with ${order.title.toLowerCase()}.`;
+  game.message = dawn ?? `Morning · The work order carries on with ${order.title.toLowerCase()}.`;
 }
+// Resuming after an evening warning lets this order use the rest of that day.
+let eveningWarning: WorkOrder | undefined;
+let eveningOverride: { order: WorkOrder; day: number } | undefined;
 function advanceHaul() {
   if (!haul) return;
+  if (
+    !(haul instanceof WorkUntilDone) &&
+    campaign &&
+    !(eveningOverride?.order === haul && eveningOverride.day === campaign.market.spring.day)
+  ) {
+    const job = haul.next(game);
+    const warning =
+      job && job.enabled !== false && job.minutes <= game.daylight && campaign.restWarning(job);
+    if (warning) {
+      haul.paused = true;
+      eveningWarning = haul;
+      stopTimer();
+      game.message = `Paused before ${job.label.toLowerCase()}. ${warning} Resume to continue anyway today, or head back to camp.`;
+      render();
+      return;
+    }
+  }
   haul.advance(game);
   if (haul instanceof WorkUntilDone && haul.dusk) endWorkDay(haul);
   if (haul instanceof WorkUntilDone && haul.finished) haul = undefined;
@@ -240,7 +263,13 @@ const haulToggle = button(element("haul-controls"), "Pause haul", () => {
   if (haul.paused) {
     stopTimer();
     render();
-  } else startHaul();
+  } else {
+    if (campaign && eveningWarning === haul) {
+      eveningOverride = { order: haul, day: campaign.market.spring.day };
+      eveningWarning = undefined;
+    }
+    startHaul();
+  }
 });
 const cancelOrder = button(element("haul-controls"), "Cancel clearing", () => {
   const work = haul instanceof WorkUntilDone;
@@ -406,6 +435,17 @@ function pointerLeft() {
   hoverTile();
   showPointerTip();
 }
+function takeAction(job: Job) {
+  const warning = campaign?.restWarning(job);
+  if (
+    warning &&
+    !window.confirm(`${job.label} takes ${job.minutes} min. ${warning}\n\nContinue anyway?`)
+  )
+    return false;
+  game.commit(job);
+  return true;
+}
+
 // Every job the actions panel offers for the selected tile.
 function tileJobs() {
   const p = game.selected,
@@ -430,8 +470,8 @@ function moveTo(p: Point) {
     render();
     return;
   }
+  if (walk.minutes && !takeAction(walk)) return;
   game.selected = { ...p };
-  if (walk.minutes) game.commit(walk);
   const doable = tileJobs().filter(
     (job) =>
       job.kind !== "set-down" &&
@@ -442,7 +482,7 @@ function moveTo(p: Point) {
   if (doable.length === 1) {
     const job = doable[0];
     if (job.rightClick !== "never" && (!walk.minutes || job.rightClick !== "when-standing-here"))
-      game.commit(job);
+      takeAction(job);
   }
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
   if (cabin) guidedCabin = cabin;
@@ -473,7 +513,7 @@ function renderMenu() {
   menu.dataset.origin = coordinate(game.preview);
   menu.dataset.blocked = "";
   if (spring) {
-    const place = springBuildMenu(menu, game, render);
+    const place = springBuildMenu(menu, game, render, takeAction);
     if (place) return place;
   }
   const h = document.createElement("h2");
@@ -572,6 +612,8 @@ function haltHaul() {
   haul = undefined;
 }
 function restFromWork() {
+  eveningWarning = undefined;
+  eveningOverride = undefined;
   if (haul instanceof ClearArea || haul instanceof WorkUntilDone) {
     stopTimer();
     if (!haul.finished) haul.paused = true;
@@ -631,7 +673,7 @@ function renderCabinGuide() {
   setAction(cabinNext, label, { reason: needsTime(job.minutes, game.daylight) });
   cabinNext.setAttribute("aria-label", `Next step · ${label}`);
   cabinNext.onclick = () => {
-    game.commit(job);
+    if (!takeAction(job)) return;
     game.selected = { ...game.position };
     render();
   };
@@ -817,7 +859,7 @@ function render() {
       actions,
       `${job.label} · ${job.minutes} min`,
       () => {
-        game.commit(job);
+        takeAction(job);
         render();
       },
       job.enabled === false || job.minutes > game.daylight,
@@ -932,7 +974,8 @@ window.addEventListener("keydown", (event) => {
   if (!delta) return;
   event.preventDefault();
   const p = { x: game.position.x + delta.x, y: game.position.y + delta.y };
-  if (land(p) && game.walk(p)) {
+  const walk = game.walkJob(p);
+  if (land(p) && walk.minutes <= game.daylight && takeAction(walk)) {
     game.selected = p;
     game.message = `Walked to the ${siteName(p).toLowerCase()}`;
     render();
