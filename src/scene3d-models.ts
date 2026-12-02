@@ -1651,6 +1651,17 @@ function cabinInterior(
   if (progress === 1) {
     for (const dx of [0.24, 0.94]) mesh.box(0x70533a, x + dx, z + 0.22, floor, 0.1, 0.25, 0.22);
     mesh.box(0xab845d, x + 0.18, z + 0.19, floor + 0.22, 0.94, 0.31, 0.065);
+    // A single bed along the west wall, with a linen pillow and a wool blanket.
+    const bedX = x + 0.19;
+    const bedZ = z + 0.6;
+    for (const dx of [0, 0.41]) {
+      for (const dz of [0, 0.91]) mesh.box(0x735039, bedX + dx, bedZ + dz, floor, 0.07, 0.07, 0.15);
+    }
+    mesh.box(0x946a48, bedX, bedZ, floor + 0.15, 0.48, 0.98, 0.07);
+    mesh.box(0xd1ba91, bedX + 0.015, bedZ + 0.015, floor + 0.22, 0.45, 0.95, 0.08);
+    mesh.box(0xeee1bf, bedX + 0.06, bedZ + 0.05, floor + 0.3, 0.36, 0.18, 0.07);
+    mesh.box(0x577580, bedX, bedZ + 0.31, floor + 0.28, 0.48, 0.66, 0.045);
+    mesh.box(0x879da0, bedX, bedZ + 0.31, floor + 0.325, 0.48, 0.08, 0.012);
   }
   const random = rng(seed + 3);
   for (let course = 0; course < progress * 6; course++) {
