@@ -1,6 +1,8 @@
+import { fixedObstruction } from "./cabin";
+import { road, trapline } from "./market";
 import type { Shelter } from "./night";
 import type { Pantry } from "./outbuilding";
-import { stepMinutes, streamBank, type Homestead, type Job, type Point } from "./world";
+import { distance, stepMinutes, streamBank, type Homestead, type Job, type Point } from "./world";
 
 export const pailDrinks = 4;
 export const fillPailMinutes = 2;
@@ -87,7 +89,12 @@ export function takeAutumnMeal(game: Homestead, shelter: Shelter | undefined, in
   return true;
 }
 
-export function forageForFood(game: Homestead): Job {
+export function canForageAt(game: Homestead, tile: Point) {
+  return !fixedObstruction(game, tile) && distance(tile, road) > 0 && distance(tile, trapline) > 0;
+}
+
+export function forageForFood(game: Homestead): Job | undefined {
+  if (!canForageAt(game, game.position)) return;
   return {
     label: "Forage for food · 4 portions",
     minutes: forageMinutes,

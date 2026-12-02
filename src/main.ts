@@ -886,7 +886,8 @@ function render() {
   const jobs = tileJobs();
   // Provisioning is an explicit choice and does not change a tile's right-click action.
   if (!steps && campaign && !campaign.market.inTown) {
-    if (campaign.season === "Autumn") jobs.push(forageForFood(game));
+    const forage = campaign.season === "Autumn" && forageForFood(game);
+    if (forage) jobs.push(forage);
     jobs.push(...drinkingPailJobs(game, campaign.season === "Autumn"));
   }
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)

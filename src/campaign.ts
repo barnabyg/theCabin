@@ -8,6 +8,7 @@ import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from
 import {
   autumnDrinks,
   autumnMeals,
+  canForageAt,
   drinkingWaterSource,
   fillPailMinutes,
   forageMinutes,
@@ -31,7 +32,7 @@ import {
 } from "./calendar";
 import { Spring } from "./spring";
 import { workBeforeRest } from "./work";
-import { coordinate, distance, Homestead, land, type Job, type Point } from "./world";
+import { coordinate, distance, Homestead, land, minutes, type Job, type Point } from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
 /** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
@@ -246,12 +247,26 @@ export class Campaign {
     if (meals && drinks) return eveningMinutes;
 
     let chores = this.warmShelter(shelter) ? 0 : eveningMinutes;
-    if (!meals) chores += forageMinutes;
+    const game = this.market.game;
+    let waterPace = pace;
+    if (!meals) {
+      // The camp tile is occupied even if the settler still needs to pitch the tent there.
+      const ground = plotTiles.filter(
+        (tile) => distance(camp, tile) > 0 && canForageAt(game, tile),
+      );
+      const steps = Math.min(...ground.map((tile) => distance(camp, tile)));
+      const unload = pace > minutes.emptyStep ? minutes.transfer : 0;
+      chores +=
+        unload +
+        steps * (minutes.emptyStep + minutes.loadedStep) +
+        forageMinutes +
+        minutes.transfer;
+      waterPace = minutes.loadedStep;
+    }
     if (!drinks) {
-      const game = this.market.game;
       const sources = plotTiles.filter((tile) => drinkingWaterSource(game, tile));
       const steps = Math.min(...sources.map((tile) => distance(camp, tile)));
-      chores += fillPailMinutes + 2 * steps * pace;
+      chores += fillPailMinutes + 2 * steps * waterPace;
     }
     // Keep the last minute so the player can choose Rest back at shelter.
     return Math.max(eveningMinutes, chores + 1);
