@@ -254,6 +254,29 @@ export function tent3d(x: number, z: number) {
     [x + half, 0, south],
     [x - half, 0, south],
   ]);
+  // Raised lap seams catch the light along both pitches.
+  for (const edge of [north, south]) {
+    for (const panel of [-0.15, 0.15]) {
+      const seam = x + panel;
+      mesh.face(0xb9a57e, [
+        [seam, ridge + 0.003, mid],
+        [seam + 0.012, ridge + 0.003, mid],
+        [seam + 0.012, 0.003, edge],
+        [seam, 0.003, edge],
+      ]);
+    }
+  }
+  for (const end of [-1, 1]) {
+    const peg = x + end * 0.44;
+    mesh.round(0x715138, peg, mid, 0, 0.012, 0.014, 0.055, 5);
+    const pole = x + end * (half + 0.023);
+    mesh.face(0xb39971, [
+      [pole, ridge + 0.02, mid - 0.004],
+      [pole, ridge + 0.02, mid + 0.004],
+      [peg, 0.04, mid + 0.004],
+      [peg, 0.04, mid - 0.004],
+    ]);
+  }
   // Gable ends: the west one closed, the east one a door flap drawn open.
   mesh.face(shade(canvas, 0.78), [
     [x - half, 0, north],
@@ -302,18 +325,44 @@ export function campfire3d(x: number, z: number, fuel: number, lit: boolean, see
     );
   }
   mesh.round(0x2e2a25, cx, cz, 0.002, 0.1, 0.1, 0.008, 8);
-  for (let i = 0; i < Math.min(3, fuel); i++) {
-    const a = (i * Math.PI) / 3 + 0.3;
-    const dx = Math.cos(a) * 0.09,
-      dz = Math.sin(a) * 0.09;
-    mesh.face(0x6b4c33, [
-      [cx - dx, 0.02, cz - dz],
-      [cx + dx, 0.02, cz + dz],
-      [cx + dx, 0.05, cz + dz],
-      [cx - dx, 0.05, cz - dz],
-    ]);
+  // Ash at the edge stays pale even after the last embers die.
+  for (let i = 0; i < 12; i++) {
+    const angle = random() * Math.PI * 2;
+    const radius = 0.035 + random() * 0.06;
+    mesh.round(
+      lit && i % 3 === 0 ? 0xd95c28 : 0x736c61,
+      cx + Math.cos(angle) * radius,
+      cz + Math.sin(angle) * radius,
+      0.011,
+      0.016,
+      0.009,
+      0.012,
+      5,
+    );
   }
-  if (lit) mesh.round(0xffaf49, cx, cz, 0.03, 0.06, 0.005, 0.14, 5);
+  for (let i = 0; i < Math.min(3, fuel); i++) {
+    const alongX = i !== 1;
+    log3d(
+      mesh,
+      cx - (alongX ? 0.1 : 0),
+      cz - (alongX ? 0.04 - i * 0.04 : 0.1),
+      i === 1 ? 0.044 : 0.012,
+      0.2,
+      0.022,
+      alongX,
+      seed + i,
+      [true, true],
+      0x4c3529,
+    );
+  }
+  if (lit) {
+    for (const [dx, dz, height, color] of [
+      [-0.025, -0.012, 0.12, 0xe16b29],
+      [0.018, 0, 0.15, 0xff9637],
+      [-0.01, 0.027, 0.08, 0xffcf65],
+    ])
+      mesh.round(color, cx + dx, cz + dz, 0.048, 0.035, 0.003, height, 5);
+  }
   return mesh;
 }
 
@@ -829,12 +878,49 @@ function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
 }
 
 function waterPail(mesh: Mesh, x: number, z: number, floor: number) {
-  mesh.round(0x86613f, x, z, floor, 0.06, 0.07, 0.1, 10);
-  mesh.round(0x355e66, x, z, floor + 0.1, 0.068, 0.068, 0.004, 10);
+  const rim = floor + 0.11;
+  for (let i = 0; i < 10; i++) {
+    const edge = (j: number, radius: number, y: number): Vertex => {
+      const angle = (j * Math.PI) / 5;
+      return [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+    };
+    mesh.face(shade(0x946e49, 0.85 + (i % 3) * 0.12), [
+      edge(i, 0.057, floor),
+      edge(i + 1, 0.057, floor),
+      edge(i + 1, 0.073, rim),
+      edge(i, 0.073, rim),
+    ]);
+  }
+  for (const [lift, radius] of [
+    [0.017, 0.061],
+    [0.086, 0.071],
+  ]) {
+    mesh.round(0x575950, x, z, floor + lift, radius, radius + 0.002, 0.009, 10);
+  }
+  mesh.round(0x427882, x, z, rim - 0.012, 0.07, 0.071, 0.002, 10);
+  mesh.face(0x93bdba, [
+    [x - 0.04, rim - 0.009, z],
+    [x, rim - 0.009, z + 0.009],
+    [x + 0.029, rim - 0.009, z + 0.005],
+    [x, rim - 0.009, z + 0.016],
+  ]);
+  // The bail arches clear of the water.
+  for (let i = 0; i < 8; i++) {
+    const arc = (j: number, r: number): Vertex => [
+      x + Math.cos((j * Math.PI) / 8) * r,
+      rim - 0.014 + Math.sin((j * Math.PI) / 8) * r,
+      z,
+    ];
+    mesh.face(0x555951, [arc(i, 0.074), arc(i + 1, 0.074), arc(i + 1, 0.067), arc(i, 0.067)]);
+  }
 }
 
 function provisionsSack(mesh: Mesh, x: number, z: number, floor: number) {
-  mesh.round(0xb59a6a, x, z, floor, 0.075, 0.05, 0.13, 8);
+  mesh.round(0xa68857, x, z, floor, 0.056, 0.079, 0.045, 9);
+  mesh.round(0xc1a471, x, z, floor + 0.045, 0.079, 0.026, 0.075, 9);
+  mesh.round(0x685338, x, z, floor + 0.118, 0.029, 0.028, 0.011, 9);
+  mesh.round(0xcab287, x, z, floor + 0.129, 0.024, 0.041, 0.019, 9);
+  mesh.round(0x776043, x, z, floor + 0.148, 0.032, 0.032, 0.001, 9);
 }
 
 /** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
@@ -975,6 +1061,12 @@ function gardenBed(
     [0.4, -0.36, 0.04, 0.72],
   ])
     mesh.box(shade(0x9a744c, 0.85 + random() * 0.25), x + bx, z + bz, 0, bw, bd, 0.085);
+  for (const dx of [-0.4, 0.4]) {
+    for (const dz of [-0.36, 0.36]) {
+      mesh.round(0x755338, x + dx, z + dz, 0, 0.031, 0.032, 0.123, 6);
+      mesh.round(0xc39561, x + dx, z + dz, 0.123, 0.032, 0.027, 0.005, 6);
+    }
+  }
   for (const row of [-0.24, 0, 0.24]) {
     // A ridged furrow.
     mesh.face(shade(soil, 1.15), [
@@ -1003,16 +1095,24 @@ function gardenBed(
           dz = Math.sin(a) * reach;
         const lift = squash ? 0.04 + size * 0.4 : 0.06 + size * 1.2;
         const green = leaf % 2 ? 0x6f9444 : 0x527a39;
-        mesh.face(shade(green, 0.9 + random() * 0.25), [
-          [cx, 0.1, cz],
-          [cx + dx * 0.5 + dz * 0.35, 0.1 + lift, cz + dz * 0.5 - dx * 0.35],
-          [cx + dx, 0.1 + lift * 0.7, cz + dz],
-          [cx + dx * 0.5 - dz * 0.35, 0.1 + lift, cz + dz * 0.5 + dx * 0.35],
-        ]);
+        const root: Vertex = [cx, 0.1, cz];
+        const tip: Vertex = [cx + dx, 0.1 + lift * 0.7, cz + dz];
+        const fold: Vertex = [cx + dx * 0.52, 0.1 + lift * 1.14, cz + dz * 0.52];
+        for (const side of [-1, 1]) {
+          const edge: Vertex = [
+            cx + dx * 0.5 + side * dz * 0.35,
+            0.1 + lift * 0.83,
+            cz + dz * 0.5 - side * dx * 0.35,
+          ];
+          const tone = shade(green, side < 0 ? 0.92 : 1.13);
+          mesh.face(tone, [root, edge, fold]);
+          mesh.face(tone, [fold, edge, tip]);
+        }
       }
       if (squash && days >= 2) {
         const r = 0.02 + days * 0.012;
         mesh.round(0xd88a2c, cx + 0.05, cz + 0.04, 0.09, r, r * 0.8, r * 1.1, 8, 0);
+        mesh.round(0x68743c, cx + 0.05, cz + 0.04, 0.09 + r * 1.1, r * 0.23, r * 0.13, 0.018, 5);
       } else if (!squash && days >= 1) mesh.round(0xe6d8c6, cx, cz, 0.085, 0.025, 0.02, 0.03, 6, 0);
     }
   }
@@ -1590,6 +1690,13 @@ export function settlerRig() {
       m.round(0x3b3027, 0, 0, 0.0, 0.103, 0.104, 0.03, 8);
       m.box(0x5b4a38, -0.07, 0.085, 0.04, 0.02, 0.015, 0.16);
       m.box(0x5b4a38, 0.05, 0.085, 0.04, 0.02, 0.015, 0.16);
+      m.box(0xc59c5e, -0.019, 0.095, 0.005, 0.038, 0.013, 0.022);
+      m.round(0x536e68, 0, 0, 0.181, 0.116, 0.071, 0.034, 8);
+      m.face(0x607e75, [
+        [-0.058, 0.194, 0.096],
+        [0.045, 0.194, 0.103],
+        [0.016, 0.123, 0.116],
+      ]);
       m.round(0xd6a36f, 0, 0, 0.2, 0.05, 0.045, 0.035, 7);
     }),
   );
@@ -1597,6 +1704,7 @@ export function settlerRig() {
     m.round(0xe0ae7c, 0, 0, 0.235, 0.075, 0.07, 0.1, 8);
     m.round(0x6b4a2e, 0, 0.012, 0.225, 0.07, 0.066, 0.04, 8);
     for (const dx of [-0.025, 0.025]) m.box(0x2a2018, dx - 0.007, 0.066, 0.3, 0.014, 0.01, 0.012);
+    m.round(0xd09a68, 0, 0.066, 0.269, 0.016, 0.01, 0.028, 6);
     m.round(0x684e34, 0, 0, 0.32, 0.15, 0.15, 0.018, 12);
     m.round(0x7d5e3c, 0, 0, 0.338, 0.085, 0.07, 0.07, 10);
     m.round(0x3f3025, 0, 0, 0.338, 0.086, 0.084, 0.015, 10);
@@ -1608,6 +1716,7 @@ export function settlerRig() {
     pivot.add(
       part((m) => {
         m.box(0xa84a2c, -0.025, -0.025, -0.15, 0.05, 0.05, 0.155);
+        m.box(0xc38155, -0.029, -0.029, -0.148, 0.058, 0.058, 0.032);
         m.round(0xe0ae7c, 0, 0, -0.19, 0.026, 0.03, 0.04, 6);
       }),
     );
