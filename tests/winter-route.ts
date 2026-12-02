@@ -134,5 +134,5 @@ export async function winterToThaw(page: Page, meals: number) {
 /** Walk to the stream and fill the pack with water. */
 export async function drawWater(page: Page, loads = 2) {
   await walkTo(page, "G7");
-  for (let i = 0; i < loads; i++) await action(page, /^Draw stream water/);
+  for (let i = 0; i < loads; i++) await action(page, /^Fill watering can at stream/);
 }

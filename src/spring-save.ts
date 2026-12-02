@@ -11,7 +11,7 @@ import {
   type Facing,
 } from "./cabin";
 import { restoreRules, savedRules } from "./rules";
-import { type Growing, springGrowing } from "./garden";
+import { type Growing, autumnGrowing, springGrowing } from "./garden";
 import { plans, sitePlan } from "./outbuilding";
 import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder } from "./haul";
 import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
@@ -20,6 +20,7 @@ import { Spring, springDays } from "./spring";
 import { gravel, moveGravelFromUnderCabins, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
+  pailDrinks,
   freshStock,
   Homestead,
   land,
@@ -243,7 +244,20 @@ export function restoreSpring(
   // Overlay only saved plots. A clearing-only save inherits the untouched forest around it.
   for (const [i, plot] of data.plots.entries()) game.plots[i] = restorePlot(plot, growing);
   game.load = restoreStock(data.load);
-  if (quantity(game.load) > CAPACITY) throw Error("Invalid carried load");
+  // Pre-container saves used the same water for crops and rations. Preserve drawn
+  // loads as garden water and First winter ground stores as drinking water.
+  if (!Object.hasOwn(data.load, "wateringCan")) {
+    game.load.wateringCan = game.load.water;
+    game.load.water = 0;
+    if (growing !== autumnGrowing) {
+      for (const plot of game.plots) {
+        plot.stock.wateringCan = plot.stock.water;
+        plot.stock.water = 0;
+      }
+    }
+  }
+  if (quantity(game.load) > (game.load.water === quantity(game.load) ? pailDrinks : CAPACITY))
+    throw Error("Invalid carried load");
   game.cabins = data.cabins.map((record) => {
     const facing = restoreFacing(record.facing);
     const rules = restoreRules(record.rules);

@@ -479,7 +479,7 @@ function tileJobs() {
   const budget = workDaylight();
   const jobs = game.jobs(budget);
   if (here && growingSeason) jobs.push(...springJobs(game, growingSeason, market?.sowingOpen));
-  if (here && campaign) jobs.push(...storeDrinkingWater(game));
+  if (here && campaign) jobs.push(...drinkingPailJobs(game), ...storeDrinkingWater(game));
   if (here && trader) jobs.push(...trader.jobs());
   if (here && plot.site && plot.site.kind !== "Garden")
     jobs.push(...buildingJobs(plot.site, game.load, budget));
@@ -816,7 +816,7 @@ function render() {
     );
   const atStorage = game.storage && !distance(p, game.storage);
   if (atStorage) paragraph(info, "Storage area");
-  if (spring && streamBank(p)) paragraph(info, "Stream bank · Draw water here.");
+  if (spring && streamBank(p)) paragraph(info, "Stream bank · Fill a water container here.");
   if (growingSeason && plot.site?.kind === "Garden") {
     paragraph(info, "Garden");
     if (market && !market.sowingOpen && !plot.site.crop)
@@ -898,7 +898,6 @@ function render() {
   if (!steps && campaign && !campaign.market.inTown) {
     const forage = campaign.season === "Autumn" && forageForFood(game);
     if (forage) jobs.push(forage);
-    jobs.push(...drinkingPailJobs(game, campaign.season === "Autumn"));
   }
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)
     button(

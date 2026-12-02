@@ -19,8 +19,7 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
     await expect(page.locator("#town")).toContainText("24 food portions in stock");
     await expect(page.locator("#town")).toContainText("Walk home with food · 60 min");
     await action(page, /^Buy 1 turnip seed/);
-    await action(page, /^Buy 1 food portion · 2 coins/);
-    await expect(page.getByRole("status")).toContainText("Need 2 coins");
+    await expect(page.getByRole("button", { name: /^Buy 1 food portion/ })).toBeDisabled();
     await expect(page.locator("#town")).toContainText("24 food portions in stock");
     await expect(page.locator("#purse")).toHaveText("1 coin");
     await expect(page.locator("#load")).toHaveText("1 fur (1/2)");

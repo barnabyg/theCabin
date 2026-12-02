@@ -17,7 +17,8 @@ const minus = "−";
 function floatLines(labour: Labour) {
   if (labour.kind === "walk") return [];
   const lines = labour.gains.map(
-    ([material, n]) => `+${n} ${material === "logs" && n === 1 ? "log" : material}`,
+    ([material, n]) =>
+      `+${n} ${material === "logs" && n === 1 ? "log" : material === "wateringCan" ? "garden water" : material}`,
   );
   if (labour.minutes > 0) lines.push(`${minus}${labour.minutes} min`);
   return lines;

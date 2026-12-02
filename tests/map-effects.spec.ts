@@ -128,7 +128,7 @@ test("filling the drinking pail shows the water gained and leaving it at camp sh
   await action(page, /^Fill drinking pail/);
   await expect(floatText(page, "+4 water")).toHaveCount(1);
   await walkTo(page, "G6");
-  await action(page, /^Leave drinking water/);
+  await action(page, /^Set down drinking pail/);
   const transfer = floats(page).last().locator("span");
   await expect(transfer).toHaveCount(1);
   await expect(transfer).toHaveAttribute("data-text", "−1 min");

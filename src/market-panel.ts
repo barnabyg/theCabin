@@ -1,6 +1,6 @@
 import { Market, marketKey, marketRules, road, saleOffers } from "./market";
 import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { coordinate, distance, minutes, packFull } from "./world";
+import { coordinate, distance, minutes, room } from "./world";
 
 export const roadDirections = `Use Find town road to locate ${coordinate(road)} on the east edge. From there, Walk to town takes ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`;
 
@@ -98,7 +98,7 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
         game.message = market.buyFood();
         render();
       },
-      !market.foodStock || packFull(game.load),
+      !market.foodStock || !room(game.load, "food"),
       { reason: market.foodStock ? "Pack full" : "Sold out" },
     );
   }

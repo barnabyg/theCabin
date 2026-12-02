@@ -877,6 +877,16 @@ function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
+function wateringCan(mesh: Mesh, x: number, z: number, floor: number) {
+  waterPail(mesh, x, z, floor);
+  mesh.face(0x607773, [
+    [x + 0.05, floor + 0.03, z],
+    [x + 0.16, floor + 0.14, z],
+    [x + 0.14, floor + 0.15, z],
+    [x + 0.05, floor + 0.07, z],
+  ]);
+}
+
 function waterPail(mesh: Mesh, x: number, z: number, floor: number) {
   const rim = floor + 0.11;
   for (let i = 0; i < 10; i++) {
@@ -935,6 +945,7 @@ export function plotModel3d(plot: Plot, x: number, z: number, floor: number, see
     rock3d(mesh, x, z, floor - 0.02, size * 0.85, size * 0.75, size * 0.7, seed * 19);
   }
   if (plot.stock.stone) stonePile3d(mesh, x, z, floor, plot.stock.stone, seed * 23);
+  if (plot.stock.wateringCan) wateringCan(mesh, x + 0.2, z + 0.3, floor);
   if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
   if (plot.stock.food) provisionsSack(mesh, x - 0.1, z + 0.31, floor);
   if (plot.stock.fur) provisionsSack(mesh, x + 0.07, z + 0.33, floor);
@@ -1754,6 +1765,7 @@ export function settlerRig() {
         log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
     }),
     sack: part((m) => provisionsSack(m, 0, 0.11, 0.07)),
+    wateringCan: part((m) => wateringCan(m, 0, 0.12, 0.08)),
     water: part((m) => waterPail(m, 0, 0.12, 0.08)),
   };
   for (const item of Object.values(carried)) {

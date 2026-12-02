@@ -96,8 +96,7 @@ export function renderCampaign(
         guide,
         `For a full day tomorrow, keep a meal and a drink with you or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
       );
-    if (spring.day < winterDay || game.drinkingPail)
-      paragraph(box, `Drinking pail · ${game.drinkingPail}/${pailDrinks} drinks`);
+    if (game.load.water) paragraph(box, `Drinking pail · ${game.load.water}/${pailDrinks} drinks`);
     const { meals, drinks } = pantryReserves(game);
     paragraph(
       guide,
@@ -154,7 +153,7 @@ export function renderCampaign(
       if (!drinks)
         paragraph(
           box,
-          `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fetch stream or well water and store it in a finished pantry before resting.`,
+          `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fill the drinking pail at the stream or well and store it in a finished pantry before resting.`,
         );
     }
     const sowBy = winterDay - 1 - spring.growing.crops.turnip.days;

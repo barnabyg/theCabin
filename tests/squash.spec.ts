@@ -11,7 +11,7 @@ async function sow(page: Page, tile: string, variety: "turnip" | "squash") {
 
 async function water(page: Page, tiles: string[]) {
   await walkTo(page, "G7");
-  for (const _ of tiles) await action(page, /^Draw stream water/);
+  for (const _ of tiles) await action(page, /^Fill watering can at stream/);
   for (const tile of tiles) {
     await walkTo(page, tile);
     await action(page, /^Water crop/);

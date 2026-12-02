@@ -35,7 +35,7 @@ test("finish a well after reopening with two of its four stone delivered", async
     await action(page, /^Pick up stone/);
     await walkTo(page, "H6");
     await action(page, /^Deliver to well/);
-    await expect(page.getByRole("button", { name: /^Draw well water/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Fill watering can at well/ })).toHaveCount(0);
     await action(page, /^Save spring day/);
     await context.close();
     context = await launch();
@@ -49,8 +49,8 @@ test("finish a well after reopening with two of its four stone delivered", async
     await walkTo(page, "H6");
     await action(page, /^Deliver to well/);
     await action(page, /^Finish well/);
-    await action(page, /^Draw well water/);
-    await expect(page.locator("#load")).toContainText("1 water");
+    await action(page, /^Fill watering can at well/);
+    await expect(page.locator("#load")).toContainText("Watering can · 1 measure");
     await selectTile(page, "G6");
     await expect(page.getByRole("button", { name: /^Walk here/ })).toHaveText("Walk here · 2 min");
   } finally {
@@ -98,9 +98,9 @@ test("a settler with a finished cabin and an exhausted clearing can haul forest 
   await walkTo(page, "H6");
   await action(page, /^Deliver to well/);
   await action(page, /^Finish well/);
-  await action(page, /^Draw well water/);
-  await expect(page.locator("#load")).toContainText("1 water");
-  await action(page, /^Set down water/);
+  await action(page, /^Fill watering can at well/);
+  await expect(page.locator("#load")).toContainText("Watering can · 1 measure");
+  await action(page, /^Set down watering can/);
   await walkTo(page, "Forest L1");
   await action(page, /^Pick up logs/);
   await selectTile(page, "H6");

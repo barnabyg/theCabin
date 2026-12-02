@@ -32,7 +32,16 @@ import {
 } from "./calendar";
 import { Spring } from "./spring";
 import { workBeforeRest } from "./work";
-import { coordinate, distance, Homestead, land, minutes, type Job, type Point } from "./world";
+import {
+  coordinate,
+  distance,
+  Homestead,
+  land,
+  minutes,
+  quantity,
+  type Job,
+  type Point,
+} from "./world";
 
 export const campaignKey = "the-cabin.first-winter";
 /** Day 1 is 11 October 1750, in autumn; winter from 1 December. */
@@ -274,7 +283,10 @@ export class Campaign {
     if (!drinks) {
       const sources = plotTiles.filter((tile) => drinkingWaterSource(game, tile));
       const steps = Math.min(...sources.map((tile) => distance(camp, tile)));
-      chores += fillPailMinutes + 2 * steps * waterPace;
+      chores +=
+        (waterPace > minutes.emptyStep ? minutes.transfer : 0) +
+        fillPailMinutes +
+        steps * (minutes.emptyStep + minutes.loadedStep);
     }
     // Keep the last minute so the player can choose Rest back at shelter.
     return Math.max(eveningMinutes, chores + 1);
@@ -413,7 +425,6 @@ export class Campaign {
         autumnSleep: this.autumnSleep,
         autumnHungry: this.autumnHungry,
         autumnThirsty: this.autumnThirsty,
-        drinkingPail: this.market.game.drinkingPail,
       }),
     );
   }
@@ -434,7 +445,10 @@ export class Campaign {
         data.drinkingPail > pailDrinks
       )
         throw Error("Invalid drinking pail");
-      market.game.drinkingPail = data.drinkingPail;
+      // Older campaigns let a full pail travel alongside an unrelated load.
+      const game = market.game;
+      if (quantity(game.load)) game.plot(game.position).stock.water += data.drinkingPail;
+      else game.load.water = data.drinkingPail;
     }
     if (data.autumnThirsty !== undefined && typeof data.autumnThirsty !== "boolean")
       throw Error("Invalid autumn drink history");

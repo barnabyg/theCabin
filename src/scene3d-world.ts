@@ -244,7 +244,14 @@ export function startWorld3d(
     lastTile = { ...p };
     lastWords = words;
   }
-  const carriedItem = (): "logs" | "stone" | "firewood" | "water" | "sack" | undefined => {
+  const carriedItem = ():
+    | "logs"
+    | "stone"
+    | "firewood"
+    | "water"
+    | "wateringCan"
+    | "sack"
+    | undefined => {
     const held = (Object.keys(game.load) as Material[]).find((m) => game.load[m] > 0);
     if (!held) return;
     return held === "food" || held === "fur" ? "sack" : held;
