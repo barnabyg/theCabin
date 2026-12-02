@@ -28,6 +28,7 @@ import {
   BuildStage,
   ClearArea,
   Haul,
+  manualReturnSteps,
   nearestShelter,
   TimberWork,
   WorkUntilDone,
@@ -461,7 +462,7 @@ function workDaylight() {
   if (campaign) return campaign.workDaylight;
   const shelter = nearestShelter(game, game.position);
   if (!shelter) return game.daylight;
-  return workBeforeRest(game.daylight, distance(game.position, shelter.tile) * game.pace);
+  return workBeforeRest(game.daylight, manualReturnSteps(game.position, shelter) * game.pace);
 }
 
 // Every job the actions panel offers for the selected tile.

@@ -1,7 +1,7 @@
 import { plotTiles } from "./map-grid";
 import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
 import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./garden";
-import { eveningMinutes, nearestShelter, type WorkOrder } from "./haul";
+import { eveningMinutes, manualReturnSteps, nearestShelter, type WorkOrder } from "./haul";
 import { pitchBlocked, tentMinutes } from "./tent";
 import { Market, marketRules } from "./market";
 import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
@@ -214,13 +214,20 @@ export class Campaign {
         reason: `Allow ${travel ? `${travel} min to reach open ground and ` : ""}${tentMinutes.pitch} min to pitch the tent, then at least ${tentMinutes.campfire + 2} min to build, fuel and light a campfire.`,
       };
     }
-    const steps = distance(end, place.tile);
+    const steps = manualReturnSteps(end, place);
     const walk = steps * (job.paceAfter ?? game.pace) + roadBack;
     const cold = !this.warmShelter(place.shelter);
+    const trip =
+      isTent(place.shelter) || !steps
+        ? `The trip to shelter at ${coordinate(place.tile)} takes ${walk} min.`
+        : `Allow up to ${walk} min to reach the cabin, depending on which tile you choose.`;
     return {
       minutes: walk + (cold ? eveningMinutes : 0),
-      walkingHome: job.kind === "walk" && steps < distance(game.position, place.tile) && !roadBack,
-      reason: `The trip to shelter at ${coordinate(place.tile)} takes ${walk} min.${cold ? " Allow an hour to prepare for a cold night." : ""}`,
+      walkingHome:
+        job.kind === "walk" &&
+        distance(end, place.tile) < distance(game.position, place.tile) &&
+        !roadBack,
+      reason: `${trip}${cold ? " Allow an hour to prepare for a cold night." : ""}`,
     };
   }
 

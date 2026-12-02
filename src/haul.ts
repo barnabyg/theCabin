@@ -7,7 +7,7 @@ import {
   type BuildingMaterial,
   type Facing,
 } from "./cabin";
-import type { Shelter } from "./night";
+import { isTent, type Shelter } from "./night";
 import { tentMinutes } from "./tent";
 import { gatherStoneJob } from "./woodlot";
 import {
@@ -174,6 +174,14 @@ export function nearestShelter(
       ),
   ];
   return places.sort((a, b) => distance(from, a.tile) - distance(from, b.tile))[0];
+}
+
+/** A player walking home may click any tile of the cabin. Once inside, they can rest here. */
+export function manualReturnSteps(from: Point, place: { tile: Point; shelter: Shelter }) {
+  const { shelter, tile } = place;
+  if (shelter.contains(from)) return 0;
+  if (isTent(shelter)) return distance(from, tile);
+  return Math.max(...footprintTiles(shelter.origin, shelter.size).map((p) => distance(from, p)));
 }
 
 /** Daylight a work order leaves for the evening when tonight needs preparing for. */

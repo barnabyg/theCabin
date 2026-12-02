@@ -69,7 +69,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
   await expect(page.locator("#night")).toContainText("woke rested");
 });
 
-test("work until dusk reserves the walk to a supplied cabin past a closer empty tent", async ({
+test("work until dusk leaves time to reach any tile of a supplied cabin past a closer tent", async ({
   page,
 }) => {
   await startFromSave(page, "winter", (home) => {
@@ -81,8 +81,9 @@ test("work until dusk reserves the walk to a supplied cabin past a closer empty 
     home.daylight = 20;
   });
   await expect(page.locator("#night")).toContainText("Return to the cabin at K5");
-  await action(page, /^Limb and buck until dusk · 15 min$/);
-  await walkTo(page, "K5");
+  await action(page, /^Limb and buck until dusk/);
+  await expect(page.locator("#clock")).toHaveText("0h 08m");
+  await walkTo(page, "M4");
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("woke rested");
