@@ -48,8 +48,9 @@ test("camp readiness accounts for the road home before counting distant supplies
     Object.assign(plotAt(home, "G6").stock, { food: 3, water: 3 });
   });
   await expect(page.locator("#night")).toContainText("3 prepared nights");
-  page.once("dialog", (dialog) => dialog.accept());
   await action(page, /^Walk to town/);
+  await expect(page.getByRole("dialog")).toContainText("Walking to town takes");
+  await action(page, /^Continue anyway$/);
   await expect(page.getByRole("button", { name: /^Walk home/ })).toBeDisabled();
   await expect(page.locator("#night")).toContainText("0 prepared nights here tonight");
   await expect(page.locator("#night")).toContainText("takes 39 min. Only 10 min");

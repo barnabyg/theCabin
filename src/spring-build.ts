@@ -9,7 +9,7 @@ export function springBuildMenu(
   menu: HTMLElement,
   game: Homestead,
   render: () => void,
-  takeAction: (job: Job) => boolean,
+  takeAction: (job: Job) => Promise<boolean>,
 ) {
   if (game.planKind === "Cabin") return;
   const p = game.preview;
@@ -57,8 +57,8 @@ export function springBuildMenu(
   return button(
     menu,
     "Prepare garden",
-    () => {
-      takeAction({
+    async () => {
+      const prepared = await takeAction({
         destination: p,
         label: "Prepare garden",
         minutes: cost,
@@ -69,7 +69,7 @@ export function springBuildMenu(
           game.planning = false;
         },
       });
-      render();
+      if (prepared) render();
     },
     !!blocked.length || cost > game.daylight,
     { reason: blocked.length ? "Footprint blocked" : needsTime(cost, game.daylight) },
