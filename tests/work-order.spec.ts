@@ -187,9 +187,13 @@ for (const source of ["K7", "J2"] as const) {
     await expect(page.locator("#haul-summary")).toContainText("Paused");
     await expect(page.locator("#message")).toContainText("forage for a meal");
     await expect(page.locator("#message")).toContainText("fill the drinking pail");
-    await expect(page.locator("#clock")).toHaveText(source === "K7" ? "1h 39m" : "1h 15m");
+    await expect(page.locator("#clock")).toHaveText(source === "K7" ? "1h 34m" : "1h 18m");
     await walkTo(page, "K2");
+    await action(page, /^Set down log/);
+    await walkTo(page, "K3");
     await action(page, /^Forage for food/);
+    await action(page, /^Pick up food/);
+    await walkTo(page, "K2");
     await walkTo(page, source);
     await action(page, /^Fill drinking pail/);
     await walkTo(page, "K2");
