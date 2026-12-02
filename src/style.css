@@ -436,6 +436,54 @@ kbd {
 .card button:focus-visible {
   outline: 3px solid #b58c44;
 }
+#dusk-dialog {
+  width: min(27rem, calc(100% - 2rem));
+  padding: 0;
+  overflow: auto;
+  color: #273b30;
+  background: #faf8ef;
+  border: 1px solid #a89b7c;
+  border-radius: 8px;
+  box-shadow: 0 14px 48px #15251bc2;
+}
+#dusk-dialog::backdrop {
+  background: #182b22a6;
+}
+#dusk-title {
+  padding: 16px 22px;
+  font-size: 22px;
+  color: #fbf5df;
+  background: #23382e;
+  border-bottom: 3px solid #ba9b63;
+}
+#dusk-dialog p {
+  margin: 14px 22px 0;
+  line-height: 1.45;
+}
+#dusk-action {
+  font-weight: 600;
+}
+#dusk-dialog form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 22px;
+}
+#dusk-dialog button {
+  width: auto;
+  margin: 0;
+}
+#dusk-dialog button[value="continue"] {
+  color: #314c3c;
+  background: transparent;
+}
+#dusk-dialog button[value="continue"]:hover {
+  background: #ebe6d6;
+}
+#dusk-dialog button:focus-visible {
+  outline: 2px solid #936b2f;
+  outline-offset: 2px;
+}
 dt {
   color: #6a715e;
 }

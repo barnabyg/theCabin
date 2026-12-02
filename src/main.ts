@@ -1,7 +1,16 @@
 import { renderCampTutorial } from "./camp-tutorial";
 import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
-import { button, element, jobReason, needsTime, paragraph, setAction, showMessage } from "./ui";
+import {
+  button,
+  confirmDaylight,
+  element,
+  jobReason,
+  needsTime,
+  paragraph,
+  setAction,
+  showMessage,
+} from "./ui";
 import { gardenNotes, springJobs } from "./garden";
 import { buildingNotes, buildingJobs } from "./outbuilding";
 import { springBuildMenu } from "./spring-build";
@@ -28,6 +37,7 @@ import {
   BuildStage,
   ClearArea,
   Haul,
+  manualReturnSteps,
   nearestShelter,
   TimberWork,
   WorkUntilDone,
@@ -446,12 +456,9 @@ function pointerLeft() {
   hoverTile();
   showPointerTip();
 }
-function takeAction(job: Job) {
+async function takeAction(job: Job) {
   const warning = campaign?.restWarning(job);
-  if (
-    warning &&
-    !window.confirm(`${job.label} takes ${job.minutes} min. ${warning}\n\nContinue anyway?`)
-  )
+  if (warning && !(await confirmDaylight(`${job.label} takes ${job.minutes} min.`, warning)))
     return false;
   game.commit(job);
   return true;
@@ -461,7 +468,7 @@ function workDaylight() {
   if (campaign) return campaign.workDaylight;
   const shelter = nearestShelter(game, game.position);
   if (!shelter) return game.daylight;
-  return workBeforeRest(game.daylight, distance(game.position, shelter.tile) * game.pace);
+  return workBeforeRest(game.daylight, manualReturnSteps(game.position, shelter) * game.pace);
 }
 
 // Every job the actions panel offers for the selected tile.
@@ -481,7 +488,7 @@ function tileJobs() {
 // A right-click walks the settler to the tile. When only one job there can be done now, such as
 // picking up a stone pile or felling a tree, the settler does it too. Setting down the load and
 // making or breaking camp are not jobs on the tile, so they do not count.
-function moveTo(p: Point) {
+async function moveTo(p: Point) {
   if (!walkOrdersAllowed()) return;
   const walk = game.walkJob(p);
   if (walk.minutes > game.daylight) {
@@ -489,7 +496,7 @@ function moveTo(p: Point) {
     render();
     return;
   }
-  if (walk.minutes && !takeAction(walk)) return;
+  if (walk.minutes && !(await takeAction(walk))) return;
   game.selected = { ...p };
   const doable = tileJobs().filter(
     (job) =>
@@ -507,7 +514,7 @@ function moveTo(p: Point) {
       job.rightClick !== "never" &&
       (!walk.minutes || job.rightClick !== "when-standing-here")
     )
-      takeAction(job);
+      await takeAction(job);
   }
   const cabin = game.cabins.find((c) => c.contains(p) && !c.complete);
   if (cabin) guidedCabin = cabin;
@@ -697,8 +704,8 @@ function renderCabinGuide() {
   cabinNext.disabled = !!shortDay;
   setAction(cabinNext, label, { reason: needsTime(job.minutes, game.daylight) });
   cabinNext.setAttribute("aria-label", `Next step · ${label}`);
-  cabinNext.onclick = () => {
-    if (!takeAction(job)) return;
+  cabinNext.onclick = async () => {
+    if (!(await takeAction(job))) return;
     game.selected = { ...game.position };
     render();
   };
@@ -897,9 +904,8 @@ function render() {
     button(
       actions,
       `${job.label} · ${job.minutes} min`,
-      () => {
-        takeAction(job);
-        render();
+      async () => {
+        if (await takeAction(job)) render();
       },
       job.enabled === false || job.minutes > game.daylight,
       { reason: jobReason(job, game.daylight) },
@@ -991,7 +997,7 @@ const directions: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
 };
-window.addEventListener("keydown", (event) => {
+window.addEventListener("keydown", async (event) => {
   if (game.planning && event.key === "Escape") {
     leavePlacement();
     return;
@@ -1018,7 +1024,7 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault();
   const p = { x: game.position.x + delta.x, y: game.position.y + delta.y };
   const walk = game.walkJob(p);
-  if (land(p) && walk.minutes <= game.daylight && takeAction(walk)) {
+  if (land(p) && walk.minutes <= game.daylight && (await takeAction(walk))) {
     game.selected = p;
     game.message = `Walked to the ${siteName(p).toLowerCase()}`;
     render();
