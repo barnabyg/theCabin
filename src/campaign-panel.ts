@@ -15,7 +15,7 @@ import { pailDrinks, pantryReserves } from "./rations";
 import { campReadiness } from "./camp-readiness";
 import { road } from "./market";
 import { renderMerchant, roadDirections } from "./market-panel";
-import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
+import { button, confirmDaylight, element, heading, needsTime, paragraph, showMessage } from "./ui";
 import { distance } from "./world";
 
 function restart() {
@@ -186,13 +186,10 @@ export function renderCampaign(
       button(
         market.inTown ? town : element("actions"),
         `${market.inTown ? "Walk home" : "Walk to town"} · ${market.roadMinutes} min`,
-        () => {
+        async () => {
           const cost = market.roadMinutes;
           const warning = !market.inTown && campaign.restWarning({ minutes: cost }, cost);
-          if (
-            warning &&
-            !window.confirm(`Walking to town takes ${cost} min. ${warning}\n\nContinue anyway?`)
-          )
+          if (warning && !(await confirmDaylight(`Walking to town takes ${cost} min.`, warning)))
             return;
           market.travel();
           render();

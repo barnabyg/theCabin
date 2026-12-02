@@ -21,21 +21,21 @@ test("a cabin job asks before spending the walk home and can be cancelled or con
     home.tent = { pitched: at("K6"), campfire: { fuel: 2, lit: true } };
     home.daylight = 11;
   });
-  const warnings: string[] = [];
-  let proceed = false;
-  page.on("dialog", async (dialog) => {
-    warnings.push(dialog.message());
-    if (proceed) await dialog.accept();
-    else await dialog.dismiss();
-  });
   await action(page, /^Set footings and sills · Finish/);
-  expect(warnings[0]).toContain("leaves 1 min before dusk");
-  expect(warnings[0]).toContain("K6 takes 2 min");
+  const dialog = page.getByRole("dialog", { name: "Daylight is running short" });
+  await expect(dialog).toContainText("leaves 1 min before dusk");
+  await expect(dialog).toContainText("K6 takes 2 min");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: /^Set footings and sills · Finish/ }),
+  ).toBeFocused();
   await expect(page.locator("#clock")).toHaveText("0h 11m");
   await expect(page.locator("#inspect")).toContainText("Blueprint");
-  proceed = true;
   await action(page, /^Set footings and sills · Finish/);
-  expect(warnings).toHaveLength(2);
+  await action(page, /^Continue anyway$/);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await expect(page.locator("#inspect")).toContainText("Sills set");
 });
@@ -49,11 +49,6 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
     home.load.logs = 1;
     home.daylight = 9;
   });
-  const warnings: string[] = [];
-  page.on("dialog", async (dialog) => {
-    warnings.push(dialog.message());
-    await dialog.dismiss();
-  });
   await expect(page.locator("#cabin-next")).toHaveAccessibleName(
     "Next step · Set footings and sills · Work until dusk · 2 min",
   );
@@ -61,7 +56,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
   await expect(page.locator("#clock")).toHaveText("0h 07m");
   await expect(page.locator("#inspect")).toContainText("0:02/0:10 h worked");
   await walkTo(page, "K6");
-  expect(warnings).toEqual([]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await expect(page.locator("#calendar")).toHaveText(/Autumn · Day 1\b/);
   await action(page, /^Rest until tomorrow/);
@@ -95,13 +90,9 @@ test("a fixed job warns when the walk home would spend the last minute", async (
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
     home.daylight = 12;
   });
-  let warning = "";
-  page.once("dialog", async (dialog) => {
-    warning = dialog.message();
-    await dialog.dismiss();
-  });
   await action(page, /^Set footings and sills · Finish/);
-  expect(warning).toContain("Keep 1 min to choose Rest until tomorrow");
+  await expect(page.getByRole("dialog")).toContainText("Keep 1 min to choose Rest until tomorrow");
+  await action(page, /^Cancel$/);
   await expect(page.locator("#clock")).toHaveText("0h 12m");
 });
 
@@ -115,16 +106,11 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
     home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
     home.daylight = 55;
   });
-  const warnings: string[] = [];
-  page.on("dialog", async (dialog) => {
-    warnings.push(dialog.message());
-    await dialog.accept();
-  });
   await action(page, /^Fell tree/);
   await action(page, /^Limb and buck until dusk · 9 min$/);
   await frameClearing(page);
   await rightClickTile(page, "G6");
-  expect(warnings).toEqual([]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("woke rested");
@@ -137,13 +123,9 @@ test("collecting a log checks the slower walk back before changing the load", as
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
     home.daylight = 9;
   });
-  let warning = "";
-  page.once("dialog", async (dialog) => {
-    warning = dialog.message();
-    await dialog.dismiss();
-  });
   await action(page, /^Pick up logs/);
-  expect(warning).toContain("K6 takes 9 min");
+  await expect(page.getByRole("dialog")).toContainText("K6 takes 9 min");
+  await action(page, /^Cancel$/);
   await expect(page.locator("#clock")).toHaveText("0h 09m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
 });

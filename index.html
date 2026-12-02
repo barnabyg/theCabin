@@ -156,5 +156,14 @@
       </aside>
       <div id="message" class="toast" role="status"></div>
     </main>
+    <dialog id="dusk-dialog" aria-labelledby="dusk-title" aria-describedby="dusk-action dusk-risk">
+      <h2 id="dusk-title">Daylight is running short</h2>
+      <p id="dusk-action"></p>
+      <p id="dusk-risk"></p>
+      <form method="dialog">
+        <button type="submit" class="command" value="cancel">Cancel</button>
+        <button type="submit" class="command" value="continue">Continue anyway</button>
+      </form>
+    </dialog>
   </body>
 </html>

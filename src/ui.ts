@@ -3,6 +3,23 @@ export function element(id: string) {
   if (!el) throw Error(`Missing element ${id}`);
   return el;
 }
+/** Ask before spending the daylight set aside for the return to shelter. */
+export function confirmDaylight(action: string, risk: string): Promise<boolean> {
+  const dialog = element("dusk-dialog") as HTMLDialogElement;
+  element("dusk-action").textContent = action;
+  element("dusk-risk").textContent = risk;
+  // Escape closes the form without setting a new return value.
+  dialog.returnValue = "cancel";
+  // Keep movement, placement and camera shortcuts out of the modal.
+  dialog.onkeydown = (event) => event.stopPropagation();
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "continue"), {
+      once: true,
+    });
+  });
+}
+
 export function paragraph(parent: HTMLElement, content: string) {
   const p = document.createElement("p");
   p.textContent = content;
