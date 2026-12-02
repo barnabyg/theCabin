@@ -925,7 +925,70 @@ function waterPail(mesh: Mesh, x: number, z: number, floor: number) {
   }
 }
 
-function provisionsSack(mesh: Mesh, x: number, z: number, floor: number) {
+function foodBasket(mesh: Mesh, x: number, z: number, floor: number) {
+  // Stagger the light and dark reeds between courses, then bind the lip with a thicker coil.
+  const sides = 16;
+  const rim = 0.139;
+  for (let row = 0; row < 5; row++) {
+    const radius = 0.09 + row * 0.01;
+    const at = (i: number, r: number, height: number): Vertex => {
+      const angle = (i * 2 * Math.PI) / sides;
+      return [x + r * Math.cos(angle), floor + height, z + r * Math.sin(angle)];
+    };
+    const base = row * 0.018;
+    for (let i = 0; i < sides; i++) {
+      mesh.face((row + i) % 2 ? 0xac7540 : 0xd59b59, [
+        at(i, radius, base),
+        at(i + 1, radius, base),
+        at(i + 1, radius + 0.009, base + 0.018),
+        at(i, radius + 0.009, base + 0.018),
+      ]);
+    }
+  }
+  mesh.round(0xe0b16c, x, z, floor + 0.09, rim, rim, 0.01, sides);
+  mesh.round(0x553a29, x, z, floor + 0.1, rim - 0.012, rim - 0.012, 0.001, sides);
+
+  // A ribbed golden squash opposite a pair of purple-topped turnips.
+  const sx = x - 0.053;
+  for (let i = 0; i < 7; i++) {
+    const angle = (i * 2 * Math.PI) / 7;
+    const cx = sx + Math.cos(angle) * 0.024,
+      cz = z + Math.sin(angle) * 0.024;
+    mesh.round(0xe69429, cx, cz, floor + 0.098, 0.03, 0.04, 0.034, 7);
+    mesh.round(0xf3af38, cx, cz, floor + 0.132, 0.04, 0.019, 0.034, 7);
+  }
+  mesh.round(0x62633a, sx, z, floor + 0.148, 0.014, 0.009, 0.038, 6);
+  for (const dz of [-0.043, 0.045]) {
+    const cx = x + 0.054,
+      cz = z + dz;
+    mesh.round(0xf4dfbc, cx, cz, floor + 0.094, 0.024, 0.045, 0.037);
+    mesh.round(0xa34d75, cx, cz, floor + 0.131, 0.045, 0.024, 0.022);
+    for (const direction of [-1, 1]) {
+      mesh.face(direction > 0 ? 0x669c39 : 0x467830, [
+        [cx, floor + 0.152, cz],
+        [cx + direction * 0.013, floor + 0.185, cz - 0.014],
+        [cx + direction * 0.046, floor + 0.21, cz],
+        [cx + direction * 0.016, floor + 0.181, cz + 0.017],
+      ]);
+    }
+  }
+
+  // The arched handle leaves an opening above the vegetables.
+  const handle = (i: number, radius: number): Vertex => {
+    const angle = (i * Math.PI) / 12;
+    return [x + Math.cos(angle) * radius, floor + 0.095 + Math.sin(angle) * radius * 1.15, z];
+  };
+  for (let i = 0; i < 12; i++) {
+    mesh.face(i % 2 ? 0xc18c4e : 0xd09e60, [
+      handle(i, rim),
+      handle(i + 1, rim),
+      handle(i + 1, rim - 0.016),
+      handle(i, rim - 0.016),
+    ]);
+  }
+}
+
+function furSack(mesh: Mesh, x: number, z: number, floor: number) {
   mesh.round(0xa68857, x, z, floor, 0.056, 0.079, 0.045, 9);
   mesh.round(0xc1a471, x, z, floor + 0.045, 0.079, 0.026, 0.075, 9);
   mesh.round(0x685338, x, z, floor + 0.118, 0.029, 0.028, 0.011, 9);
@@ -947,8 +1010,8 @@ export function plotModel3d(plot: Plot, x: number, z: number, floor: number, see
   if (plot.stock.stone) stonePile3d(mesh, x, z, floor, plot.stock.stone, seed * 23);
   if (plot.stock.wateringCan) wateringCan(mesh, x + 0.2, z + 0.3, floor);
   if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
-  if (plot.stock.food) provisionsSack(mesh, x - 0.1, z + 0.31, floor);
-  if (plot.stock.fur) provisionsSack(mesh, x + 0.07, z + 0.33, floor);
+  if (plot.stock.food) foodBasket(mesh, x - 0.075, z + 0.31, floor);
+  if (plot.stock.fur) furSack(mesh, x + 0.16, z + 0.33, floor);
   return siteModel3d(plot.site, x, z, seed, mesh);
 }
 
@@ -1764,7 +1827,8 @@ export function settlerRig() {
       for (let i = 0; i < 3; i++)
         log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
     }),
-    sack: part((m) => provisionsSack(m, 0, 0.11, 0.07)),
+    food: part((m) => foodBasket(m, 0, 0.14, 0.07)),
+    fur: part((m) => furSack(m, 0, 0.11, 0.07)),
     wateringCan: part((m) => wateringCan(m, 0, 0.12, 0.08)),
     water: part((m) => waterPail(m, 0, 0.12, 0.08)),
   };

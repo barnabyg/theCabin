@@ -60,7 +60,7 @@ export function room(load: Stock, material: Material) {
   const held = quantity(load);
   if (load.logs) return 0;
   if (material === "logs") return held ? 0 : 1;
-  // A food sack or water container occupies both hands. Only its own contents can be added.
+  // A food basket or water container occupies both hands. Only its own contents can be added.
   const container = material === "food" || material === "water" || material === "wateringCan";
   if (container ? held !== load[material] : load.food || load.water || load.wateringCan) return 0;
   return Math.max(0, (material === "water" ? pailDrinks : CAPACITY) - held);

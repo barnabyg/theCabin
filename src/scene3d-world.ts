@@ -244,18 +244,8 @@ export function startWorld3d(
     lastTile = { ...p };
     lastWords = words;
   }
-  const carriedItem = ():
-    | "logs"
-    | "stone"
-    | "firewood"
-    | "water"
-    | "wateringCan"
-    | "sack"
-    | undefined => {
-    const held = (Object.keys(game.load) as Material[]).find((m) => game.load[m] > 0);
-    if (!held) return;
-    return held === "food" || held === "fur" ? "sack" : held;
-  };
+  const carriedItem = () =>
+    (Object.keys(game.load) as Material[]).find((material) => game.load[material] > 0);
   let pose: Pose = "idle";
   const figureGoal = new THREE.Vector3();
   let placed = false;
