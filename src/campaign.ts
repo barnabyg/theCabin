@@ -359,9 +359,10 @@ export class Campaign {
       game.planning = false;
       return;
     }
-    if (this.weatherTonight === "Rain") soakExposedFirewood(game);
+    const rain = this.weatherTonight === "Rain";
+    if (rain) soakExposedFirewood(game);
     // Gardens stop growing once winter sets in.
-    if (this.season !== "Winter") growGardens(game.plots, spring.growing);
+    if (this.season !== "Winter") growGardens(game.plots, spring.growing, rain);
     this.market.trapChecked = false;
     spring.rest();
     game.planning = false;

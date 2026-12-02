@@ -59,11 +59,17 @@ export interface Garden {
   crop?: { variety: Variety; days: number; watered: boolean; moist?: number };
 }
 
-export function growGardens(plots: Plot[], growing: Growing = springGrowing) {
+function waterCrop(crop: NonNullable<Garden["crop"]>, growing: Growing) {
+  crop.watered = true;
+  if (growing.moistDays) crop.moist = growing.moistDays;
+}
+
+export function growGardens(plots: Plot[], growing: Growing = springGrowing, rain = false) {
   for (const { site } of plots) {
     if (site?.kind !== "Garden") continue;
     const crop = site.crop;
     if (!crop) continue;
+    if (rain) waterCrop(crop, growing);
     if (growing.moistDays) {
       if (crop.moist && crop.days < growing.crops[crop.variety].days) crop.days++;
       crop.moist = Math.max(0, (crop.moist ?? 0) - 1);
@@ -168,8 +174,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
       reason: crop.watered ? "Watered today" : "Fill the watering can",
       run: () => {
         game.load.wateringCan--;
-        crop.watered = true;
-        if (growing.moistDays) crop.moist = growing.moistDays;
+        waterCrop(crop, growing);
       },
     });
   return jobs;
