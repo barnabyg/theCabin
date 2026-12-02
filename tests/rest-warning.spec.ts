@@ -84,6 +84,18 @@ test("work until dusk leaves time to reach any tile of a supplied cabin past a c
   await expect(page.locator("#night")).toContainText("woke rested");
 });
 
+test("a detour toward the cabin warns before spending the walk home", async ({ page }) => {
+  await startFromSave(page, "winter", (home) => {
+    standAt(home, "H6");
+    home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
+    home.daylight = 10;
+  });
+  await walkTo(page, "L1");
+  await expect(page.getByRole("dialog")).toContainText("leaves 1 min before dusk");
+  await action(page, /^Cancel$/);
+  await expect(page.locator("#clock")).toHaveText("0h 10m");
+});
+
 test("a fixed job warns when the walk home would spend the last minute", async ({ page }) => {
   await startFromSave(page, "winter", (home) => {
     standAt(home, "K4");

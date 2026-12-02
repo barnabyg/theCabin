@@ -225,7 +225,8 @@ export class Campaign {
       minutes: walk + (cold ? eveningMinutes : 0),
       walkingHome:
         job.kind === "walk" &&
-        distance(end, place.tile) < distance(game.position, place.tile) &&
+        (steps === 0 ||
+          distance(game.position, end) + steps <= manualReturnSteps(game.position, place)) &&
         !roadBack,
       reason: `${trip}${cold ? " Allow an hour to prepare for a cold night." : ""}`,
     };
