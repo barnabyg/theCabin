@@ -12,7 +12,9 @@ test("withdraw a ration and collect a fur at a trapline pantry", async ({ page }
   await action(page, /^Store harvest/);
   await expect(page.getByRole("button", { name: /^Withdraw 1 portion/ })).toBeEnabled();
   await action(page, /^Withdraw 1 portion/);
+  await expect(page.getByRole("button", { name: /^Collect 1 fur/ })).toBeDisabled();
+  await action(page, /^Set down food/);
   await action(page, /^Collect 1 fur/);
   await expect(page.locator("#inspect")).toContainText("Stored · 0 portions");
-  await expect(page.locator("#load")).toHaveText("1 food, 1 fur (2/2)");
+  await expect(page.locator("#load")).toHaveText("1 fur (1/2)");
 });

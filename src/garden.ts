@@ -1,7 +1,7 @@
 import {
   loadedStepFor,
   stepMinutes,
-  packFull,
+  room,
   streamBank,
   type Homestead,
   type Job,
@@ -115,12 +115,12 @@ export function gardenNotes(garden: Garden, spring: Spring): string[] {
 export function drawWater(load: Stock, label: string): Job {
   return {
     label,
-    paceAfter: loadedStepFor("water"),
+    paceAfter: loadedStepFor("wateringCan"),
     minutes: 2,
-    enabled: !packFull(load),
-    reason: "Pack full",
+    enabled: room(load, "wateringCan") > 0,
+    reason: load.wateringCan ? "Watering can full" : "Set down your load",
     run: () => {
-      load.water++;
+      load.wateringCan++;
     },
   };
 }
@@ -130,7 +130,10 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
   const plot = game.plot(game.position);
   const jobs: Job[] = [];
   if (streamBank(game.position))
-    jobs.push({ ...drawWater(game.load, "Draw stream water"), rightClick: "when-standing-here" });
+    jobs.push({
+      ...drawWater(game.load, "Fill watering can at stream"),
+      rightClick: "when-standing-here",
+    });
   const site = plot.site;
   if (site?.kind !== "Garden") return jobs;
   const crop = site.crop;
@@ -159,12 +162,12 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
   } else
     jobs.push({
       label: "Water crop",
-      paceAfter: stepMinutes({ ...game.load, water: Math.max(0, game.load.water - 1) }),
+      paceAfter: stepMinutes({ ...game.load, wateringCan: Math.max(0, game.load.wateringCan - 1) }),
       minutes: 2,
-      enabled: !crop.watered && game.load.water > 0,
-      reason: crop.watered ? "Watered today" : "No water carried",
+      enabled: !crop.watered && game.load.wateringCan > 0,
+      reason: crop.watered ? "Watered today" : "Fill the watering can",
       run: () => {
-        game.load.water--;
+        game.load.wateringCan--;
         crop.watered = true;
         if (growing.moistDays) crop.moist = growing.moistDays;
       },

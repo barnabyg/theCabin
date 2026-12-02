@@ -193,7 +193,7 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
   await action(page, /^Save spring day/);
   await page.reload();
   await expect(page.locator("#inspect")).toContainText("Work · 1:00/33:00 h");
-  await expect(page.getByRole("button", { name: /^Draw well water/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Fill watering can at well/ })).toHaveCount(0);
 });
 
 test("a cabin begun under the quick recipe stays quick under the realistic switch", async ({

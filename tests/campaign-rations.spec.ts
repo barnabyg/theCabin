@@ -1,14 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { action, plotAt, standAt, walkTo } from "./controls";
-import {
-  day,
-  drawWater,
-  finishedCabin,
-  finishedPantry,
-  openWinter,
-  rest,
-  setDay,
-} from "./winter-route";
+import { day, finishedCabin, finishedPantry, openWinter, rest, setDay } from "./winter-route";
 
 test("recover after missing a winter meal and drink by bringing both back to the pantry", async ({
   page,
@@ -35,16 +27,17 @@ test("recover after missing a winter meal and drink by bringing both back to the
   await action(page, /^Pick up food/);
   await walkTo(page, "F6");
   await action(page, /^Store harvest/);
-  await drawWater(page);
+  await walkTo(page, "G7");
+  await action(page, /^Fill drinking pail/);
   await walkTo(page, "F6");
   await action(page, /^Store drinking water/);
   await expect(page.locator("#night")).toContainText("2 meals");
-  await expect(page.locator("#night")).toContainText("2 drinks");
+  await expect(page.locator("#night")).toContainText("4 drinks");
   await walkTo(page, "K4");
   await rest(page);
   await expect(page.locator("#calendar")).toContainText(`Day ${day.winter + 2}`);
   await expect(page.locator("#night")).toContainText("1 meal");
-  await expect(page.locator("#night")).toContainText("1 drink");
+  await expect(page.locator("#night")).toContainText("3 drinks");
   await expect(page.locator("#night")).not.toContainText("Hungry");
   await expect(page.locator("#night")).not.toContainText("Thirsty");
 });

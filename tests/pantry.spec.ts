@@ -39,7 +39,7 @@ async function build(page: Page, kind: "well" | "pantry", until: "dusk" | "done"
 
 async function waterTurnips(page: Page) {
   await walkTo(page, "G7");
-  await action(page, /^Draw stream water/);
+  await action(page, /^Fill watering can at stream/);
   await walkTo(page, "G6");
   await action(page, /^Water crop/);
 }
@@ -118,7 +118,7 @@ test("carried harvest does not count as a pantry reserve at frost", async ({ pag
   await action(page, /^Sow turnip/);
   for (let i = 0; i < 2; i++) {
     await walkTo(page, "G7");
-    await action(page, /^Draw stream water/);
+    await action(page, /^Fill watering can at stream/);
     await walkTo(page, "G6");
     await action(page, /^Water crop/);
     await action(page, /^Rest until tomorrow/);

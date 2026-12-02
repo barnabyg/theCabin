@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { action, objects, selectTile, walkTo } from "./controls";
 
-test("unloading a mixed load leaves both materials and spends one minute", async ({ page }) => {
+test("the watering can needs free hands and setting down a load spends one minute", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: /^Set down/ })).toHaveCount(0);
   await expect(page.locator(".inventory")).toContainText(
@@ -10,16 +12,16 @@ test("unloading a mixed load leaves both materials and spends one minute", async
   await walkTo(page, "L7");
   await action(page, /^Gather river stone/);
   await action(page, /^Pick up stone/);
-  await action(page, /^Draw stream water/);
-  const drop = page.getByRole("button", { name: "Set down stone and water · 1 min", exact: true });
-  await expect(page.locator("#clock")).toHaveText("10h 19m");
+  await expect(page.getByRole("button", { name: /^Fill watering can at stream/ })).toBeDisabled();
+  const drop = page.getByRole("button", { name: "Set down stone · 1 min", exact: true });
+  await expect(page.locator("#clock")).toHaveText("10h 21m");
   await drop.evaluate((element) => {
     const button = element as HTMLButtonElement;
     button.click();
     button.click();
   });
-  await expect(page.locator("#clock")).toHaveText("10h 18m");
-  await expect(page.locator("#inspect")).toContainText("On the ground · 1 stone, 1 water");
+  await expect(page.locator("#clock")).toHaveText("10h 20m");
+  await expect(page.locator("#inspect")).toContainText("On the ground · 1 stone");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.getByRole("button", { name: /^Set down/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Pick up tool pack/ })).toHaveCount(0);

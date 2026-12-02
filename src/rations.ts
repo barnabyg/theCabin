@@ -2,9 +2,19 @@ import { fixedObstruction } from "./cabin";
 import { road, trapline } from "./market";
 import type { Shelter } from "./night";
 import type { Pantry } from "./outbuilding";
-import { distance, stepMinutes, streamBank, type Homestead, type Job, type Point } from "./world";
+import {
+  distance,
+  room,
+  pailDrinks,
+  loadedStepFor,
+  stepMinutes,
+  streamBank,
+  type Homestead,
+  type Job,
+  type Point,
+} from "./world";
 
-export const pailDrinks = 4;
+export { pailDrinks } from "./world";
 export const fillPailMinutes = 2;
 export const forageMinutes = 60;
 
@@ -13,55 +23,30 @@ export function drinkingWaterSource(game: Homestead, tile: Point) {
   return streamBank(tile) || (site?.kind === "Well" && site.complete);
 }
 
-/** The pail can be emptied into the ground stock at a shelter or the finished pantry. */
-export function drinkingPailJobs(game: Homestead, autumn: boolean): Job[] {
-  const { stock } = game.plot(game.position);
-  const jobs: Job[] = [];
-  if (autumn && drinkingWaterSource(game, game.position))
-    jobs.push({
+export function drinkingPailJobs(game: Homestead): Job[] {
+  if (!drinkingWaterSource(game, game.position)) return [];
+  return [
+    {
       label: `Fill drinking pail · ${pailDrinks} drinks`,
       minutes: fillPailMinutes,
-      enabled: game.drinkingPail < pailDrinks,
-      reason: "Pail full",
+      rightClick: "when-standing-here",
+      paceAfter: loadedStepFor("water"),
+      enabled: room(game.load, "water") > 0,
+      reason: game.load.water === pailDrinks ? "Pail full" : "Set down your load",
       run: () => {
-        game.drinkingPail = pailDrinks;
+        game.load.water = pailDrinks;
       },
-    });
-  if (game.shelter) {
-    if (game.drinkingPail)
-      jobs.push({
-        label: "Leave drinking water at camp",
-        minutes: 1,
-        run: () => {
-          stock.water += game.drinkingPail;
-          game.drinkingPail = 0;
-        },
-      });
-    const take = Math.min(stock.water, pailDrinks - game.drinkingPail);
-    if (take)
-      jobs.push({
-        label: "Take camp water in pail",
-        minutes: 1,
-        run: () => {
-          stock.water -= take;
-          game.drinkingPail += take;
-        },
-      });
-  }
-  return jobs;
+    },
+  ];
 }
 
 export function autumnDrinks(game: Homestead, shelter: Shelter | undefined, inTown = false) {
-  return autumnStocks(game, shelter, inTown).reduce(
-    (sum, stock) => sum + stock.water,
-    game.drinkingPail,
-  );
+  return autumnStocks(game, shelter, inTown).reduce((sum, stock) => sum + stock.water, 0);
 }
 
 export function takeAutumnDrink(game: Homestead, shelter: Shelter | undefined, inTown = false) {
   const stock = autumnStocks(game, shelter, inTown).find((source) => source.water > 0);
   if (stock) stock.water--;
-  else if (game.drinkingPail) game.drinkingPail--;
   else return false;
   return true;
 }
@@ -126,12 +111,11 @@ export function storeDrinkingWater(game: Homestead): Job[] {
       label: "Store drinking water",
       paceAfter: stepMinutes({ ...game.load, water: 0 }),
       minutes: 1,
-      enabled: game.load.water > 0 || game.drinkingPail > 0,
+      enabled: game.load.water > 0,
       reason: "No water carried",
       run: () => {
-        pantry.water = (pantry.water ?? 0) + game.load.water + game.drinkingPail;
+        pantry.water = (pantry.water ?? 0) + game.load.water;
         game.load.water = 0;
-        game.drinkingPail = 0;
       },
     },
   ];

@@ -18,12 +18,12 @@ test("leaving the tent by right-click keeps the tools equipped and the settler e
   expect(scene).toContain("G7 tent");
   expect(scene.filter((name) => name.includes("tool pack"))).toEqual(["H7 worn tool pack"]);
   expect(scene.some((name) => name.includes("water"))).toBe(false);
-  await action(page, /^Draw stream water/);
-  await expect(page.locator("#load")).toHaveText("1 water (1/2)");
+  await action(page, /^Fill watering can at stream/);
+  await expect(page.locator("#load")).toHaveText("Watering can · 1 measure (1/2)");
   await rightClickTile(page, "H7");
-  await expect(page.locator("#load")).toHaveText("2 water (2/2)");
-  await action(page, /^Set down water/);
-  expect(await objects(page)).toContain("H7 2 water");
+  await expect(page.locator("#load")).toHaveText("Watering can · 2 measures (2/2)");
+  await action(page, /^Set down watering can/);
+  expect(await objects(page)).toContain("H7 2 wateringCan");
 });
 
 test("a right-click walks the settler to an empty tile without doing anything there", async ({

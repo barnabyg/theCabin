@@ -1,6 +1,6 @@
 import { fuelCoverage } from "./firewood";
 import { drawWater } from "./garden";
-import { loadedStepFor, stepMinutes, packFull, stockLabel, type Job, type Stock } from "./world";
+import { loadedStepFor, stepMinutes, room, stockLabel, type Job, type Stock } from "./world";
 import { scaledMinutes, type Rules } from "./rules";
 import { hoursDone, workJobs, type Resumable } from "./work";
 
@@ -98,7 +98,7 @@ export function buildingNotes(site: Outbuilding, load: Stock, firstWinter: boole
 
 export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): Job[] {
   if (site.complete) {
-    if (site.kind === "Well") return [drawWater(load, "Draw well water")];
+    if (site.kind === "Well") return [drawWater(load, "Fill watering can at well")];
     if (site.kind === "Covered woodpile")
       return [
         {
@@ -116,7 +116,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
           label: "Withdraw 1 firewood",
           paceAfter: loadedStepFor("firewood"),
           minutes: 1,
-          enabled: site.stored > 0 && !packFull(load),
+          enabled: site.stored > 0 && room(load, "firewood") > 0,
           reason: site.stored > 0 ? "Pack full" : "Woodpile empty",
           run: () => {
             site.stored--;

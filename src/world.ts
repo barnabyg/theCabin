@@ -13,8 +13,9 @@ import { plotIndex, plotTiles, forestTiles, land, type Point } from "./map-grid"
 export { COLS, LAND_ROWS, coordinate, land, type Point } from "./map-grid";
 
 export const CAPACITY = 2;
+export const pailDrinks = 4;
 export const minutes = { emptyStep: 1, loadedStep: 2, dragStep: 3, transfer: 1 };
-const materials = ["logs", "stone", "firewood", "water", "food", "fur"] as const;
+const materials = ["logs", "stone", "firewood", "water", "wateringCan", "food", "fur"] as const;
 export type Material = (typeof materials)[number];
 export type Stock = Record<Material, number>;
 /**
@@ -45,6 +46,7 @@ export const freshStock = (): Stock => ({
   stone: 0,
   firewood: 0,
   water: 0,
+  wateringCan: 0,
   food: 0,
   fur: 0,
 });
@@ -58,22 +60,28 @@ export function room(load: Stock, material: Material) {
   const held = quantity(load);
   if (load.logs) return 0;
   if (material === "logs") return held ? 0 : 1;
-  return Math.max(0, CAPACITY - held);
+  // A food basket or water container occupies both hands. Only its own contents can be added.
+  const container = material === "food" || material === "water" || material === "wateringCan";
+  if (container ? held !== load[material] : load.food || load.water || load.wateringCan) return 0;
+  return Math.max(0, (material === "water" ? pailDrinks : CAPACITY) - held);
 }
-/** Whether the pack can take any more of the small materials. */
-export const packFull = (load: Stock) => room(load, "water") === 0;
-/** The pack's capacity as shown beside its contents: one log, or two of anything else. */
-export const packCapacity = (load: Stock) => (load.logs ? 1 : CAPACITY);
+export const packCapacity = (load: Stock) => (load.logs ? 1 : load.water ? pailDrinks : CAPACITY);
 /** Minutes per tile carrying `load`: dragging a log is slowest. */
 export const stepMinutes = (load: Stock) =>
   load.logs ? minutes.dragStep : quantity(load) ? minutes.loadedStep : minutes.emptyStep;
 /** Minutes per tile with a load of `material`. */
 export const loadedStepFor = (material: Material) =>
   material === "logs" ? minutes.dragStep : minutes.loadedStep;
+const materialName = (material: string) =>
+  material === "wateringCan" ? "watering can" : material === "water" ? "drinking pail" : material;
 export const stockLabel = (s: Stock) =>
   Object.entries(s)
     .filter(([, n]) => n > 0)
-    .map(([k, n]) => `${n} ${k === "logs" && n === 1 ? "log" : k}`)
+    .map(([k, n]) => {
+      if (k === "wateringCan") return `Watering can · ${n} measure${n === 1 ? "" : "s"}`;
+      if (k === "water") return `Drinking pail · ${n} drink${n === 1 ? "" : "s"}`;
+      return `${n} ${k === "logs" && n === 1 ? "log" : k}`;
+    })
     .join(", ") || "Empty";
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // The settler walks along x first, then along y.
@@ -208,7 +216,7 @@ export function pickaxeJob(plot: Plot): Job | undefined {
 export function pickup(load: Stock, pile: Stock, material: Material): Job {
   const amount = Math.min(room(load, material), pile[material]);
   return {
-    label: `Pick up ${material}`,
+    label: `Pick up ${materialName(material)}`,
     paceAfter: loadedStepFor(material),
     minutes: minutes.transfer,
     enabled: amount > 0,
@@ -280,8 +288,6 @@ export class Homestead {
     this.message = "Cabin footprint reserved.";
   }
   load = freshStock();
-  /** Drinks in the First winter settler's pail, carried separately from the pack. */
-  drinkingPail = 0;
   daylight = 360;
   message = "Daybreak. Select a tile to inspect the clearing.";
   constructor() {
@@ -341,7 +347,6 @@ export class Homestead {
   onLabour?: (labour: Labour) => void;
   private stockTotals() {
     const totals = { ...this.load };
-    totals.water += this.drinkingPail;
     for (const plot of this.plots)
       for (const material of materials) totals[material] += plot.stock[material];
     return totals;
@@ -378,7 +383,9 @@ export class Homestead {
     const game = this;
     const carried = materials.filter((material) => this.load[material] > 0);
     if (!carried.length) return;
-    const names = carried.map((m) => (m === "logs" && this.load.logs === 1 ? "log" : m));
+    const names = carried.map((m) =>
+      m === "logs" && this.load.logs === 1 ? "log" : materialName(m),
+    );
     return {
       label: `Set down ${names.join(" and ")}`,
       paceAfter: minutes.emptyStep,
