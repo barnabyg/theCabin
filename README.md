@@ -121,6 +121,8 @@ At night the settler shelters in a finished cabin or the pitched tent. Each shel
 
 ## Making camp
 
+The **Making camp tutorial** panel follows five milestones from pitching the tent to surviving the last watch. Its hint changes as you work, including where to find timber and when to feed the fire. Collapse the panel to play without hints and reopen it to see your current step.
+
 Making camp is an optional one-day tutorial on 1 November 1750. A lone settler cannot raise a cabin in a day, so the night is spent in the tent: pitch it, fell and buck a tree, split firewood, build a campfire and keep it fed until dawn. Making camp has no build menu. The **Before nightfall** panel keeps a checklist, such as "Tent · Pitched · Campfire · Built · Firewood at camp · 2/4", counting the split firewood in your pack, on the tent's tile and in the campfire against the four the night's watches burn. The old One cold night address, and `?scenario=camp` or `?scenario=night`, open Making camp, and the scenario links let you return to it.
 
 1. From the repository root run `npm.cmd run play`, open http://127.0.0.1:43187/?scenario=camp and check that the top bar shows **Making camp**, 1 November 1750 and 10h 19m of daylight, with no **Build menu** button.

@@ -60,6 +60,7 @@ test("Making camp opens as a one-day tutorial without the build menu", async ({ 
   }
   for (const scenario of ["market", "winter"]) {
     await page.goto(`/?scenario=${scenario}`);
+    await expect(page.locator("#camp-tutorial")).toBeHidden();
     await page.getByRole("link", { name: "Making camp" }).click();
     await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
   }
@@ -69,11 +70,18 @@ test("win Making camp: pitch the tent, split firewood and feed the campfire unti
   page,
 }) => {
   await page.goto("/?scenario=camp");
+  const guide = page.locator("#camp-tutorial");
+  await expect(guide).toContainText("1 of 5");
+  await guide.locator("summary").click();
   await pitchCamp(page);
+  await expect(page.locator("#tutorial-step")).toBeHidden();
+  await guide.locator("summary").click();
+  await expect(guide).toContainText("3 of 5");
   await walkTo(page, "D4");
   await expect(night(page)).toContainText("Be back at the tent on G6 with 4 split firewood");
   await splitAtCamp(page, 2);
   await expect(night(page)).toContainText("Firewood at camp · 4/4");
+  await expect(guide).toContainText("4 of 5");
   await expect(night(page)).toContainText("Enough fuel for all four watches");
   await action(page, /^Add firewood/);
   await action(page, /^Add firewood/);
@@ -86,6 +94,7 @@ test("win Making camp: pitch the tent, split firewood and feed the campfire unti
   }
   await action(page, /^Keep watch/);
   await expect(page.getByRole("heading", { name: "Dawn at the camp" })).toBeVisible();
+  await expect(guide).toContainText("Tutorial complete");
   await expect(night(page)).toContainText("your camp is made");
   await expect(page.locator("#clock-label")).toHaveText("FIRST NIGHT");
   await action(page, /^Start again at daybreak/);

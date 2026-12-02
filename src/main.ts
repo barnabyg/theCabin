@@ -1,3 +1,4 @@
+import { renderCampTutorial } from "./camp-tutorial";
 import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
 import { button, element, jobReason, needsTime, paragraph, setAction, showMessage } from "./ui";
@@ -82,6 +83,8 @@ const session = scenario === "harvest" ? openSavedHarvest() : undefined;
 const cabinTest = params.get("build") === "cabin";
 const makingCamp = scenario === "camp" || scenario === "night" || (!scenario && cabinTest);
 element("camp-link").hidden = makingCamp;
+const guidedCamp = makingCamp && !cabinTest;
+element("camp-tutorial").hidden = !guidedCamp;
 const market = openMarket();
 const winter = openCampaign(!makingCamp && !market && !session);
 const campaign = winter?.campaign;
@@ -952,6 +955,7 @@ function render() {
       render();
     });
   else renderNight(game, render, haltHaul, !!haul && !haul.paused && !haul.finished);
+  if (guidedCamp) renderCampTutorial(game);
   showMessage(game.message);
   const selectedIndex = plotIndex(p);
   for (const [i, cell] of cells) cell.setAttribute("aria-pressed", String(i === selectedIndex));
