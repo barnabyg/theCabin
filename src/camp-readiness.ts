@@ -4,7 +4,7 @@ import { burnFires, fireOf, isTent, nightFires, type Shelter, staysWarm } from "
 import { coordinate, distance, type Homestead } from "./world";
 
 /** Project the same burns and outdoor storage loss as rest, without spending the player's fuel. */
-function heatedNights(game: Homestead, shelter: Shelter, day: number, end: number) {
+export function heatedNights(game: Homestead, shelter: Shelter, day: number, end: number) {
   const fires = nightFires(game, shelter).map((fire) => fire && { lit: fire.lit, fuel: fire.fuel });
   const occupied = fires[0];
   if (!occupied?.lit) return 0;

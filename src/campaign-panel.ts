@@ -150,7 +150,7 @@ export function renderCampaign(
           `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fill the drinking pail at the stream or well and store it in a finished pantry before resting.`,
         );
     }
-    const sowBy = winterDay - 1 - spring.growing.crops.turnip.days;
+    const sowBy = campaign.lastTurnipSowingDay;
     if (spring.day <= sowBy)
       paragraph(
         guide,

@@ -103,6 +103,10 @@ export class Campaign {
     return fuelOn(this.market.spring.day);
   }
 
+  get lastTurnipSowingDay() {
+    return winterDay - 1 - this.market.spring.growing.crops.turnip.days;
+  }
+
   get shelter() {
     return this.market.inTown ? undefined : this.market.game.shelter;
   }

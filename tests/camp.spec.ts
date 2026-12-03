@@ -86,7 +86,7 @@ test("a lit campfire keeps the settler warm through an autumn night in the tent"
   await expect.poll(() => hearth(page)).toEqual([0]);
   await rest(page);
   await expect(page.locator("#inspect")).toContainText("Campfire · 1 firewood · Lit");
-  await expect(page.locator("#tutorial-step")).toContainText("Tutorial complete");
+  await expect(page.locator("#tutorial-step")).toContainText("Buy turnip seed");
 });
 
 test("a cold autumn night leaves the lesson unfinished", async ({ page }) => {

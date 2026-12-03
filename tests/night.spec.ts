@@ -21,7 +21,7 @@ test("camp guidance and the build menu are available together", async ({ page })
   await expect(page.locator("#build")).toBeVisible();
 });
 
-test("a warm night completes the camp lesson and the save remembers it", async ({ page }) => {
+test("a warm night unlocks the garden lesson and the save remembers it", async ({ page }) => {
   await page.goto("/");
   const step = page.locator("#tutorial-step");
   await expect(step).toContainText("1 of 5");
@@ -39,10 +39,10 @@ test("a warm night completes the camp lesson and the save remembers it", async (
   await action(page, /^Light campfire/);
   await expect(step).toContainText("5 of 5");
   await action(page, /^Rest until tomorrow/);
-  await expect(step).toContainText("Tutorial complete");
+  await expect(step).toContainText("Buy turnip seed");
   await action(page, /^Save First winter/);
   await page.reload();
-  await expect(step).toContainText("Tutorial complete");
+  await expect(step).toContainText("Buy turnip seed");
 });
 
 test("shared storage feeds the tent across nights", async ({ page }) => {

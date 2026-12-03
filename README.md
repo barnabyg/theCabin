@@ -110,6 +110,10 @@ A lit campfire keeps the tent warm in autumn. In winter, sleep in a finished cab
 
 The optional tutorial starts with five camp milestones. Pitch the tent, build its campfire, gather firewood, load and light the fire, then rest at the tent. One piece of firewood lasts an autumn night. Select the milestone above Field Notes to fold away its hint.
 
+After a warm night, the guide helps you buy seed, sow turnips and water them before the growing season runs out. Work on the cabin while the beds grow. The guide reminds you when a bed needs water or is ready to harvest. If it is too late to sow, you can still buy food in town.
+
+Once the cabin is built, the guide counts meals and drinks in finished pantries and checks how many nights the hearth can stay lit. It includes the cold spell, rain losses and other fires drawing from marked storage. The final milestone appears inside a cabin prepared through the thaw. Advice updates as supplies change and when you resume a save. You can do the work in any order.
+
 From the repository root, run `npm.cmd run play` with Node.js 24.13 or later, open http://127.0.0.1:43187.
 
 **The calendar.** The campaign runs on real dates, from 11 October 1750 (day 1) to 21 December (day 72). It opens in autumn, and winter begins on 1 December (day 52). The autumn rain falls on 15 November (day 36), the cold spell comes on 19 December (day 70), and the thaw follows 21 December. Each day runs from that date's sunrise to sunset, from 11 h 8 min on 11 October to 9 h 18 min at the solstice. The calendar line shows the season, the day, and the days left until winter or the nights left until the thaw. The scene and the season sounds change on these dates. Winter lasts three weeks: its 21 nights need a real stockpile of food, water and firewood, but the winter does not turn into a long run of idle nights.
