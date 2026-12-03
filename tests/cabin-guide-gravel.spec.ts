@@ -2,13 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { cabinRecord, objects, pausedClock, plotAt, standAt, startFromSave } from "./controls";
 
 // A quick-rules cabin blueprint at K4, off the gravel bar, with its sill log delivered and the
-// clearing's rock at E5 and F3 worked out, set up through an edited First harvest save. Its
+// clearing's rock at E5 and F3 worked out, set up through an edited First winter save. Its
 // first stage still needs one stone, which only the gravel bar at L7–O7 can give.
 
-/** Start First harvest with the blueprint at K4 and no raw rock left, through the save. */
+/** Start First winter with the blueprint at K4 and no raw rock left, through the save. */
 async function setUp(page: Page) {
   await pausedClock(page);
-  await startFromSave(page, "harvest", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0, { delivered: { logs: 1, stone: 0 } })];
     for (const rock of ["E5", "F3"]) delete plotAt(home, rock).rawStone;

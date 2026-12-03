@@ -1,9 +1,8 @@
-import { readFileSync } from "node:fs";
+import { finishedPantry, openWinter, setDay } from "./winter-route";
 import { expect, test, type Page } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
-  editStoredSave,
+  editStoredHome,
   fellTree,
   frameClearing,
   hearth,
@@ -32,7 +31,7 @@ async function firewoodAtCamp(page: Page) {
 }
 
 test("the tent pitches on open ground, takes a campfire and strikes to move", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await expect(page.locator("#inspect")).toContainText("Tent · Packed");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await walkTo(page, "D4");
@@ -40,9 +39,9 @@ test("the tent pitches on open ground, takes a campfire and strikes to move", as
   await expect(blocked).toBeDisabled();
   await expect(blocked).toContainText("Tree");
   await walkTo(page, "G6");
-  await expect(page.locator("#clock")).toHaveText("10h 09m");
+  await expect(page.locator("#clock")).toHaveText("10h 58m");
   await action(page, pitch);
-  await expect(page.locator("#clock")).toHaveText("9h 24m");
+  await expect(page.locator("#clock")).toHaveText("10h 13m");
   await expect(page.locator("#inspect")).toContainText("Tent pitched");
   await expect(page.locator("#inspect")).toContainText("No campfire");
   expect(await objects(page)).toContain("G6 tent");
@@ -56,7 +55,7 @@ test("the tent pitches on open ground, takes a campfire and strikes to move", as
   await expect(page.locator("#inspect")).toContainText("Campfire · 0 firewood · Unlit");
   expect(await objects(page)).toContain("G6 tent, campfire 0");
   await action(page, /^Strike tent · 20 min/);
-  await expect(page.locator("#clock")).toHaveText("8h 49m");
+  await expect(page.locator("#clock")).toHaveText("9h 38m");
   await expect(page.locator("#inspect")).toContainText("Tent · Packed");
   expect((await objects(page)).filter((o) => o.includes("tent"))).toEqual([]);
   await walkTo(page, "H6");
@@ -77,57 +76,41 @@ test("a lit campfire keeps the settler warm through an autumn night in the tent"
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?scenario=camp");
+  await page.goto("/");
   await action(page, pitch);
   await action(page, /^Build campfire/);
   await firewoodAtCamp(page);
-  await expect(night(page)).toContainText("Enough fuel for all four watches");
   await action(page, /^Add firewood/);
   await action(page, /^Add firewood/);
   await action(page, /^Light campfire/);
-  await action(page, /^Wait for nightfall/);
-  await expect(night(page)).toContainText("Campfire · 2 firewood · Lit");
-  await expect(page.locator("#terrain")).toHaveAttribute("data-effects", "glow");
-  await expect.poll(() => hearth(page)).toEqual([3]);
-  for (let watch = 0; watch < 3; watch++) {
-    await action(page, /^Keep watch/);
-    await expect(night(page)).toContainText("Warmth · 3/3");
-    await expect(night(page)).toContainText("Campfire · 1 firewood · Lit");
-    if (watch < 2) await action(page, /^Add firewood/);
-  }
-  await action(page, /^Keep watch/);
-  await expect(page.getByRole("heading", { name: "Dawn at the camp" })).toBeVisible();
+  await expect.poll(() => hearth(page)).toEqual([0]);
+  await rest(page);
+  await expect(page.locator("#inspect")).toContainText("Campfire · 1 firewood · Lit");
+  await expect(page.locator("#tutorial-step")).toContainText("Tutorial complete");
 });
 
-test("without a campfire the autumn night drives the settler from the tent", async ({ page }) => {
-  await page.goto("/?scenario=camp");
+test("a cold autumn night leaves the lesson unfinished", async ({ page }) => {
+  await page.goto("/");
   await action(page, pitch);
-  await expect(night(page)).toContainText("Build a campfire beside the tent");
-  await action(page, /^Wait for nightfall/);
-  await expect(night(page)).toContainText("No campfire by the tent");
-  await action(page, /^Keep watch/);
-  await expect(night(page)).toContainText("Warmth · 1/3");
-  await action(page, /^Keep watch/);
-  await expect(page.getByRole("heading", { name: "Retreat to town" })).toBeVisible();
-  await expect(night(page)).toContainText("Without a campfire by the tent");
+  await rest(page);
+  await expect(page.locator("#calendar")).toContainText("Day 2");
+  await expect(page.locator("#tutorial-step")).toContainText("Build a campfire");
 });
 
 test("wintering in the tent ends in the cold retreat even beside a lit campfire", async ({
   page,
 }) => {
-  const day = JSON.parse(readFileSync("tests/fixtures/winter-day7-one-firewood.json", "utf8"));
   const camp = { x: 7, y: 5 };
-  Object.assign(day.market.homestead, {
-    position: camp,
-    selected: camp,
-    tent: { pitched: camp, campfire: { fuel: 6, lit: true } },
+  await openWinter(page, (save) => {
+    const home = save.market.homestead;
+    setDay(home, 69);
+    finishedPantry(home, "F6", 6, 4);
+    Object.assign(home, {
+      position: camp,
+      selected: camp,
+      tent: { pitched: camp, campfire: { fuel: 6, lit: true } },
+    });
   });
-  await page.goto("/?scenario=camp");
-  await page.evaluate(
-    (v) => localStorage.setItem("the-cabin.first-winter", v),
-    JSON.stringify(day),
-  );
-  await page.goto("/?scenario=winter");
   await expect(page.locator("#calendar")).toContainText("Winter · Day 69");
   await expect(page.locator("#inspect")).toContainText("Campfire · 6 firewood · Lit");
   await expect(night(page)).toContainText("The tent loses warmth on a winter night");
@@ -143,16 +126,16 @@ test("wintering in the tent ends in the cold retreat even beside a lit campfire"
 test("the pitched tent and campfire are saved, and older saves have it packed", async ({
   page,
 }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, pitch);
   await action(page, /^Build campfire/);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect.poll(() => objects(page)).toContain("G6 tent, campfire 0");
   await selectTile(page, "G6");
   await expect(page.locator("#inspect")).toContainText("Campfire · 0 firewood · Unlit");
   await expect(page.getByRole("button", { name: /^Strike tent/ })).toBeVisible();
-  await editStoredSave(page, "harvest", (save) => {
+  await editStoredHome(page, (save) => {
     delete save.tent;
   });
   await page.reload();

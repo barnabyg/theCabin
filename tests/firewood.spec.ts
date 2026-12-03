@@ -1,24 +1,16 @@
 import { expect, test } from "@playwright/test";
-import {
-  openLegacyHarvest,
-  action,
-  fellTree,
-  plotAt,
-  rewriteSave,
-  selectTile,
-  standAt,
-} from "./controls";
+import { action, fellTree, plotAt, rewriteHomestead, selectTile, standAt } from "./controls";
 
 test("split the gathered timber a log at a time and haul the resulting firewood", async ({
   page,
 }) => {
-  await page.goto("/?scenario=camp");
+  await page.goto("/");
   await selectTile(page, "D4");
   await page.getByRole("button", { name: /Walk here/ }).click();
   await fellTree(page);
   await page.getByRole("button", { name: /Pick up logs/ }).click();
   // A five-minute walk, felling, limbing and bucking, and a pick-up.
-  await expect(page.locator("#clock")).toHaveText("8h 08m");
+  await expect(page.locator("#clock")).toHaveText("8h 57m");
   // A log splits into firewood for three ordinary nights in an hour and three quarters.
   const splitOne = page.getByRole("button", { name: "Split 1 log → 3 firewood · 105 min" });
   const splitPair = page.getByRole("button", { name: "Split 2 logs → 6 firewood · 210 min" });
@@ -28,11 +20,11 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
   // The carried log is split first.
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.locator("#inspect")).toContainText("1 log, 3 firewood");
-  await expect(page.locator("#clock")).toHaveText("6h 23m");
+  await expect(page.locator("#clock")).toHaveText("7h 12m");
   await expect(splitPair).toBeDisabled();
   await splitOne.click();
   await expect(page.locator("#inspect")).toContainText("On the ground · 6 firewood");
-  await expect(page.locator("#clock")).toHaveText("4h 38m");
+  await expect(page.locator("#clock")).toHaveText("5h 27m");
   await action(page, /^Pick up firewood/);
   await expect(page.locator("#load")).toContainText("2 firewood (2/2)");
   await expect(page.locator("#inspect")).toContainText("On the ground · 4 firewood");
@@ -43,9 +35,9 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
 });
 
 test("splitting never runs past dusk", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   // Stand at D4 on the save with one log and 100 minutes of daylight left.
-  await rewriteSave(page, "harvest", (save) => {
+  await rewriteHomestead(page, (save) => {
     save.daylight = 100;
     standAt(save, "D4");
     plotAt(save, "D4").stock.logs = 1;

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
 test("build from a reservation by following the cabin's next action", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   const guide = page.locator("#cabin-guide");
   const next = guide.getByRole("button");
@@ -50,12 +50,12 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   await walkTo(page, "D4");
   await fellTree(page);
   // Walking five tiles, felling for 35 minutes and limbing and bucking for 90.
-  await expect(page.locator("#clock")).toHaveText("8h 09m");
+  await expect(page.locator("#clock")).toHaveText("8h 58m");
   // Logs are dragged one at a time, seven tiles at three minutes each, with an empty walk back.
   await action(page, /^Repeat haul · logs to the cabin · 23 min first load, 30 min per repeat$/);
   await expect(page.locator("#cabin-guide")).toBeHidden();
@@ -86,7 +86,7 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await expect(pause).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Delivered · 2 logs, 0 stone");
   // The first trip and one repeat: 23 + 30 minutes.
-  await expect(page.locator("#clock")).toHaveText("7h 16m");
+  await expect(page.locator("#clock")).toHaveText("8h 05m");
   await expect(page.getByRole("button", { name: /^Set footings/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Empty");
   // A second tree gives the other two logs.

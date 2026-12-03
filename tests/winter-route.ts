@@ -7,7 +7,7 @@ import {
   look,
   plotAt,
   rewriteSave,
-  saves,
+  saveKey,
   walkTo,
 } from "./controls";
 
@@ -16,7 +16,7 @@ import {
 // falls on day 36 (15 November), the cold spell on day 70 (19 December) and the thaw comes on
 // day 73, after 21 December.
 export const day = { rain: 36, winter: 52, coldSpell: 70, last: 72, thaw: 73 };
-export const campaignKey = saves.winter.key;
+export const campaignKey = saveKey;
 
 export const k4 = at("K4");
 
@@ -68,14 +68,14 @@ export function finishedWoodpile(home: Home, code = "H6", pieces = 0) {
  * `edit` the fresh campaign is left as it opened.
  */
 export async function openWinter(page: Page, edit?: (save: CampaignSave) => void) {
-  await page.goto("/?scenario=winter");
+  await page.goto("/");
   await expect(page.locator("#objective")).toContainText("thaw");
   if (edit) await editSave(page, edit);
 }
 
 /** Save the campaign in play, let `edit` rewrite the save and reload into it. */
 export async function editSave(page: Page, edit: (save: CampaignSave) => void) {
-  await rewriteSave(page, "winter", edit);
+  await rewriteSave(page, edit);
   await expect(page.locator("#objective")).toContainText("thaw");
 }
 

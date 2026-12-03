@@ -37,7 +37,7 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
 });
 
 test("leave a paused haul at home while visiting town", async ({ page }) => {
-  await page.goto("/?scenario=winter");
+  await page.goto("/");
   await reserveOpen(page);
   await walkTo(page, "D4");
   await fellTree(page);

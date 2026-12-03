@@ -190,7 +190,7 @@ export const eveningMinutes = 60;
 /**
  * A work order that puts in each day's work on one resumable task until it is done. It works
  * until the daylight left is only enough to walk back to shelter, walks there and then marks
- * `dusk`, and the scenario decides whether the settler rests and carries on at dawn. A step
+ * `dusk`, and the campaign decides whether the settler rests and carries on at dawn. A step
  * that cannot go ahead pauses the order with the reason as the status message, so the player
  * can put it right and resume.
  */
@@ -199,7 +199,7 @@ export abstract class WorkUntilDone extends Order {
   dusk = false;
   /**
    * Why tonight should not be slept through in `shelter`, such as a missed ration or the
-   * scenario's last day. The order then stops with daylight left to prepare.
+   * campaign's last day. The order then stops with daylight left to prepare.
    */
   nightCheck?: (shelter: Shelter | undefined) => string | undefined;
   /** Time to prepare for a warned night, starting from camp with the given walking pace. */
@@ -274,7 +274,7 @@ export abstract class WorkUntilDone extends Order {
       this.finished = true;
       game.message = `${this.title} done.`;
     } else if (!game.daylight && this.step(game) === "dusk") {
-      // With no daylight left, end the day now, before the scenario's own dusk can.
+      // With no daylight left, end the day now, before the campaign's own dusk can.
       this.dusk = true;
     }
   }

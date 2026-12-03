@@ -14,17 +14,18 @@ import {
 // A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
 // first stage takes ten minutes, so a few minutes of daylight make it a two-day job.
 
-/** Open the scenario with the settler at K4, then rewrite its saved homestead and reload. */
-async function setUp(page: Page, scenario: "harvest" | "winter", edit: (home: Home) => void) {
+/** Open the campaign with the settler at K4, then rewrite its saved homestead and reload. */
+async function setUp(page: Page, edit: (home: Home) => void) {
   await pausedClock(page);
-  await startFromSave(page, scenario, (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     edit(home);
   });
 }
 
 const withTent = (home: Home) => {
-  home.tent = { pitched: at("K6") };
+  home.tent = { pitched: at("K6"), campfire: { lit: true, fuel: 4 } };
+  Object.assign(plotAt(home, "K6").stock, { food: 4, water: 4 });
 };
 const setDay = (home: Home, day: number) => {
   home.spring.day = day;
@@ -34,7 +35,7 @@ const workOrder = (page: Page) =>
 const ticks = (page: Page, n: number) => page.clock.runFor(n * 320);
 
 test("one command finishes a cabin stage across a night in the tent", async ({ page }) => {
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 4 });
     withTent(home);
   });
@@ -54,7 +55,7 @@ test("one command finishes a cabin stage across a night in the tent", async ({ p
 });
 
 test("pause, save and resume a work order; it carries on at the same point", async ({ page }) => {
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 4 });
     withTent(home);
   });
@@ -69,7 +70,7 @@ test("pause, save and resume a work order; it carries on at the same point", asy
   await expect(page.locator("#inspect")).toContainText("Set footings and sills · 0:02/0:10 h");
   await action(page, /^Resume work/);
   await action(page, /^Pause work/);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#haul-summary")).toHaveText(
     "Paused · Set footings and sills · Until done",
@@ -84,16 +85,16 @@ test("pause, save and resume a work order; it carries on at the same point", asy
 test("without shelter the order stops before dusk, leaving time to pitch the tent", async ({
   page,
 }) => {
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 50 });
   });
   await workOrder(page).click();
   await ticks(page, 5);
-  const stop = /^Dusk is near and there is no shelter\. Pitch the tent/;
+  const stop = /^Before resting, return to shelter or pitch the tent/;
   await expect(page.locator("#message")).toHaveText(stop);
-  await expect(page.locator("#clock")).toHaveText("0h 45m");
+  await expect(page.locator("#clock")).toHaveText("0h 50m");
   await expect(page.locator("#calendar")).toContainText("Day 1");
-  await expect(page.locator("#inspect")).toContainText("Set footings and sills · 0:05/0:10 h");
+  await expect(page.locator("#cabin-stage")).toContainText("0:00/0:10 h");
   // The order stays resumable, and stops again for the same reason.
   await action(page, /^Resume work/);
   await expect(page.locator("#message")).toHaveText(stop);
@@ -102,11 +103,11 @@ test("without shelter the order stops before dusk, leaving time to pitch the ten
   await expect(page.locator("#message")).toHaveText(
     "Work order cancelled. The hours worked stay with the task.",
   );
-  await expect(page.locator("#inspect")).toContainText("Set footings and sills · 0:05/0:10 h");
+  await expect(page.locator("#cabin-stage")).toContainText("0:00/0:10 h");
 });
 
 test("the order fetches stored stone, then stops for a missing material", async ({ page }) => {
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     plotAt(home, "K6").stock.stone = 1;
     Object.assign(home, {
       cabins: [cabinRecord(0, { delivered: { logs: 1, stone: 0 } })],
@@ -125,26 +126,28 @@ test("the order fetches stored stone, then stops for a missing material", async 
 });
 
 // Tonight's stops leave an hour of daylight, plus the walk to the tent, to prepare.
-test("the last day stops the order before dark instead of resting into frost", async ({ page }) => {
-  await setUp(page, "harvest", (home) => {
+test("the last day stops the order before dark instead of resting into the thaw", async ({
+  page,
+}) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70 });
-    setDay(home, 6);
+    setDay(home, 72);
     withTent(home);
   });
   await workOrder(page).click();
   await ticks(page, 5);
   await expect(page.locator("#message")).toHaveText(
-    "Last day · The work order stops an hour before dark. The scenario ends tonight.",
+    "Last day · The work order stops an hour before dark. The game ends tonight.",
   );
   await expect(page.locator("#clock")).toHaveText("1h 02m");
-  await expect(page.locator("#calendar")).toContainText("Day 6");
+  await expect(page.locator("#calendar")).toContainText("Day 72");
   await expect(page.locator("#haul-summary")).toHaveText(
     "Paused · Set footings and sills · Until done",
   );
 });
 
 test("a rain day stops the order at dawn so the settler can prepare", async ({ page }) => {
-  await setUp(page, "winter", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 4 });
     setDay(home, 35);
     Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
@@ -169,7 +172,7 @@ for (const source of ["K7", "J2"] as const) {
   test(`an autumn order leaves time to forage and fetch drinking water from ${source}`, async ({
     page,
   }) => {
-    await setUp(page, "winter", (home) => {
+    await setUp(page, (home) => {
       home.daylight = 120;
       home.load.logs = 1;
       plotAt(home, "K4").timber = "Stump";
@@ -205,7 +208,7 @@ for (const source of ["K7", "J2"] as const) {
 }
 
 test("a winter night without stored rations stops the order before dark", async ({ page }) => {
-  await setUp(page, "winter", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70 });
     setDay(home, 52);
     withTent(home);
@@ -224,7 +227,7 @@ test("a winter night without stored rations stops the order before dark", async 
 });
 
 test("work until done clears a stump over two days", async ({ page }) => {
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     plotAt(home, "K4").timber = "Stump";
     home.daylight = 100;
     withTent(home);
@@ -238,7 +241,7 @@ test("work until done clears a stump over two days", async ({ page }) => {
 
 test("a work order carries a realistic stage of many hours over several days", async ({ page }) => {
   // Set footings and sills under the realistic rules: 22 h of work, about two long May days.
-  await setUp(page, "harvest", (home) => {
+  await setUp(page, (home) => {
     Object.assign(home, {
       rules: "realistic",
       cabins: [cabinRecord(0, { delivered: { logs: 4, stone: 6 }, rules: "realistic" })],

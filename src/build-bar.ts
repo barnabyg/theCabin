@@ -8,12 +8,8 @@ export type PlanKind = Homestead["planKind"];
 /** Minutes to prepare a garden on the settler's own tile. Walking there adds to it. */
 export const gardenMinutes = 6;
 
-/** The buildings a scenario offers; Making camp's `?build=cabin` test path offers the cabin. */
-export function buildChoices(spring: boolean, campaign: boolean): PlanKind[] {
-  if (!spring) return ["Cabin"];
-  const kinds: PlanKind[] = ["Cabin", "Garden", "Well", "Pantry"];
-  if (campaign) kinds.push("Covered woodpile");
-  return kinds;
+export function buildChoices(): PlanKind[] {
+  return ["Cabin", "Garden", "Well", "Pantry", "Covered woodpile"];
 }
 
 function needs(kind: PlanKind, rules: Rules) {

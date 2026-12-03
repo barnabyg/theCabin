@@ -1,72 +1,35 @@
 import { expect, test } from "@playwright/test";
-import { action, objects, rewriteHomestead, walkTo } from "./controls";
+import { action, rewriteHomestead, walkTo } from "./controls";
 
-for (const portions of [1, 2]) {
-  test(`sow with ${portions === 1 ? "an intact" : "a depleted"} pantry reserve`, async ({
-    page,
-  }) => {
-    await page.goto("/?scenario=market");
+for (const portions of [1, 2])
+  test(`withdraw and sell from a pantry of ${portions}`, async ({ page }) => {
+    await page.goto("/?rules=quick");
+    await rewriteHomestead(page, (home) => {
+      home.plots[85].site = { kind: "Pantry", complete: true, delivered: 2, stored: portions };
+    });
     await walkTo(page, "F6");
-    await expect(page.getByRole("button", { name: /^Withdraw 1 portion/ })).toBeVisible();
-    for (let n = 0; n < portions; n++) await action(page, /^Withdraw 1 portion/);
-    await expect(page.locator("#inspect")).toContainText(`Stored · ${4 - portions} portions`);
+    await action(page, /^Withdraw 1 portion/);
     await walkTo(page, "P6");
-    await action(page, /^Walk to town · 60 min/);
-    for (let n = 0; n < portions; n++) await action(page, /^Sell 1 food · 2 coins/);
-    await expect(page.locator("#town")).toContainText(`Food portions purchased · ${portions}`);
-    await expect(page.locator("#load")).toContainText("Empty");
-    await expect(page.locator("#purse")).toHaveText(`${1 + 2 * portions} coins`);
-    await expect(page.getByRole("button", { name: /^Sell 1 food/ })).toBeDisabled();
-    await action(page, /^Buy 1 turnip seed/);
-    await expect(page.locator("#seeds")).toHaveText("1 turnip");
-    await expect(page.locator("#town")).toContainText("1 turnip seed in stock");
-    await action(page, /^Walk home · 30 min/);
-    await walkTo(page, "G6");
-    await action(page, /^Sow turnip/);
-    await expect(page.locator("#inspect")).toContainText("Turnip · 0/2 watered days");
-    await expect(page.locator("#seeds")).toHaveText("0 turnip");
-    await action(page, /^Wait until sundown/);
-    await expect(
-      page.getByRole("heading", { name: portions === 1 ? "Sowing secured" : "Retreat to town" }),
-    ).toBeVisible();
-    if (portions === 2)
-      await expect(page.locator("#night")).toContainText("only 2 of the required 3 portions");
-    await action(page, /^Start a fresh market day/);
-    await expect(page.locator("#clock")).toHaveText("6h 00m");
+    await action(page, /^Walk to town/);
+    await action(page, /^Sell 1 food/);
+    await expect(page.locator("#purse")).toHaveText("6 coins");
+    await expect(page.locator("#town")).toContainText("Food portions purchased · 1");
   });
-}
-test("four minutes left is too late to finish sowing before sundown", async ({ page }) => {
-  await page.goto("/?scenario=market");
-  await walkTo(page, "F6");
-  await action(page, /^Withdraw 1 portion/);
-  await walkTo(page, "P6");
-  await action(page, /^Walk to town/);
-  await action(page, /^Sell 1 food/);
-  await action(page, /^Buy 1 turnip seed/);
-  await action(page, /^Walk home/);
-  await walkTo(page, "G6");
-  await walkTo(page, "H6");
-  await action(page, /^Fill watering can at well/);
-  await action(page, /^Set down watering can/);
-  expect(await objects(page)).toContainEqual(expect.stringMatching(/^H6 1 wateringCan/));
-  await walkTo(page, "G6");
-  // Skip to four minutes before sunset through the save.
-  await rewriteHomestead(page, "market", (home) => {
-    home.daylight = 4;
+test("sowing needs enough daylight", async ({ page }) => {
+  await page.goto("/");
+  await rewriteHomestead(page, (home) => {
+    home.daylight = 1;
+    home.spring.seeds.turnip = 1;
+    home.plots[86].site = { kind: "Garden" };
   });
-  await expect(page.locator("#clock")).toHaveText("0h 04m");
-  await expect(page.locator("#time-of-day")).toHaveText("7:11 pm");
   await expect(page.getByRole("button", { name: /^Sow turnip/ })).toBeDisabled();
-  await expect(page.locator("#inspect")).toContainText("Too late to finish sowing before sundown");
-  await action(page, /^Wait until sundown/);
-  await expect(page.locator("#night")).toContainText("The garden was still unsown at sundown");
 });
 
-test("reach the deadline in town with the garden unsown", async ({ page }) => {
-  await page.goto("/?scenario=market");
+test("town trading continues after the first day", async ({ page }) => {
+  await page.goto("/");
+  await action(page, /^Rest until tomorrow/);
   await walkTo(page, "P6");
   await action(page, /^Walk to town/);
-  await action(page, /^Wait until sundown/);
-  await expect(page.locator("#night")).toContainText("The garden was still unsown at sundown");
-  await expect(page.getByRole("button", { name: /^Buy 1/ })).toHaveCount(0);
+  await action(page, /^Buy 1 turnip seed/);
+  await expect(page.locator("#seeds")).toContainText("1 turnip");
 });

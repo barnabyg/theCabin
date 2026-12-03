@@ -1,10 +1,10 @@
 import { plotTiles } from "./map-grid";
 import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
-import { autumnGrowing, crops, cropReady, growGardens, type Garden } from "./garden";
+import { autumnGrowing, cropReady, growGardens } from "./garden";
 import { eveningMinutes, manualReturnSteps, nearestShelter, type WorkOrder } from "./haul";
 import { pitchBlocked, tentMinutes } from "./tent";
-import { Market, marketRules } from "./market";
-import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
+import { Market } from "./market";
+import { burnFires, fireOf, isTent, nightFires, type Shelter, staysWarm } from "./night";
 import {
   autumnDrinks,
   autumnMeals,
@@ -19,18 +19,14 @@ import {
   takeNightlyRations,
 } from "./rations";
 import {
-  dateAfter,
   dateLabel,
   dateOf,
-  dayLength,
   daylightOn,
   firstWinterDates,
   firstWinterDay,
-  septemberStart,
-  tenDayWinterAlmanac,
   winterAlmanac,
 } from "./calendar";
-import { Spring } from "./spring";
+import { GrowingSeason } from "./growing-season";
 import { workBeforeRest } from "./work";
 import {
   coordinate,
@@ -54,19 +50,7 @@ export const finalDay = firstWinterDay(firstWinterDates.last);
 export const restWeekNights = 7;
 
 export const fuelOn = (day: number) => ordinaryNightFuel * (day === coldSpellDay ? 2 : 1);
-/**
- * Version 1 saves mark the calendar that began on 1 September with it. Version 1 saves without it
- * used the ten-day calendar. Version 2 saves use the calendar that begins on 11 October.
- */
-const septemberMark = "90-day";
-/** The last winter night, 21 December, counted from 1 on 1 September as version 1 saves count. */
-const septemberFinalDay = finalDay - firstWinterDay(septemberStart) + 1;
-/** The growing days autumn crops needed in version 1 saves. */
-const septemberCropDays: Record<Crop["variety"], number> = { turnip: 60, squash: 100 };
-
 export const shortDate = (day: number) => dateLabel(dateOf(winterAlmanac, day)).slice(0, -5);
-
-type Crop = NonNullable<Garden["crop"]>;
 
 const autumnSleepNotes = {
   rested: "You woke rested after a night by the fire.",
@@ -76,6 +60,7 @@ const autumnSleepNotes = {
 } as const;
 
 export class Campaign {
+  campLearned = false;
   private autumnSleep?: keyof typeof autumnSleepNotes;
   private autumnHungry = false;
   private autumnThirsty = false;
@@ -101,8 +86,6 @@ export class Campaign {
   }
 
   constructor(readonly market: Market) {
-    market.foodStock ??= marketRules.foodStock;
-    market.trapChecked ??= false;
     market.spring.growing = autumnGrowing;
   }
   readonly rations = { hungry: false, thirsty: false };
@@ -129,7 +112,7 @@ export class Campaign {
   }
 
   static start() {
-    const spring = new Spring(finalDay);
+    const spring = new GrowingSeason(finalDay);
     spring.seeds = { turnip: 0, squash: 0 };
     const game = new Homestead();
     game.plot(game.position).stock.food = 2;
@@ -137,9 +120,6 @@ export class Campaign {
     game.rules = "realistic";
     const market = new Market(game, spring);
     market.game.daylight = daylightOn(winterAlmanac, spring.day);
-    market.coins = 4;
-    market.seedStock = marketRules.autumnSeedStock;
-    market.squashStock = 0;
     return new Campaign(market);
   }
 
@@ -244,7 +224,7 @@ export class Campaign {
   warmShelter(shelter: Shelter | undefined) {
     const fire = fireOf(shelter);
     const available = (fire?.fuel ?? 0) + (this.market.game.storageStock?.firewood ?? 0);
-    return watchWarmth(shelter, this.season, !!fire?.lit && available >= this.fuelTonight) >= 0;
+    return staysWarm(shelter, this.season, !!fire?.lit && available >= this.fuelTonight);
   }
 
   overnightRations(shelter: Shelter | undefined) {
@@ -339,7 +319,7 @@ export class Campaign {
     const shelterFire = fireOf(shelter);
     // The occupied shelter gets first claim on shared fuel. Unattended fires still burn.
     const heated = burnFires(nightFires(game, shelter), this.fuelTonight, game.storageStock);
-    const warm = watchWarmth(shelter, this.season, !!shelterFire && heated.has(shelterFire)) >= 0;
+    const warm = staysWarm(shelter, this.season, !!shelterFire && heated.has(shelterFire));
     this.autumnSleep = undefined;
     this.autumnHungry = false;
     this.autumnThirsty = false;
@@ -351,8 +331,10 @@ export class Campaign {
       this.autumnHungry = !takeAutumnMeal(game, shelter, this.market.inTown);
       this.autumnThirsty = !takeAutumnDrink(game, shelter, this.market.inTown);
       if (!shelter) this.autumnSleep = "exposed";
-      else if (warm) this.autumnSleep = "rested";
-      else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
+      else if (warm) {
+        this.autumnSleep = "rested";
+        this.campLearned = true;
+      } else this.autumnSleep = isTent(shelter) ? "coldTent" : "coldCabin";
     }
     if (this.retreat) {
       game.daylight = 0;
@@ -419,6 +401,7 @@ export class Campaign {
       JSON.stringify({
         version: 2,
         market: this.market.record(haul),
+        campLearned: this.campLearned,
         rations: this.rations,
         retreat: this.retreat,
         unheated: this.unheated,
@@ -431,13 +414,10 @@ export class Campaign {
 
   static resume(encoded: string) {
     const data = JSON.parse(encoded);
-    if (data.version === 1) {
-      if (data.calendar === undefined) fromTenDayCalendar(data.market);
-      else if (data.calendar !== septemberMark) throw Error("Unknown campaign calendar");
-      fromSeptemberCalendar(data.market);
-    } else if (data.version !== 2) throw Error("Unknown campaign save");
+    if (data.version !== 2) throw Error("Unknown campaign save");
     const { market, haul } = Market.restore(data.market, finalDay, winterAlmanac, autumnGrowing);
     const campaign = new Campaign(market);
+    campaign.campLearned = data.campLearned === true;
     if (data.drinkingPail !== undefined) {
       if (
         !Number.isInteger(data.drinkingPail) ||
@@ -478,95 +458,5 @@ export class Campaign {
     campaign.retreat = data.retreat;
     market.game.message = "First winter resumed.";
     return { campaign, haul };
-  }
-}
-
-/** The date of a day counted from 1 on 1 September, as version 1 saves count. */
-const septemberDate = (day: number) =>
-  dateAfter(septemberStart, Math.min(day, septemberFinalDay) - 1);
-
-/** The September-count day an older ten-day campaign day becomes. See `fromTenDayCalendar`. */
-function fromTenDayDay(day: number) {
-  return day < 7 ? 15 * day - 14 : day - 7 + (septemberFinalDay - 3);
-}
-
-/** The parts of an older campaign save's market record that the calendar mappings rewrite. */
-interface OldMarket {
-  homestead: {
-    spring: { day: number };
-    daylight: number;
-    clock?: string;
-    plots: { site?: { kind: string; crop?: Crop } | null }[];
-  };
-  foodStock?: number;
-  seedStock: number;
-  squashStock?: number;
-}
-
-/**
- * Map a market record saved on the ten-day calendar onto the version 1 calendar that began on
- * 1 September, in place; `fromSeptemberCalendar` then brings it to the current one. The six days
- * before winter spread over the autumn a fortnight apart, from 1 September to 15 November, so
- * the old rain day lands on the new one. The winter days keep the nights left before the thaw:
- * the old first winter night becomes 18 December and the old cold spell 19 December. Daylight
- * keeps its share of the day. Growing crops keep their share of the growth they need, and the
- * merchant's food and seed stock gain what the new rules add. Values that do not fit are left
- * alone for the restore to refuse.
- */
-function fromTenDayCalendar(market: OldMarket) {
-  const home = market.homestead;
-  const old = home.spring?.day;
-  if (!Number.isInteger(old) || old < 1 || old > tenDayWinterAlmanac.dates.length + 1) return;
-  const day = fromTenDayDay(old);
-  if (typeof home.daylight === "number") {
-    const length = home.clock
-      ? daylightOn(tenDayWinterAlmanac, old)
-      : tenDayWinterAlmanac.legacyMinutes(old);
-    if (home.daylight <= length) {
-      home.daylight = Math.round((home.daylight * dayLength(septemberDate(day))) / length);
-      home.clock = "sunset";
-    }
-  }
-  home.spring.day = day;
-  for (const plot of home.plots ?? []) {
-    const crop = plot?.site?.kind === "Garden" ? plot.site.crop : undefined;
-    if (!crop || !Object.hasOwn(crops, crop.variety)) continue;
-    const share = crop.days / crops[crop.variety].days;
-    crop.days = Math.round(share * septemberCropDays[crop.variety]);
-    crop.moist = crop.watered ? autumnGrowing.moistDays : 0;
-  }
-  if (Number.isSafeInteger(market.foodStock))
-    market.foodStock = (market.foodStock ?? 0) + marketRules.foodStock - 8;
-  if (Number.isSafeInteger(market.seedStock))
-    market.seedStock += marketRules.autumnSeedStock - marketRules.seedStock;
-  market.squashStock = 0;
-}
-
-/**
- * Map a market record saved on the version 1 calendar, which began on 1 September, onto the
- * current one that begins on 11 October, in place. A day keeps its date, 40 days earlier in the
- * count, and keeps its daylight. A day before 11 October resumes on day 1 with its share of the
- * day. Growing crops keep their share of the growth they need on the current crop times. Values
- * that do not fit are left alone for the restore to refuse.
- */
-function fromSeptemberCalendar(market: OldMarket) {
-  const home = market.homestead;
-  const old = home.spring?.day;
-  if (!Number.isInteger(old) || old < 1 || old > septemberFinalDay + 1) return;
-  const day = Math.max(1, old + firstWinterDay(septemberStart) - 1);
-  if (typeof home.daylight === "number") {
-    // Version 1 days ran from sunrise to sunset, with or without the clock mark.
-    const length = dayLength(septemberDate(old));
-    if (home.daylight <= length) {
-      home.daylight = Math.round((home.daylight * daylightOn(winterAlmanac, day)) / length);
-      home.clock = "sunset";
-    }
-  }
-  home.spring.day = day;
-  for (const plot of home.plots ?? []) {
-    const crop = plot?.site?.kind === "Garden" ? plot.site.crop : undefined;
-    if (!crop || !Object.hasOwn(crops, crop.variety) || !Number.isFinite(crop.days)) continue;
-    const share = crop.days / septemberCropDays[crop.variety];
-    crop.days = Math.round(share * autumnGrowing.crops[crop.variety].days);
   }
 }

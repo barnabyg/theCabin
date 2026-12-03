@@ -1,5 +1,5 @@
 // Building rules: which recipe a game builds its cabin and outbuildings to.
-// "quick" is the short recipe the scenarios used first. "realistic" follows the lone-settler
+// "quick" is the short construction recipe. "realistic" follows the lone-settler
 // research (docs/research/lone-settler-labour.md): weeks of work for one settler in First winter.
 
 export type Rules = "quick" | "realistic";

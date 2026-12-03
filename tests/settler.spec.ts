@@ -29,8 +29,8 @@ test("the watering can needs free hands and setting down a load spends one minut
 });
 
 test("fell timber and drag a log, alone in the pack, to another tile", async ({ page }) => {
-  await page.goto("/?scenario=camp");
-  await expect(page.getByRole("heading", { name: "Making camp" })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
   await expect(page.locator("#terrain canvas")).toBeVisible();
   await selectTile(page, "D4");
   await page.getByRole("button", { name: /Walk here/ }).click();

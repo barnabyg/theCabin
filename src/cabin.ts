@@ -70,7 +70,7 @@ export interface Stage {
   stone: number;
   instruction: string;
 }
-// The quick recipe: the short build every scenario has used so far.
+// The quick recipe: the shorter build used in construction tests.
 const quickStages: readonly Stage[] = [
   {
     label: "Set footings and sills",
@@ -144,7 +144,7 @@ export function recipeFor(rules: Rules = "quick") {
 /** Minutes of work a whole cabin takes under these rules. */
 export const cabinMinutes = (rules: Rules = "quick") =>
   cabinStages(rules).reduce((sum, stage) => sum + stage.minutes, 0);
-/** The quick recipe, which every scenario still uses by default. */
+/** Materials for the quick recipe. */
 export const recipe = recipeFor("quick");
 export type BuildingMaterial = keyof typeof recipe;
 export const buildingMaterials = ["logs", "stone"] as const;

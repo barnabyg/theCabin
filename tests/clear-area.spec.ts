@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   objects,
   pausedClock,
   plotAt,
   pointDoorAt,
-  rewriteSave,
+  rewriteHomestead,
   selectTile,
 } from "./controls";
 
@@ -18,7 +17,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
@@ -48,7 +47,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#cabin-guide")).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs, 2 stone");
   // Clearing the stump alone takes five hours.
-  await expect(page.locator("#clock")).toHaveText("2h 13m");
+  await expect(page.locator("#clock")).toHaveText("3h 02m");
   await selectTile(page, "C4");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {
@@ -65,13 +64,13 @@ test("clear the chosen cabin footprint, store each load and build from the stock
 test("save a loaded clearing trip and resume after an overnight rest", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await action(page, /^Reserve and clear/);
   await page.clock.runFor(8 * 320);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#haul")).toContainText("Paused");
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
@@ -87,7 +86,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
 }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   const menu = page.locator("#plan-menu");
@@ -120,32 +119,34 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await expect(page.locator("#inspect")).toContainText("Sills set");
 });
 
-/** Start First harvest with storage at G6 and only `daylight` minutes left on day one. */
-async function shortHarvestDay(page: Page, daylight: number) {
+/** Start First winter with storage at G6 and only `daylight` minutes left on day one. */
+async function shortDay(page: Page, daylight: number) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Mark storage area/);
-  await rewriteSave(page, "harvest", (save) => {
+  await rewriteHomestead(page, (save) => {
     save.daylight = daylight;
   });
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await action(page, /^Reserve and clear$/);
+  await page.clock.runFor(3200);
+  await action(page, /^Resume clearing/);
 }
 
 test("a clearing order bucks until dusk, keeps the work through a save and finishes the next day", async ({
   page,
 }) => {
   // Five minutes' walk and 35 minutes' felling leave 20 minutes of bucking before dusk.
-  await shortHarvestDay(page, 60);
+  await shortDay(page, 60);
   await page.clock.runFor(10 * 320);
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#message")).toHaveText(
     "Dusk paused the clearing. Choose Resume clearing to go on.",
   );
   await expect(page.locator("#haul")).toContainText("Paused");
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await selectTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
@@ -160,7 +161,7 @@ test("a clearing order bucks until dusk, keeps the work through a save and finis
 test("a clearing order pauses with a reason when the next felling does not fit before dusk", async ({
   page,
 }) => {
-  await shortHarvestDay(page, 30);
+  await shortDay(page, 30);
   await page.clock.runFor(10 * 320);
   await expect(page.locator("#haul")).toContainText("Paused");
   await expect(page.locator("#message")).toHaveText(
@@ -175,10 +176,10 @@ test("a clearing order pauses with a reason when the next felling does not fit b
 
 test("reserve and clear gathers the gravel bar's stone into storage", async ({ page }) => {
   await pausedClock(page);
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Mark storage area/); // G6, where the settler starts
   // Leave one stone on each bar tile under the footprint at L6, through the save.
-  await rewriteSave(page, "harvest", (save) => {
+  await rewriteHomestead(page, (save) => {
     for (const code of ["L7", "M7", "N7"]) plotAt(save, code).looseStone = 1;
   });
   await action(page, /^Build menu/);

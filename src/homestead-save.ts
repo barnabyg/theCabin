@@ -11,12 +11,12 @@ import {
   type Facing,
 } from "./cabin";
 import { restoreRules, savedRules } from "./rules";
-import { type Growing, autumnGrowing, springGrowing } from "./garden";
+import { type Growing, autumnGrowing } from "./garden";
 import { plans, sitePlan } from "./outbuilding";
 import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder } from "./haul";
-import { type Almanac, daylightOn, harvestAlmanac } from "./calendar";
+import { type Almanac, daylightOn } from "./calendar";
 import { Hearth } from "./night";
-import { Spring, springDays } from "./spring";
+import { GrowingSeason } from "./growing-season";
 import { gravel, moveGravelFromUnderCabins, plantEdgesInOldSave } from "./woodlot";
 import {
   CAPACITY,
@@ -33,8 +33,6 @@ import {
 } from "./world";
 
 import { clearingPlotCount, plotTiles } from "./map-grid";
-
-export const saveKey = "the-cabin.first-harvest";
 
 type WorkRecord = { cabin: number; stage: number } | { tile: Point; timber: "Felled" | "Stump" };
 
@@ -61,7 +59,7 @@ function restoreWork(game: Homestead, record: WorkRecord) {
   return new TimberWork({ x: record.tile.x, y: record.tile.y }, record.timber);
 }
 
-export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
+export function snapshot(game: Homestead, spring: GrowingSeason, haul?: WorkOrder) {
   return {
     version: 2,
     spring: { day: spring.day, seeds: spring.seeds },
@@ -109,10 +107,6 @@ export function snapshot(game: Homestead, spring: Spring, haul?: WorkOrder) {
           }
         : null,
   };
-}
-
-export function saveSpring(game: Homestead, spring: Spring, haul?: WorkOrder) {
-  localStorage.setItem(saveKey, JSON.stringify(snapshot(game, spring, haul)));
 }
 
 function count(value: number, max = Number.MAX_SAFE_INTEGER) {
@@ -200,24 +194,20 @@ function restoreTent(game: Homestead, record: ReturnType<typeof snapshot>["tent"
   game.tent.campfire = Object.assign(new Hearth(), { fuel: campfire.fuel, lit: campfire.lit });
 }
 
-export function resumeSpring(encoded: string) {
-  return restoreSpring(JSON.parse(encoded));
-}
-
-/** Daylight left on the restored day. Saves from fixed-length days keep their share of the day. */
+/** Daylight left on the restored day. */
 function restoreDaylight(data: ReturnType<typeof snapshot>, almanac: Almanac) {
   if (data.clock !== undefined && data.clock !== "sunset") throw Error("Invalid clock");
   const length = daylightOn(almanac, data.spring.day);
-  const saved = data.clock ? length : almanac.legacyMinutes(data.spring.day);
-  if (!count(data.daylight, saved)) throw Error("Invalid daylight");
-  return Math.round((data.daylight * length) / saved);
+
+  if (!count(data.daylight, length)) throw Error("Invalid daylight");
+  return data.daylight;
 }
 
-export function restoreSpring(
+export function restoreHomestead(
   data: ReturnType<typeof snapshot>,
-  lastDay = springDays,
-  almanac: Almanac = harvestAlmanac,
-  growing: Growing = springGrowing,
+  lastDay: number,
+  almanac: Almanac,
+  growing: Growing,
 ) {
   if (data.version !== 1 && data.version !== 2) throw Error("Unsupported save version");
   if (data.woodlot !== undefined && data.woodlot !== true) throw Error("Invalid woodlot");
@@ -231,9 +221,9 @@ export function restoreSpring(
     !count(data.spring.seeds.turnip) ||
     !count(data.spring.seeds.squash)
   )
-    throw Error("Invalid spring day");
+    throw Error("Invalid campaign day");
   const game = new Homestead();
-  const spring = new Spring(lastDay);
+  const spring = new GrowingSeason(lastDay);
   spring.day = data.spring.day;
   spring.seeds = data.spring.seeds;
   spring.growing = growing;
@@ -333,6 +323,5 @@ export function restoreSpring(
     haul = new Haul(data.haul.source, game.cabins[data.haul.cabin], data.haul.material);
     haul.paused = true;
   }
-  game.message = "Spring day resumed.";
   return { game, spring, haul };
 }
