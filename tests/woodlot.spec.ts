@@ -1,7 +1,5 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   at,
   cabinRecord,
@@ -70,14 +68,14 @@ test("gather river stone on the gravel bar, one at a time until it runs out", as
   for (const code of bar.slice(1)) expect(await shown(page, code)).toBe(`${code} gravel 4`);
 });
 
-test("a saved spring day keeps felled woodlot trees and gathered stone", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+test("a saved campaign day keeps felled woodlot trees and gathered stone", async ({ page }) => {
+  await page.goto("/?rules=quick");
   await walkTo(page, "N1");
   await fellTree(page);
   await walkTo(page, "M7");
   await action(page, /^Gather river stone/);
-  await action(page, /^Save spring day/);
-  await page.goto("/?scenario=harvest");
+  await action(page, /^Save First winter/);
+  await page.goto("/");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "M7");
   await expect(page.locator("#inspect")).toContainText("Gravel bar · 3 loose stone");
   await expect(page.locator("#inspect")).toContainText("On the ground · 1 stone");
@@ -87,19 +85,18 @@ test("a saved spring day keeps felled woodlot trees and gathered stone", async (
 });
 
 /**
- * A First harvest save from before the gravel bar blocked building, with a quick-rules cabin at
+ * A First winter save from before the gravel bar blocked building, with a quick-rules cabin at
  * L6 whose back row stands on the bar's stone at L7–N7, built to `stage`. The settler is at M6.
  */
 async function cabinOnTheBar(page: Page, stage: number) {
   await pausedClock(page);
   await startFromSave(
     page,
-    "harvest",
     (save) => {
       standAt(save, "M6");
       save.cabins = [cabinRecord(stage, { origin: at("L6") })];
     },
-    "/?scenario=harvest&rules=quick",
+    "/?rules=quick",
   );
 }
 
@@ -127,19 +124,9 @@ test("an old save's blueprint over the gravel bar gathers its stone when cleared
   await expect.poll(() => shown(page, "L7")).toMatch(/^L7 gravel 3\b/);
 });
 
-test.describe("a save from before the woodlot", () => {
-  const saved = JSON.parse(readFileSync("tests/fixtures/v1-browser-saves.json", "utf8"));
-  test.use({
-    storageState: async ({ baseURL }, use) => {
-      if (!baseURL) throw Error("Browser tests require a game URL");
-      await use({ cookies: [], origins: [{ origin: baseURL, localStorage: saved }] });
-    },
-  });
-  test("gets the woodlot and gravel bar untouched", async ({ page }) => {
-    await page.goto("/?scenario=harvest");
-    await expect(page.locator("#calendar")).toContainText("Day 2");
-    await expect.poll(() => shown(page, "K1")).toBe("K1 tree");
-    for (const code of woodlot) expect(await shown(page, code)).toBe(`${code} tree`);
-    for (const code of bar) expect(await shown(page, code)).toBe(`${code} gravel 4`);
-  });
+test("a fresh campaign has the full woodlot and gravel bar", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(() => shown(page, "K1")).toBe("K1 tree");
+  for (const code of woodlot) expect(await shown(page, code)).toBe(`${code} tree`);
+  for (const code of bar) expect(await shown(page, code)).toBe(`${code} gravel 4`);
 });

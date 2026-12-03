@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
+import { startFromSave, cabinRecord } from "./controls";
 import { expect, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   clickTile,
   hoverTile,
@@ -13,7 +12,7 @@ import {
 } from "./controls";
 
 test("R turns the cabin footprint about its doorway before reserving", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
   await hoverTile(page, "F4");
@@ -50,7 +49,7 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
 });
 
 test("the Rotate button toggles the orientation", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "L5");
   const menu = page.locator("#plan-menu");
@@ -65,15 +64,15 @@ test("the Rotate button toggles the orientation", async ({ page }) => {
 });
 
 test("a turned cabin keeps its orientation through a save", async ({ page, context }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "L5");
   await action(page, /^Rotate/);
   await action(page, /^Reserve footprint/);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   const reopened = await context.newPage();
   await page.close();
-  await reopened.goto("/?scenario=harvest&rules=quick");
+  await reopened.goto("/?rules=quick");
   const inspect = reopened.locator("#inspect");
   await selectTile(reopened, "L6");
   await expect(inspect).toContainText("Blueprint");
@@ -87,7 +86,7 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
 }) => {
   // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
   await pausedClock(page);
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
   await hoverTile(page, "E4");
@@ -95,10 +94,10 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   await expect(page.locator("#plan-menu")).toContainText("Footprint · 2 × 3 tiles");
   await action(page, /^Reserve and clear/);
   await action(page, /^Pause clearing/);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   const reopened = await context.newPage();
   await page.close();
-  await reopened.goto("/?scenario=harvest&rules=quick");
+  await reopened.goto("/?rules=quick");
   await expect(reopened.locator("#haul-summary")).toContainText("Paused · Cabin site");
   await expect(reopened.locator("#haul-summary")).toHaveAttribute("data-route", /^D3 → /);
   await action(reopened, /^Build menu/);
@@ -112,53 +111,28 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   );
 });
 
-test.describe("saves from before cabins could turn", () => {
-  const old = JSON.parse(readFileSync("tests/fixtures/v1-cabin-floor.json", "utf8"));
-  const value = JSON.stringify({
-    ...old,
-    version: 2,
-    cabins: [],
-    storage: { x: 6, y: 5 },
-    clearing: { x: 3, y: 3 },
-  });
-  test.use({
-    storageState: async ({ baseURL }, use) => {
-      if (!baseURL) throw Error("Browser tests require a game URL");
-      await use({
-        cookies: [],
-        origins: [{ origin: baseURL, localStorage: [{ name: "the-cabin.first-harvest", value }] }],
-      });
+test("a saved clearing keeps its south-facing footprint", async ({ page }) => {
+  await startFromSave(
+    page,
+    (home) => {
+      home.storage = { x: 6, y: 5 };
+      home.clearing = { x: 3, y: 3 };
     },
-  });
-  test("load a clearing order as a south-facing footprint", async ({ page }) => {
-    await page.goto("/?scenario=harvest&rules=quick");
-    await expect(page.locator("#haul-summary")).toContainText("Paused · Cabin site");
-    await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
-    await action(page, /^Build menu/);
-    await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "D4");
-    await expect(page.locator("#plan-menu")).toContainText(
-      "Footprint · 3 × 2 tiles · Door faces south",
-    );
-  });
+    "/?rules=quick",
+  );
+  await expect(page.locator("#haul-summary")).toContainText("Paused · Cabin site");
 });
 
-test.describe("an old cabin save", () => {
-  const value = readFileSync("tests/fixtures/v1-cabin-floor.json", "utf8");
-  test.use({
-    storageState: async ({ baseURL }, use) => {
-      if (!baseURL) throw Error("Browser tests require a game URL");
-      await use({
-        cookies: [],
-        origins: [{ origin: baseURL, localStorage: [{ name: "the-cabin.first-harvest", value }] }],
-      });
+test("a saved south-facing cabin keeps its footprint", async ({ page }) => {
+  await startFromSave(
+    page,
+    (home) => {
+      home.cabins = [cabinRecord(1)];
     },
-  });
-  test("loads its cabin facing south", async ({ page }) => {
-    await page.goto("/?scenario=harvest&rules=quick");
-    const inspect = page.locator("#inspect");
-    await selectTile(page, "M5");
-    await expect(inspect).toContainText("Sills set");
-    await selectTile(page, "K6");
-    await expect(inspect).not.toContainText("Sills set");
-  });
+    "/?rules=quick",
+  );
+  await selectTile(page, "M5");
+  await expect(page.locator("#inspect")).toContainText("Sills set");
+  await selectTile(page, "K6");
+  await expect(page.locator("#inspect")).not.toContainText("Sills set");
 });

@@ -13,12 +13,15 @@ test("stage work runs to dusk, keeps its hours overnight and through a save, the
 }) => {
   await startFromSave(
     page,
-    "harvest",
     (home) => {
       standAt(home, "K4");
-      Object.assign(home, { cabins: [withProgress(0)], daylight: 4 });
+      Object.assign(home, {
+        cabins: [withProgress(0)],
+        daylight: 7,
+        tent: { pitched: { x: 10, y: 5 }, campfire: { fuel: 1, lit: true } },
+      });
     },
-    "/?scenario=harvest&rules=quick",
+    "/?rules=quick",
   );
   await expect(label(page)).toHaveAttribute("data-text", "Stage 1/5 · 0:00/0:10 h");
   await expect(page.locator("#cabin-stage")).toHaveText("Cabin · Stage 1 of 5 · 0:00/0:10 h");
@@ -38,14 +41,14 @@ test("stage work runs to dusk, keeps its hours overnight and through a save, the
   );
   await next.click();
 
-  // Dusk ends the day, and the four minutes stay with the stage.
+  await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(label(page)).toHaveAttribute("data-text", "Stage 1/5 · 0:04/0:10 h");
   await expect(page.locator("#inspect")).toContainText("Blueprint");
   await expect(page.locator("#inspect")).toContainText(
     "Set footings and sills · 0:04/0:10 h worked",
   );
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect(label(page)).toHaveAttribute("data-text", "Stage 1/5 · 0:04/0:10 h");
   await expect(page.getByRole("button", { name: /^Set footings and sills/ })).toHaveCount(1);
@@ -55,26 +58,24 @@ test("stage work runs to dusk, keeps its hours overnight and through a save, the
   await expect(page.locator("#inspect")).not.toContainText("worked");
 });
 
-for (const scenario of ["winter", "market"] as const)
-  test(`a ${scenario} save keeps partial stage work`, async ({ page }) => {
-    await startFromSave(page, scenario, (home) => {
-      standAt(home, "K4");
-      home.cabins = [withProgress(1, 5)];
-    });
-    await expect(label(page)).toHaveAttribute("data-text", "Stage 2/5 · 0:05/0:12 h");
-    await action(page, /^Raise wall posts · Finish · 7 min$/);
-    await expect(page.locator("#inspect")).toContainText("Wall posts raised");
-    await expect(label(page)).toHaveAttribute("data-text", "Stage 3/5 · 0:00/0:10 h");
+test(`a First winter save keeps partial stage work`, async ({ page }) => {
+  await startFromSave(page, (home) => {
+    standAt(home, "K4");
+    home.cabins = [withProgress(1, 5)];
   });
+  await expect(label(page)).toHaveAttribute("data-text", "Stage 2/5 · 0:05/0:12 h");
+  await action(page, /^Raise wall posts · Finish · 7 min$/);
+  await expect(page.locator("#inspect")).toContainText("Wall posts raised");
+  await expect(label(page)).toHaveAttribute("data-text", "Stage 3/5 · 0:00/0:10 h");
+});
 
 test("a save whose partial work would finish its stage is refused", async ({ page }) => {
   await startFromSave(
     page,
-    "harvest",
     (home) => {
       home.cabins = [withProgress(0, 10)];
     },
-    "/?scenario=harvest&rules=quick",
+    "/?rules=quick",
   );
-  await expect(page.locator("#night")).toContainText("Your spring save could not be opened");
+  await expect(page.locator("#night")).toContainText("This campaign save could not be opened");
 });

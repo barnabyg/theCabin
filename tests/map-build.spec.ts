@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   cameraOf,
   ghost,
@@ -18,7 +17,7 @@ const tip = (page: Page) => page.locator("#plan-tip");
 test("the placement ghost follows the pointer, shows why a site is blocked and turns", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   await action(page, /^Build menu/);
   // Pointing at the doorway tile anchors the footprint.
@@ -56,7 +55,7 @@ test("the placement ghost follows the pointer, shows why a site is blocked and t
 });
 
 test("places a cabin from a turned and tilted camera", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   await action(page, /^Build menu/);
   // Look back from the north-east, high over the clearing.
@@ -76,7 +75,7 @@ test("places a cabin from a turned and tilted camera", async ({ page }) => {
 test("reserves and clears the wooded site, then hands over to the cabin guide", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await pointDoorAt(page, "E5");
   await expect.poll(() => ghost(page)).toBe("D4 Cabin south blocked");
@@ -94,7 +93,7 @@ test("reserves and clears the wooded site, then hands over to the cabin guide", 
 });
 
 test("places an outbuilding with its own ghost and progress label", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await action(page, /^Well$/);
   await hoverTile(page, "H6");

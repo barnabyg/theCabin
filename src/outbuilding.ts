@@ -77,7 +77,7 @@ function siteWork(site: Outbuilding): Resumable {
   };
 }
 
-export function buildingNotes(site: Outbuilding, load: Stock, firstWinter: boolean) {
+export function buildingNotes(site: Outbuilding, load: Stock) {
   const { material, amount, minutes } = sitePlan(site);
   const notes = [
     `${site.kind} · ${site.complete ? "Complete" : "Blueprint"}`,
@@ -88,7 +88,7 @@ export function buildingNotes(site: Outbuilding, load: Stock, firstWinter: boole
   if (site.rules && !site.complete) notes.push(`Work · ${hoursDone(site.worked ?? 0, minutes)}`);
   if (site.kind === "Pantry" && site.complete) {
     const plural = site.stored === 1 ? "" : "s";
-    const meals = firstWinter ? ` · ${site.stored} winter meal${plural}` : "";
+    const meals = ` · ${site.stored} winter meal${plural}`;
     notes.push(`Stored · ${site.stored} portion${plural}${meals}`);
   }
   if (site.kind === "Covered woodpile" && site.complete)

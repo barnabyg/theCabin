@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { chromium, expect, type Page, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
 import { action, chooseBuilding, look, plotAt, selectTile, standAt, walkTo } from "./controls";
 import {
-  campaignKey,
   day,
   drawWater,
   finishedCabin,
@@ -19,15 +17,6 @@ import {
 // parallel: sow autumn turnips, lift and store them, then winter in the cabin to the thaw.
 
 const beds = ["G6", "H6", "I6"];
-
-/** Open the default campaign with an older winter save. */
-async function resume(page: Page, fixture: string) {
-  const value = readFileSync(`tests/fixtures/${fixture}.json`, "utf8");
-  await page.goto("/");
-  await page.evaluate(([key, v]) => localStorage.setItem(key, v), [campaignKey, value]);
-  await page.goto("/");
-  await expect(page.locator("#scenario-title")).toHaveText("First winter");
-}
 
 test("trap two furs for three turnip seeds, tend the beds a week and reopen the garden", async ({
   baseURL,
@@ -194,16 +183,20 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await expect(page.getByRole("heading", { name: "First winter", exact: true })).toBeVisible();
 });
 
-test("an older ten-day save at the cold spell maps onto 19 December and reaches the thaw", async ({
-  page,
-}) => {
-  await resume(page, "winter-cold-spell-lit");
+test("resume the 19 December cold spell and reach the thaw", async ({ page }) => {
+  await openWinter(page, (save) => {
+    const home = save.market.homestead;
+    setDay(home, day.coldSpell);
+    standAt(home, "K4");
+    finishedCabin(home, 5, true);
+    finishedPantry(home, "F6", 5, 3);
+    save.unheated = true;
+  });
   await expect(page.locator("#clock-date")).toHaveText("19 December 1750");
   await expect(page.locator("#calendar")).toContainText(
     `Winter · Day ${day.coldSpell} · Thaw after 21 December, 3 nights left · Cold spell tonight`,
   );
-  // A quick cabin from the older rules stays quick.
-  await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 2 stone");
+  await expect(page.locator("#inspect")).toContainText("Delivered · 40 logs, 20 stone");
   await expect(page.locator("#night")).toContainText("unheated");
   await rest(page);
   await expect(page.locator("#inspect")).toContainText("3 firewood · Lit");
@@ -216,8 +209,13 @@ test("an older ten-day save at the cold spell maps onto 19 December and reaches 
 test("two unheated nights in the cabin force a retreat despite food and water", async ({
   page,
 }) => {
-  await resume(page, "winter-day7-one-firewood");
-  // The older first winter night keeps its four nights before the thaw: 18 December.
+  await openWinter(page, (save) => {
+    const home = save.market.homestead;
+    setDay(home, day.coldSpell - 1);
+    standAt(home, "K4");
+    finishedCabin(home, 1);
+    finishedPantry(home, "F6", 6, 4);
+  });
   await expect(page.locator("#calendar")).toContainText(`Winter · Day ${day.coldSpell - 1}`);
   await expect(page.locator("#clock-date")).toHaveText("18 December 1750");
   await walkTo(page, "K4");

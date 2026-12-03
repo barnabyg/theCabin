@@ -61,39 +61,17 @@ export const timeOfDay = (on: CalendarDate, daylight: number) => sunset(on) - da
 export const dateLabel = ({ year, month, day }: CalendarDate) =>
   `${day} ${months[month - 1]} ${year}`;
 
-/** A scenario's calendar: the date of each numbered day and the day lengths of older builds. */
+/** The date of each numbered campaign day. */
 export interface Almanac {
   dates: readonly CalendarDate[];
-  /** The fixed daylight older builds gave the day, used to read their saves. */
-  legacyMinutes(day: number): number;
 }
 
-/** The date of a scenario day. Days past the last keep the last date. */
+/** The date of a campaign day. Days past the last keep the last date. */
 export const dateOf = (almanac: Almanac, day: number) =>
   almanac.dates[Math.min(almanac.dates.length, Math.max(1, day)) - 1];
 
-/** Daylight from sunrise to sunset on a scenario day. */
+/** Daylight from sunrise to sunset on a campaign day. */
 export const daylightOn = (almanac: Almanac, day: number) => dayLength(dateOf(almanac, day));
-
-/** Making camp: a single late-autumn day before the first hard frost. */
-export const nightAlmanac: Almanac = {
-  dates: [date(1, 11)],
-  legacyMinutes: () => 360,
-};
-
-/** First harvest: six spring days in early May. */
-export const harvestAlmanac: Almanac = {
-  dates: [1, 2, 3, 4, 5, 6].map((day) => date(day, 5)),
-  legacyMinutes: () => 360,
-};
-
-/** Market day: a June afternoon the year after the cabin went up. */
-export const marketAlmanac: Almanac = {
-  dates: [date(1, 6, 1751)],
-  // Every older Market day save, from the fixed four-hour day or the sunrise start, counts its
-  // daylight to this date's sunset, so its minutes left carry over unchanged.
-  legacyMinutes: (day) => daylightOn(marketAlmanac, day),
-};
 
 /** The date `days` after `from`. */
 export function dateAfter(from: CalendarDate, days: number): CalendarDate {
@@ -117,9 +95,6 @@ export const firstWinterDates = {
   last: date(21, 12),
 };
 
-/** The first day of First winter in version 1 campaign saves. Only their saves use it. */
-export const septemberStart = date(1, 9);
-
 /** The First winter day, from 1 on 11 October, that falls on `on`. */
 export const firstWinterDay = (on: CalendarDate) =>
   dayOfYear(on) - dayOfYear(firstWinterDates.start) + 1;
@@ -129,28 +104,4 @@ export const winterAlmanac: Almanac = {
   dates: Array.from({ length: firstWinterDay(firstWinterDates.last) }, (_, i) =>
     dateAfter(firstWinterDates.start, i),
   ),
-  // Saves from older calendars are mapped onto this one before they are read.
-  legacyMinutes: (day) => daylightOn(winterAlmanac, day),
-};
-
-/**
- * The ten-day First winter of older builds, which leapt from April to the winter solstice. Days
- * one to three were spring, four and five summer, six autumn and seven to ten winter. Only its
- * saves use it.
- */
-export const tenDayWinterAlmanac: Almanac = {
-  dates: [
-    date(20, 4),
-    date(10, 5),
-    date(31, 5),
-    date(21, 6),
-    date(25, 7),
-    date(1, 10),
-    date(1, 12),
-    date(8, 12),
-    date(15, 12),
-    date(21, 12),
-  ],
-  // Older builds halved the six-hour day from day seven, the first winter day.
-  legacyMinutes: (day) => (day >= 7 ? 180 : 360),
 };

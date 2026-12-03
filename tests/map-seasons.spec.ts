@@ -24,8 +24,8 @@ const look = (page: Page) =>
 
 /** Open the first winter campaign in 3D on a given day, through a saved game. */
 async function openOnDay(page: Page, day: number) {
-  await page.goto("/?scenario=winter");
-  await rewriteHomestead(page, "winter", (home) => {
+  await page.goto("/");
+  await rewriteHomestead(page, (home) => {
     home.spring.day = day;
     // Five hours before sunset fits the shortest winter day.
     home.daylight = 300;
@@ -84,14 +84,16 @@ test("resting carries the 3D scene into the next season", async ({ page }) => {
   await expect.poll(async () => (await look(page)).season).toBe("Winter");
 });
 
-test("night darkens the scene under the moon", async ({ page }) => {
-  await page.goto("/?scenario=camp");
+test("late dusk darkens the autumn scene", async ({ page }) => {
+  await page.goto("/");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   const day = await look(page);
-  expect(day).toMatchObject({ season: "None", weather: "Clear" });
+  expect(day).toMatchObject({ season: "Autumn", weather: "Clear" });
   expect(day.light).toMatchObject({ moon: 0, stars: false });
-  await action(page, /^Wait for nightfall/);
-  await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "dark");
+  await rewriteHomestead(page, (home) => {
+    home.daylight = 1;
+  });
+  await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "low");
   await expect.poll(async () => (await look(page)).light.moon).toBeGreaterThan(0.3);
   const night = (await look(page)).light;
   expect(night.stars).toBe(true);

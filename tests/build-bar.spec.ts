@@ -1,16 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openLegacyHarvest, action, fellTree, rewriteSave, walkTo } from "./controls";
+import { action, fellTree, rewriteHomestead, walkTo } from "./controls";
 
 const card = (page: Page, name: string) =>
   page.locator("#build-bar").getByRole("button", { name, exact: true });
 
 test("the cabin card shows its recipe and counts what the pack holds", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
   await expect(bar).toBeVisible();
-  // The `?build=cabin` test path of Making camp offers only the cabin.
-  await expect(bar.getByRole("button")).toHaveCount(1);
+  await expect(bar.getByRole("button")).toHaveCount(5);
   const cabin = card(page, "Cabin");
   await expect(cabin).toHaveAttribute("aria-pressed", "true");
   await expect(cabin).toContainText("Recipe · 4 logs, 2 stone");
@@ -33,12 +32,12 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
 });
 
 test("choosing a card enters placement and choosing it again leaves", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
   for (const kind of ["Cabin", "Garden", "Well", "Pantry"])
     await expect(card(page, kind)).toBeVisible();
-  await expect(card(page, "Covered woodpile")).toHaveCount(0);
+  await expect(card(page, "Covered woodpile")).toBeVisible();
   await expect(card(page, "Well")).toContainText("Recipe · 4 stone");
   await expect(card(page, "Pantry")).toContainText("In pack · logs 0/2");
   await expect(card(page, "Garden")).toContainText("In pack · No materials needed");
@@ -65,7 +64,7 @@ test("choosing a card enters placement and choosing it again leaves", async ({ p
 });
 
 test("the first winter adds the realistic covered woodpile card", async ({ page }) => {
-  await page.goto("/?scenario=winter");
+  await page.goto("/");
   await action(page, /^Build menu/);
   await expect(card(page, "Covered woodpile")).toContainText("Recipe · 3 logs · 8 h");
   await card(page, "Covered woodpile").click();
@@ -73,8 +72,8 @@ test("the first winter adds the realistic covered woodpile card", async ({ page 
 });
 
 test("a card that cannot start says why", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
-  await rewriteSave(page, "harvest", (save) => {
+  await page.goto("/?rules=quick");
+  await rewriteHomestead(page, (save) => {
     save.daylight = 3;
   });
   await action(page, /^Build menu/);
@@ -85,8 +84,8 @@ test("a card that cannot start says why", async ({ page }) => {
   await expect(card(page, "Well")).toBeEnabled();
 });
 
-test("market day has no building cards", async ({ page }) => {
+test("old bookmarks open the campaign build menu", async ({ page }) => {
   await page.goto("/?scenario=market");
-  await expect(page.getByRole("button", { name: /^Build menu/ })).toBeHidden();
-  await expect(page.locator("#build-bar")).toBeHidden();
+  await action(page, /^Build menu/);
+  await expect(card(page, "Covered woodpile")).toBeVisible();
 });

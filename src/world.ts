@@ -1,4 +1,4 @@
-import { Night, type NightSeason, type Shelter } from "./night";
+import type { Shelter } from "./night";
 import { Tent, tentJobs } from "./tent";
 import type { Garden } from "./garden";
 import type { Outbuilding, OutbuildingKind } from "./outbuilding";
@@ -39,7 +39,7 @@ export interface Plot {
 }
 /** How a plot's timber reads in field notes and obstruction lists. */
 export const timberName = (timber: Timber) => (timber === "Felled" ? "Felled tree" : timber);
-// Where a plan's preview starts, on open ground at K4. The market day's cabin stands here.
+// A plan's preview starts on open ground at K4.
 export const startSite = { x: 10, y: 3 };
 export const freshStock = (): Stock => ({
   logs: 0,
@@ -245,8 +245,7 @@ export class Homestead {
   planning = false;
   planKind: "Cabin" | "Garden" | OutbuildingKind = "Cabin";
   planFacing: Facing = "south";
-  night: Night | undefined;
-  /** The settler's tent. Every scenario starts with it in the pack. */
+  /** The settler starts with the tent in the pack. */
   tent = new Tent();
   /** A finished cabin the settler stands in, or else the pitched tent on the settler's tile. */
   get shelter(): Shelter | undefined {
@@ -262,13 +261,6 @@ export class Homestead {
         ? [this.plot(shelter.pitched).stock]
         : []
       : this.cabinStacks(shelter);
-  }
-  beginNight(season: NightSeason = "Autumn") {
-    this.daylight = 0;
-    this.planning = false;
-    this.selected = { ...this.position };
-    this.night = new Night(this.shelter, season, this.storageStock);
-    this.message = "Night has fallen on the clearing.";
   }
   cabinStacks(cabin: Cabin) {
     return this.plots.filter((_, i) => cabin.contains(plotTiles[i])).map((plot) => plot.stock);

@@ -29,7 +29,7 @@ test("leaving the tent by right-click keeps the tools equipped and the settler e
 test("a right-click walks the settler to an empty tile without doing anything there", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   const before = await clock(page).textContent();
   await rightClickTile(page, "G4");
   await expect.poll(() => objects(page)).toContain("G4 settler");
@@ -41,7 +41,7 @@ test("a right-click walks the settler to an empty tile without doing anything th
 test("a right-click on rock works it, and on the stone pile picks the stone up", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await rightClickTile(page, "E5");
   await expect.poll(() => objects(page)).toContain("E5 settler");
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 stone");
@@ -53,7 +53,7 @@ test("a right-click on rock works it, and on the stone pile picks the stone up",
 test("successive right-clicks fell and buck a tree, then leave the log pile for a choice", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await rightClickTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   const buck = page.getByRole("button", { name: /limb and buck/i });
@@ -71,7 +71,7 @@ test("successive right-clicks fell and buck a tree, then leave the log pile for 
 test("right-clicking the cabin with a bucked log keeps it available for delivery", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   await rightClickTile(page, "D4");
   await action(page, /^Limb and buck 2 logs · 90 min/);
@@ -85,7 +85,7 @@ test("right-clicking the cabin with a bucked log keeps it available for delivery
 });
 
 test("a carried load does not stop a right-click picking up a lone pile", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await walkTo(page, "E5");
   await action(page, /^Work rock/);
   await action(page, /^Pick up stone/);
@@ -98,7 +98,7 @@ test("a carried load does not stop a right-click picking up a lone pile", async 
 test("a right-drag turns the camera without walking, and the build menu stops right-click walks", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   const g4 = await screenOf(page, "G4");
   await page.mouse.move(g4.x, g4.y);
   await page.mouse.down({ button: "right" });

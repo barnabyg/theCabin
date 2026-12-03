@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { startFromSave, cabinRecord, standAt } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
 import { action, fellTree } from "./controls";
 
@@ -77,18 +77,18 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
 });
 
 test.describe("a saved cabin", () => {
-  const value = readFileSync("tests/fixtures/v1-cabin-walls.json", "utf8");
-  test.use({
-    storageState: async ({ baseURL }, use) => {
-      if (!baseURL) throw Error("Browser tests require a game URL");
-      await use({
-        cookies: [],
-        origins: [{ origin: baseURL, localStorage: [{ name: "the-cabin.first-harvest", value }] }],
-      });
-    },
+  test.beforeEach(async ({ page }) => {
+    await startFromSave(
+      page,
+      (home) => {
+        standAt(home, "K4");
+        home.cabins = [cabinRecord(2, { delivered: { logs: 4, stone: 0 } })];
+      },
+      "/?rules=quick",
+    );
   });
   test("clears grass and wears the earth around the cabin", async ({ page }) => {
-    await page.goto("/?scenario=harvest&rules=quick");
+    await page.goto("/?rules=quick");
     await expect
       .poll(() => objects(page))
       .toContain("K4 cabin south stage 2, cutaway, logs piled 1");

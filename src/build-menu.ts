@@ -5,7 +5,7 @@ import { clockHours } from "./work";
 import { button, needsTime, paragraph } from "./ui";
 import { distance, stockLabel, type Homestead, type Job } from "./world";
 
-export function springBuildMenu(
+export function singleTileBuildMenu(
   menu: HTMLElement,
   game: Homestead,
   render: () => void,

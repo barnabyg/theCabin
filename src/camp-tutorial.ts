@@ -1,5 +1,7 @@
+import type { Campaign } from "./campaign";
 import { plotTiles } from "./map-grid";
 import { element } from "./ui";
+import { winterLesson } from "./winter-tutorial";
 import { coordinate, distance, type Homestead } from "./world";
 
 function fuelHint(game: Homestead, camp: string) {
@@ -27,57 +29,34 @@ function fuelHint(game: Homestead, camp: string) {
   return `Right-click ${coordinate(source)} to walk there, or use the arrow keys. ${job}.`;
 }
 
-function lesson(game: Homestead) {
-  const { tent, night } = game;
-  const fire = tent.campfire;
-  if (night?.outcome === "dawn")
-    return [
-      "Tutorial complete",
-      "You kept warm until dawn. Choose First winter to take your camp skills into the campaign.",
-    ];
-  if (night?.outcome)
-    return [
-      "Try the night again",
-      "Choose Start again at daybreak. Bring four split firewood to the tent before waiting for nightfall.",
-    ];
-  if (night) {
-    const reserve =
-      game.load.firewood + (tent.pitched ? game.plot(tent.pitched).stock.firewood : 0);
-    const hint =
-      night.shelter !== tent || !fire
-        ? "Keep watch to see how the cold affects your warmth."
-        : !fire.lit && fire.fuel
-          ? "Light campfire before you keep watch."
-          : reserve && fire.fuel < night.watchesLeft
-            ? "Choose Add firewood to feed the campfire before the next watch."
-            : "Choose Keep watch. Each watch burns one piece of firewood.";
-    return [`5 of 5 · Keep warm until dawn · Watch ${night.watch + 1}`, hint];
-  }
+function campLesson(game: Homestead) {
+  const { tent } = game;
   if (!tent.pitched)
-    return [
-      "1 of 5 · Pitch your tent",
-      "Choose Pitch tent in Field notes. The starting tile G6 is open ground.",
-    ];
+    return ["1 of 5 · Pitch your tent", "On open ground, choose Pitch tent in Field Notes."];
   const camp = coordinate(tent.pitched);
-  if (!fire)
+  const fire = tent.campfire;
+  if (!fire) return ["2 of 5 · Build a campfire", `At the tent on ${camp}, choose Build campfire.`];
+  if (!fire.fuel && !game.plot(tent.pitched).stock.firewood && !game.load.firewood)
+    return ["3 of 5 · Gather firewood", fuelHint(game, camp)];
+  if (!fire.lit || !fire.fuel)
     return [
-      "2 of 5 · Build a campfire",
-      `At your tent on ${camp}, choose Build campfire. The fire will keep you warm through the autumn night.`,
+      "4 of 5 · Light the campfire",
+      `At the tent on ${camp}, ${fire.fuel ? "choose Light campfire" : "choose Add firewood, then Light campfire"}. One piece lasts an autumn night.`,
     ];
-  const ready = game.plot(tent.pitched).stock.firewood + game.load.firewood + fire.fuel;
-  if (ready < 4) return [`3 of 5 · Gather firewood · ${ready}/4`, fuelHint(game, camp)];
-  const hint = !tent.contains(game.position)
-    ? `Walk back to the tent on ${camp} so you spend the night under shelter.`
-    : !fire.fuel
-      ? "Choose Add firewood to put a piece on the campfire."
-      : !fire.lit
-        ? "Choose Light campfire. You can add the rest of the fuel now or between watches."
-        : "Choose Wait for nightfall here at the tent to begin the first watch.";
-  return ["4 of 5 · Prepare for nightfall", hint];
+  return [
+    "5 of 5 · Sleep by the fire",
+    `Rest at the tent on ${camp}. Check camp readiness for food and water, then choose Rest until tomorrow.`,
+  ];
 }
 
-export function renderCampTutorial(game: Homestead) {
-  const [step, hint] = lesson(game);
-  element("tutorial-step").textContent = step;
+export function renderCampTutorial(campaign: Campaign) {
+  const panel = element("camp-tutorial");
+  panel.hidden = campaign.ended;
+  if (panel.hidden) return;
+  const { game } = campaign.market;
+  const camping =
+    !campaign.campLearned && campaign.season === "Autumn" && !game.cabins.some((c) => c.complete);
+  const [step, hint] = camping ? campLesson(game) : winterLesson(campaign);
+  element("tutorial-step").textContent = camping ? `Camp · ${step}` : step;
   element("tutorial-hint").textContent = hint;
 }
