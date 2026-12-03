@@ -39,7 +39,7 @@ export class Hearth {
   }
 }
 
-/** Burn this watch's or night's fuel before setting aside the next piece for each lit fire. */
+/** Burn tonight's fuel before setting aside the next piece for each lit fire. */
 export function burnFires<T extends Pick<Hearth, "fuel" | "lit">>(
   fires: (T | undefined)[],
   pieces: number,
@@ -83,45 +83,6 @@ export function nightFires(game: Homestead, shelter: Shelter | undefined) {
   ];
 }
 
-/** What the shelter's fire is called. */
-export const fireName = (shelter: Shelter | undefined) => (isTent(shelter) ? "campfire" : "hearth");
-
-/**
- * Warmth gained or lost over one watch of the night. A cabin with a lit hearth always warms
- * the settler. The tent is mild in spring and summer, needs a lit campfire to hold warmth in
- * autumn, and loses warmth in winter and the thaw even beside a fire. Without shelter, or in
- * a cabin with a cold hearth, the night costs two warmth a watch.
- */
-export function watchWarmth(shelter: Shelter | undefined, season: NightSeason, fire: boolean) {
-  if (!isTent(shelter)) return shelter && fire ? 1 : -2;
-  if (season === "Spring" || season === "Summer") return fire ? 1 : 0;
-  if (season === "Autumn") return fire ? 0 : -2;
-  return fire ? -1 : -2;
-}
-
-const temperatures = [0, -3, -6, -9];
-export class Night {
-  watch = 0;
-  warmth = 3;
-  outcome: "dawn" | "retreat" | undefined;
-  constructor(
-    readonly shelter: Shelter | undefined,
-    readonly season: NightSeason = "Autumn",
-    private readonly storage?: Stock,
-  ) {}
-  get temperature() {
-    return temperatures[Math.min(this.watch, temperatures.length - 1)];
-  }
-  get watchesLeft() {
-    return temperatures.length - this.watch;
-  }
-  keepWatch() {
-    if (this.outcome) return;
-    const burning = burnFires([fireOf(this.shelter)], 1, this.storage).size > 0;
-    const change = watchWarmth(this.shelter, this.season, burning);
-    this.warmth = Math.min(3, Math.max(0, this.warmth + change));
-    this.watch++;
-    if (!this.warmth) this.outcome = "retreat";
-    else if (!this.watchesLeft) this.outcome = "dawn";
-  }
+export function staysWarm(shelter: Shelter | undefined, season: NightSeason, heated: boolean) {
+  return !!shelter && heated && (!isTent(shelter) || season === "Autumn");
 }

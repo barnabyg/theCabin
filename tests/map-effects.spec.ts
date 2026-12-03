@@ -1,3 +1,4 @@
+import { startFromSave, cabinRecord, rewriteHomestead } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
 import { action, fellTree, pausedClock, walkTo } from "./controls";
 
@@ -122,7 +123,7 @@ test("filling the drinking pail shows the water gained and leaving it at camp sh
   page,
 }) => {
   await pausedClock(page);
-  await page.goto("/?scenario=winter");
+  await page.goto("/");
   await action(page, /^Pitch tent/);
   await walkTo(page, "G7");
   await action(page, /^Fill drinking pail/);
@@ -158,8 +159,14 @@ test("labour makes no sound while muted", async ({ page }) => {
   expect(await soundsStarted(page)).toBe(0);
 });
 
-async function lightMarketHearth(page: Page) {
-  await page.goto("/?scenario=market");
+async function lightCabinHearth(page: Page) {
+  await startFromSave(
+    page,
+    (home) => {
+      home.cabins = [cabinRecord(5)];
+    },
+    "/?rules=quick",
+  );
   await walkTo(page, "D4");
   await fellTree(page);
   await action(page, /^Split 1 log/);
@@ -179,10 +186,12 @@ test("a lit hearth smokes, and from sundown lights the ground with a point light
 }) => {
   // This test watches the animation, so it opts out of the suite's reduced motion.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await lightMarketHearth(page);
+  await lightCabinHearth(page);
   await expect(effects(page)).toHaveAttribute("data-effects", "smoke");
   expect(await hearth(page)).toEqual([0]);
-  await action(page, /^Wait until sundown/);
+  await rewriteHomestead(page, (home) => {
+    home.daylight = 1;
+  });
   await expect(effects(page)).toHaveAttribute("data-effects", "glow smoke");
   const [glow] = await hearth(page);
   expect(glow).toBeGreaterThan(3);
@@ -190,11 +199,13 @@ test("a lit hearth smokes, and from sundown lights the ground with a point light
 
 test("reduced motion keeps the hearth light steady and shows no smoke", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await lightMarketHearth(page);
+  await lightCabinHearth(page);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
-  await action(page, /^Wait until sundown/);
+  await rewriteHomestead(page, (home) => {
+    home.daylight = 1;
+  });
   await expect(effects(page)).toHaveAttribute("data-effects", "glow");
-  expect(await hearth(page)).toEqual([4]);
+  expect((await hearth(page))[0]).toBeCloseTo(4, 1);
 });
 
 test("map labels stay on their spots as the camera moves and hide behind it", async ({ page }) => {

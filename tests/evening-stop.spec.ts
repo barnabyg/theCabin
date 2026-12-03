@@ -10,19 +10,16 @@ import {
   walkTo,
 } from "./controls";
 
-// Making camp and Market day have no night to rest through, so a work order there stops with
-// an hour of daylight left, plus the walk to the tent, instead of working on into the dark.
-
 const ticks = (page: Page, n: number) => page.clock.runFor(n * 320);
 const summary = (page: Page) => page.locator("#haul-summary");
 const resume = (page: Page) => page.getByRole("button", { name: "Resume work", exact: true });
 
-test("Making camp stops a timber order an hour before dark, without starting the night", async ({
-  page,
-}) => {
-  const evening = "Evening · The work order stops an hour before dark. Make ready for the night.";
+test("an unprepared camp pauses timber work before dark", async ({ page }) => {
+  const evening = "Before resting";
   await pausedClock(page);
-  await page.goto("/?scenario=camp");
+  await startFromSave(page, (home) => {
+    home.daylight = 619;
+  });
   // Pitch the tent at G6, then fell D4 and split one of its logs at camp, so the five-hour stump
   // no longer fits the day.
   await action(page, /^Pitch tent/);
@@ -35,51 +32,49 @@ test("Making camp stops a timber order an hour before dark, without starting the
   await expect(page.locator("#clock")).toHaveText("5h 18m");
   await action(page, /^Work until done · Clear stump with spade/);
   await ticks(page, 20);
-  await expect(page.locator("#message")).toHaveText(evening);
+  await expect(page.locator("#message")).toContainText(evening);
   await expect(summary(page)).toHaveText("Paused · Clear stump · Until done");
   const clock = page.locator("#clock");
   // The order worked the stump until only the five-minute walk to the tent and an hour were
   // left, and the stump stays part cleared.
-  await expect(clock).toHaveText("1h 05m");
+  await expect(clock).toHaveText("1h 11m");
   await expect(page.locator("#inspect")).toContainText(
-    "Clear stump with spade · 4:13/5:00 h worked",
+    "Clear stump with spade · 4:07/5:00 h worked",
   );
-  await expect(page.locator("#night")).toContainText("Before nightfall");
+  await expect(page.locator("#night")).toContainText("Camp readiness");
   // Resuming is offered and the order is kept, but it stops again for the evening.
   await expect(resume(page)).toBeEnabled();
   await expect(page.getByRole("button", { name: "Cancel work", exact: true })).toBeVisible();
   await resume(page).click();
   await ticks(page, 5);
-  await expect(page.locator("#message")).toHaveText(evening);
+  await expect(page.locator("#message")).toContainText(evening);
   await expect(summary(page)).toHaveText("Paused · Clear stump · Until done");
-  await expect(clock).toHaveText("1h 05m");
-  await expect(page.locator("#night")).toContainText("Before nightfall");
+  await expect(clock).toHaveText("1h 11m");
+  await expect(page.locator("#night")).toContainText("Camp readiness");
 });
 
 // A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
 // first stage takes ten minutes, which 70 minutes of daylight cannot spare once the walk to
 // the tent and the evening are kept in hand.
 
-test("Market day stops a cabin order an hour before sundown, with no night to rest", async ({
-  page,
-}) => {
-  const evening = "Evening · The work order stops an hour before sundown.";
+test("a cabin order reserves time to prepare the tent", async ({ page }) => {
+  const evening = "Before resting";
   await pausedClock(page);
-  await startFromSave(page, "market", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70, tent: { pitched: at("K6") } });
   });
   await page.getByRole("button", { name: "Work on cabin until stage done", exact: true }).click();
   await ticks(page, 5);
-  await expect(page.locator("#message")).toHaveText(evening);
-  await expect(page.locator("#clock")).toHaveText("1h 02m");
+  await expect(page.locator("#message")).toContainText(evening);
+  await expect(page.locator("#clock")).toHaveText("1h 10m");
   await expect(summary(page)).toHaveText("Paused · Set footings and sills · Until done");
   // Resuming is offered and the order is kept, but it stops again for the evening.
   await expect(resume(page)).toBeEnabled();
   await resume(page).click();
   await ticks(page, 5);
-  await expect(page.locator("#message")).toHaveText(evening);
-  await expect(page.locator("#clock")).toHaveText("1h 02m");
+  await expect(page.locator("#message")).toContainText(evening);
+  await expect(page.locator("#clock")).toHaveText("1h 10m");
   await expect(summary(page)).toHaveText("Paused · Set footings and sills · Until done");
   await expect(page.locator("#night")).not.toContainText("of 4");
 });

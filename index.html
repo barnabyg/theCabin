@@ -13,14 +13,13 @@
       <div class="brand">
         <span class="mark" aria-hidden="true">⌂</span><span class="brand-name">The Cabin</span>
       </div>
-      <div class="scenario">
-        <div class="scenario-line">
+      <div class="game-heading">
+        <div class="game-title-line">
           <div class="overline" id="calendar"></div>
-          <h1 id="scenario-title">First winter</h1>
+          <h1 id="game-title">First winter</h1>
         </div>
         <p id="objective">
-          Reach the spring thaw. Buy seed in town, build shelter and stock food and fuel before
-          winter.
+          Build a cabin, grow food and store firewood to survive until the spring thaw.
         </p>
       </div>
       <div class="clock" id="daylight">
@@ -42,11 +41,6 @@
         </p>
         <button type="button" id="season-sounds" aria-label="Game sounds" hidden></button>
       </div>
-      <nav aria-label="Scenario">
-        <a id="winter-link" href="?scenario=winter">First winter</a>
-        <a id="market-link" href="?scenario=market">Market day</a>
-        <a id="camp-link" href="?scenario=camp">Making camp</a>
-      </nav>
       <div class="location">ILLINOIS COUNTRY <span> / </span> CIRCA 1750</div>
     </header>
     <main>
@@ -127,9 +121,8 @@
           Hide panels
         </button>
         <div id="panel-stack" class="panel-stack">
-          <details class="card" id="camp-tutorial" open hidden>
-            <summary>Making camp tutorial</summary>
-            <strong id="tutorial-step"></strong>
+          <details class="card" id="camp-tutorial" aria-label="First winter tutorial" open hidden>
+            <summary><strong id="tutorial-step"></strong></summary>
             <p id="tutorial-hint"></p>
           </details>
           <section class="card" id="haul" hidden>

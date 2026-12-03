@@ -1,52 +1,8 @@
-import { Market, marketKey, marketRules, road, saleOffers } from "./market";
-import { button, element, heading, needsTime, paragraph, showMessage } from "./ui";
-import { coordinate, distance, minutes, room } from "./world";
+import { type Market, marketRules, road, saleOffers } from "./market";
+import { button, heading, paragraph } from "./ui";
+import { coordinate, minutes, room } from "./world";
 
 export const roadDirections = `Use Find town road to locate ${coordinate(road)} on the east edge. From there, Walk to town takes ${marketRules.roadMinutes} min each way, double with a load. Trapline by the river.`;
-
-function restart(penniless = false) {
-  try {
-    localStorage.removeItem(marketKey);
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === "SecurityError")) {
-      showMessage("The browser could not remove the market save.");
-      return;
-    }
-  }
-  const url = new URL(location.href);
-  if (penniless) url.searchParams.set("purse", "empty");
-  else url.searchParams.delete("purse");
-  location.assign(url);
-}
-
-export function openMarket() {
-  const link = element("market-link");
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(marketKey);
-  } catch {
-    // Market day remains playable when storage is disabled.
-  }
-  if (new URLSearchParams(location.search).get("scenario") !== "market") {
-    if (saved) link.textContent = "Resume Market day";
-    return;
-  }
-  link.hidden = true;
-  document.title = "The Cabin · Market day";
-  element("scenario-title").textContent = "Market day";
-  element("objective").textContent =
-    `Sow turnip seed before sundown and keep at least ${marketRules.reserve} portions in the pantry.`;
-  element("seed-label").hidden = element("seeds").hidden = false;
-  if (!saved) return Market.start(new URLSearchParams(location.search).get("purse") === "empty");
-  try {
-    return Market.resume(saved);
-  } catch {
-    const box = element("night");
-    paragraph(box, "This market save could not be opened.");
-    button(box, "Discard save and start a fresh market day", () => restart());
-    throw Error("Unreadable Market day save");
-  }
-}
 
 function showOrder(town: HTMLElement, market: Market, render: () => void) {
   const { firewood, payment } = marketRules.order;
@@ -119,65 +75,4 @@ export function renderMerchant(town: HTMLElement, market: Market, render: () => 
       { reason: `No ${offer.material} carried` },
     );
   showOrder(town, market, render);
-}
-
-export function renderMarket(market: Market, render: () => void) {
-  const { game, spring } = market;
-  const ended = !game.daylight;
-  element("calendar").textContent = "Market day · Sowing deadline at sundown";
-  element("purse").textContent = `${market.coins} coin${market.coins === 1 ? "" : "s"}`;
-  element("seeds").textContent = `${spring.seeds.turnip} turnip`;
-  element("map-panel").hidden = market.inTown;
-  element("field-notes").hidden = market.inTown || ended;
-  const town = element("town");
-  town.hidden = !market.inTown;
-  town.replaceChildren();
-  const box = element("night");
-  box.replaceChildren();
-  const walk = (parent: HTMLElement, label: string) =>
-    button(
-      parent,
-      `${label} · ${market.roadMinutes} min`,
-      () => {
-        market.travel();
-        render();
-      },
-      game.daylight < market.roadMinutes,
-      { reason: needsTime(market.roadMinutes, game.daylight) },
-    );
-  if (ended) {
-    const reasons = market.outcome;
-    heading(box, reasons.length ? "Retreat to town" : "Sowing secured");
-    for (const reason of reasons) paragraph(box, reason);
-    if (!reasons.length) paragraph(box, "Your turnips are sown and the pantry reserve is intact.");
-    if (market.inTown) heading(town, "River town at sundown");
-  } else if (market.inTown) {
-    renderMerchant(town, market, render);
-    walk(town, "Walk home");
-  } else {
-    paragraph(box, roadDirections);
-    if (!distance(game.selected, road) && !distance(game.position, road))
-      walk(element("actions"), "Walk to town");
-  }
-  if (!ended)
-    button(box, `Wait until sundown · ${game.daylight} min`, () => {
-      game.daylight = 0;
-      game.message = "Sundown on the sowing day.";
-      render();
-    });
-  button(box, "Save market day", () => {
-    try {
-      market.save();
-      showMessage("Market day saved in this browser.");
-    } catch {
-      showMessage("The browser could not save this market day.");
-    }
-  });
-  for (const [label, penniless] of [
-    ["Start a fresh market day", false],
-    ["Start with an empty purse", true],
-  ] as const)
-    button(box, label, () => {
-      if (ended || window.confirm("Discard this market day and its save?")) restart(penniless);
-    });
 }

@@ -1,35 +1,36 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   fellTree,
   type Home,
   plotAt,
   pointDoorAt,
-  rewriteSave,
+  rewriteHomestead,
   selectTile,
   standAt,
   walkTo,
 } from "./controls";
 
-/** Rewrite the saved First harvest day and reload into it. */
-const editSave = (page: Page, edit: (save: Home) => void) => rewriteSave(page, "harvest", edit);
+/** Rewrite the saved First winter day and reload into it. */
+const editSave = (page: Page, edit: (save: Home) => void) => rewriteHomestead(page, edit);
 
 test("bucking until dusk saves the work and yields both logs after the remaining minutes", async ({
   page,
 }) => {
-  await openLegacyHarvest(page);
+  await page.goto("/");
   await editSave(page, (save) => {
     plotAt(save, "D4").timber = "Felled";
     standAt(save, "D4");
-    save.daylight = 40;
+    save.tent = { pitched: { x: 3, y: 4 }, campfire: { fuel: 1, lit: true } };
+    save.daylight = 42;
   });
   const buck = page.getByRole("button", { name: /limb and buck/i });
   await expect(buck).toHaveCount(1);
   await expect(buck).toHaveAccessibleName("Limb and buck until dusk · 40 min");
   await buck.click();
+  await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#calendar")).toContainText("Day 2");
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await selectTile(page, "D4");
   const notes = page.locator("#inspect");
@@ -45,23 +46,25 @@ test("bucking until dusk saves the work and yields both logs after the remaining
 test("clearing a stump takes five hours, split across days and through a save", async ({
   page,
 }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await editSave(page, (save) => {
     plotAt(save, "D4").timber = "Stump";
     standAt(save, "D4");
-    save.daylight = 100;
+    save.tent = { pitched: { x: 3, y: 4 }, campfire: { fuel: 1, lit: true } };
+    save.daylight = 102;
   });
   await expect(
     page.getByRole("button", { name: "Clear stump with spade · Work 1 h · 60 min", exact: true }),
   ).toBeVisible();
   await action(page, /^Clear stump with spade · Work until dusk · 100 min$/);
+  await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await selectTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText("Stump");
   await expect(page.locator("#inspect")).toContainText(
     "Clear stump with spade · 1:40/5:00 h worked",
   );
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await selectTile(page, "D4");
   await expect(page.locator("#inspect")).toContainText(
@@ -73,15 +76,15 @@ test("clearing a stump takes five hours, split across days and through a save", 
 });
 
 test("a save whose timber work would already be done is refused", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await editSave(page, (save) => {
     Object.assign(plotAt(save, "D4"), { timber: "Stump", worked: 300 });
   });
-  await expect(page.locator("#night")).toContainText("Your spring save could not be opened");
+  await expect(page.locator("#night")).toContainText("This campaign save could not be opened");
 });
 
 test("a cabin may stand beside a stump but not on it", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await walkTo(page, "J2");
   await fellTree(page);
   await action(page, /^Build menu/);
@@ -101,7 +104,7 @@ test("a cabin may stand beside a stump but not on it", async ({ page }) => {
 });
 
 test("an outbuilding may stand beside a stump but not on it", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await walkTo(page, "C4");
   await fellTree(page);
   await action(page, /^Build menu/);

@@ -1,17 +1,10 @@
 import { expect, test } from "@playwright/test";
-import {
-  openLegacyHarvest,
-  fellTree,
-  reserveOpen,
-  rewriteSave,
-  selectTile,
-  walkTo,
-} from "./controls";
+import { fellTree, reserveOpen, rewriteHomestead, selectTile, walkTo } from "./controls";
 
 test("action buttons show a verb, a minutes chip and detail while keeping their full names", async ({
   page,
 }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await selectTile(page, "D4");
   const walk = page.getByRole("button", { name: /^Walk here/ });
   await expect(walk).toHaveAccessibleName(/^Walk here · \d+ min$/);
@@ -38,7 +31,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
 });
 
 test("a disabled action says why without changing its accessible name", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   await walkTo(page, "K4");
   const build = page.getByRole("button", { name: /^Set footings and sills/ });
@@ -52,8 +45,8 @@ test("a disabled action says why without changing its accessible name", async ({
 });
 
 test("an action longer than the remaining daylight shows the shortfall", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
-  await rewriteSave(page, "harvest", (save) => {
+  await page.goto("/?rules=quick");
+  await rewriteHomestead(page, (save) => {
     save.daylight = 3;
   });
   await expect(page.locator("#clock")).toHaveText("0h 03m");

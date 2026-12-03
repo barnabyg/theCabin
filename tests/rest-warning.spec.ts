@@ -15,7 +15,7 @@ import {
 test("a cabin job asks before spending the walk home and can be cancelled or continued", async ({
   page,
 }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 2, lit: true } };
@@ -41,7 +41,7 @@ test("a cabin job asks before spending the walk home and can be cancelled or con
 });
 
 test("work until dusk leaves time to walk back to the tent with a load", async ({ page }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
@@ -67,7 +67,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
 test("work until dusk leaves time to reach any tile of a supplied cabin past a closer tent", async ({
   page,
 }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "H6");
     plotAt(home, "H6").timber = "Felled";
     home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
@@ -85,7 +85,7 @@ test("work until dusk leaves time to reach any tile of a supplied cabin past a c
 });
 
 test("a detour toward the cabin warns before spending the walk home", async ({ page }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "H6");
     home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
     home.daylight = 10;
@@ -97,7 +97,7 @@ test("a detour toward the cabin warns before spending the walk home", async ({ p
 });
 
 test("a fixed job warns when the walk home would spend the last minute", async ({ page }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
@@ -112,7 +112,7 @@ test("a fixed job warns when the walk home would spend the last minute", async (
 test("after felling and bucking, a right-click home leaves the choice to sleep", async ({
   page,
 }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "D4");
     Object.assign(plotAt(home, "G6").stock, { food: 1, water: 1 });
     home.load.firewood = 1;
@@ -130,7 +130,7 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
 });
 
 test("collecting a log checks the slower walk back before changing the load", async ({ page }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "H6");
     plotAt(home, "H6").stock.logs = 1;
     home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
@@ -146,7 +146,7 @@ test("collecting a log checks the slower walk back before changing the load", as
 test("bucking until dusk leaves the walk home and an hour to prepare a cold tent", async ({
   page,
 }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "D4");
     plotAt(home, "D4").timber = "Felled";
     home.tent = { pitched: at("G6") };
@@ -162,7 +162,7 @@ test("bucking until dusk leaves the walk home and an hour to prepare a cold tent
 
 test("a long autumn building order pauses with time to prepare a cold camp", async ({ page }) => {
   await pausedClock(page);
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0)];
     home.tent = { pitched: at("K6") };
@@ -181,7 +181,7 @@ test("repeat hauling pauses before loading and can be resumed for the evening", 
   page,
 }) => {
   await pausedClock(page);
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "H6");
     home.cabins = [cabinRecord(0, { delivered: { logs: 0, stone: 0 } })];
     plotAt(home, "H6").stock.logs = 1;

@@ -22,7 +22,7 @@ test("the homestead fills a 1280 × 720 window under a slim top bar", async ({ p
   expect(scroll).toEqual({ width: 1280, height: 720 });
   const bar = await bounds(page, ".topbar");
   expect(bar.height).toBeLessThan(80);
-  for (const id of ["#scenario-title", "#objective", "#clock", "#sun-arc"])
+  for (const id of ["#game-title", "#objective", "#clock", "#sun-arc"])
     await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
   const board = await bounds(page, ".board");
   expect(board.y).toBeCloseTo(bar.y + bar.height, 0);

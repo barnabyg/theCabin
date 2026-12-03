@@ -1,6 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   cabinRecord,
   clickTile,
@@ -21,7 +20,7 @@ test("finish a well after reopening with two of its four stone delivered", async
   let context = await launch();
   try {
     let page = context.pages()[0];
-    await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+    await page.goto("/?rules=quick");
     await action(page, /^Build menu/);
     await expect(page.getByRole("button", { name: "Well", exact: true })).toBeVisible();
     await chooseBuilding(page, "Well");
@@ -36,11 +35,11 @@ test("finish a well after reopening with two of its four stone delivered", async
     await walkTo(page, "H6");
     await action(page, /^Deliver to well/);
     await expect(page.getByRole("button", { name: /^Fill watering can at well/ })).toHaveCount(0);
-    await action(page, /^Save spring day/);
+    await action(page, /^Save First winter/);
     await context.close();
     context = await launch();
     page = context.pages()[0];
-    await page.goto("/?scenario=harvest&rules=quick");
+    await page.goto("/?rules=quick");
     await expect(page.locator("#inspect")).toContainText("Delivered · 2 stone");
     await expect(page.locator("#inspect")).toContainText("Outstanding · 2 stone");
     await walkTo(page, "F3");
@@ -63,7 +62,6 @@ test("a settler with a finished cabin and an exhausted clearing can haul forest 
 }) => {
   await startFromSave(
     page,
-    "harvest",
     (home) => {
       home.plots = home.plots.slice(0, 16 * 9);
       home.cabins = [cabinRecord(5)];
@@ -73,7 +71,7 @@ test("a settler with a finished cabin and an exhausted clearing can haul forest 
         plot.stock.stone = 0;
       }
     },
-    "/?scenario=harvest&rules=quick",
+    "/?rules=quick",
   );
   await expect.poll(() => objects(page)).toContain("K4 cabin south stage 5");
   await action(page, /^Build menu/);
@@ -85,7 +83,7 @@ test("a settler with a finished cabin and an exhausted clearing can haul forest 
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 stone");
   await action(page, /^Walk here · 19 min$/);
   await action(page, /^Pick up stone/);
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "Forest B2");
   await expect(page.locator("#load")).toContainText("2 stone");

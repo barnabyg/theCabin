@@ -1,6 +1,41 @@
+import { buildChoices, cardReason, type PlanKind, startBuildBar } from "./build-bar";
+import {
+  blockedSummary,
+  buildingMaterials,
+  type Cabin,
+  cabinMinutes,
+  cabinStageCount,
+  clearable,
+  doorwayOffset,
+  type Facing,
+  fixedObstruction,
+  footprintTiles,
+  nearestStorage,
+  obstructionAt,
+  obstructions,
+  placementOrigin,
+  planSize,
+  recipeFor,
+  siteCleared,
+  withinFootprint,
+} from "./cabin";
+import { nextCabinStep } from "./cabin-guide";
+import { clockTime, dateLabel, dateOf, daylightOn, timeOfDay, winterAlmanac } from "./calendar";
 import { renderCampTutorial } from "./camp-tutorial";
-import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
 import { openCampaign, renderCampaign } from "./campaign-panel";
+import { renderDaylight } from "./daylight";
+import { gardenNotes, gardenJobs } from "./garden";
+import { BuildStage, ClearArea, Haul, TimberWork, type WorkOrder, WorkUntilDone } from "./haul";
+import { clearing, plotIndex, plotTiles } from "./map-grid";
+import { road, trapline } from "./market";
+import type { Shelter } from "./night";
+import { buildingJobs, buildingNotes } from "./outbuilding";
+import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
+import { requestedRules } from "./rules";
+import { startScene3d } from "./scene3d";
+import { lookOf } from "./scene3d-look";
+import { seasonSounds } from "./season-sounds";
+import { singleTileBuildMenu } from "./build-menu";
 import {
   button,
   confirmDaylight,
@@ -11,121 +46,29 @@ import {
   setAction,
   showMessage,
 } from "./ui";
-import { gardenNotes, springJobs } from "./garden";
-import { buildingNotes, buildingJobs } from "./outbuilding";
-import { springBuildMenu } from "./spring-build";
-import { buildChoices, cardReason, startBuildBar, type PlanKind } from "./build-bar";
-import { openSavedHarvest, renderSpring, nextSpringDay } from "./spring-panel";
-import { harvestProgress, springDays } from "./spring";
-import { renderNight } from "./night-panel";
-import type { Shelter } from "./night";
-import { renderDaylight } from "./daylight";
-import {
-  clockTime,
-  dateLabel,
-  dateOf,
-  daylightOn,
-  harvestAlmanac,
-  marketAlmanac,
-  nightAlmanac,
-  sunrise,
-  sunset,
-  timeOfDay,
-  winterAlmanac,
-} from "./calendar";
-import {
-  BuildStage,
-  ClearArea,
-  Haul,
-  manualReturnSteps,
-  nearestShelter,
-  TimberWork,
-  WorkUntilDone,
-  type WorkOrder,
-} from "./haul";
-import { nextCabinStep } from "./cabin-guide";
-import {
-  type Cabin,
-  cabinStageCount,
-  doorwayOffset,
-  footprintTiles,
-  fixedObstruction,
-  withinFootprint,
-  planSize,
-  placementOrigin,
-  type Facing,
-  clearable,
-  nearestStorage,
-  siteCleared,
-  buildingMaterials,
-  cabinMinutes,
-  recipeFor,
-  blockedSummary,
-  obstructions,
-  obstructionAt,
-} from "./cabin";
-import { seasonSounds } from "./season-sounds";
-import { startScene3d } from "./scene3d";
-import { lookOf } from "./scene3d-look";
+import { gravel } from "./woodlot";
+import { hoursDone } from "./work";
 import {
   coordinate,
-  stockLabel,
-  streamBank,
   distance,
-  Homestead,
+  type Job,
   land,
+  type Point,
   packCapacity,
   quantity,
+  stockLabel,
+  streamBank,
   timberName,
   timberTask,
-  type Point,
-  type Job,
 } from "./world";
-import { clearing, plotIndex, plotTiles } from "./map-grid";
-import { gravel } from "./woodlot";
-import { requestedRules } from "./rules";
-import { hoursDone, workBeforeRest } from "./work";
-import { road, trapline } from "./market";
-import { openMarket, renderMarket } from "./market-panel";
-const params = new URLSearchParams(location.search);
-const scenario = params.get("scenario");
-const session = scenario === "harvest" ? openSavedHarvest() : undefined;
-const cabinTest = params.get("build") === "cabin";
-const makingCamp = scenario === "camp" || scenario === "night" || (!scenario && cabinTest);
-element("camp-link").hidden = makingCamp;
-const guidedCamp = makingCamp && !cabinTest;
-element("camp-tutorial").hidden = !guidedCamp;
-const market = openMarket();
-const winter = openCampaign(!makingCamp && !market && !session);
-const campaign = winter?.campaign;
-const trader = campaign?.market ?? market;
-const spring = campaign?.market.spring ?? session?.spring;
-const growingSeason = market?.spring ?? spring;
-const almanac = campaign
-  ? winterAlmanac
-  : market
-    ? marketAlmanac
-    : spring
-      ? harvestAlmanac
-      : nightAlmanac;
-const game = trader?.game ?? session?.game ?? freshHomestead();
-const buildOffered = !makingCamp || cabinTest;
-if (makingCamp) {
-  document.title = "The Cabin · Making camp";
-  element("scenario-title").textContent = "Making camp";
-  element("calendar").textContent = "TUTORIAL · ONE DAY";
-  element("objective").textContent =
-    "Pitch the tent, lay in firewood and keep the campfire burning until dawn.";
-  game.message = "Daybreak, 1 November. Make camp and lay in firewood before nightfall.";
-}
+
+const winter = openCampaign();
+const { campaign } = winter;
+const trader = campaign.market;
+const { game, spring } = trader;
+const almanac = winterAlmanac;
 const rules = requestedRules(location.search);
 if (rules) game.rules = rules;
-// A fresh clearing starts at sunrise on the scenario's first date.
-function freshHomestead() {
-  const fresh = new Homestead();
-  fresh.daylight = daylightOn(almanac, growingSeason?.day ?? 1);
-  return fresh;
-}
 const cabinControls = element("cabin-controls");
 const cabinNextElement = element("cabin-next");
 if (
@@ -141,15 +84,13 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
   select: selectFromScene,
   move: moveTo,
   claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
-  places: trader
-    ? [
-        { text: `TOWN ROAD · ${coordinate(road)}`, tile: road },
-        { text: "TRAPLINE", tile: trapline },
-      ]
-    : [],
+  places: [
+    { text: `TOWN ROAD · ${coordinate(road)}`, tile: road },
+    { text: "TRAPLINE", tile: trapline },
+  ],
 });
 const mapCamera = scene3d.camera;
-const buildKinds = buildChoices(!!spring, !!campaign);
+const buildKinds = buildChoices();
 const renderBuildBar = startBuildBar(element("build-bar"), scene3d.thumbnail, chooseBuilding);
 // Choosing a card enters placement for that building; choosing it again leaves.
 function chooseBuilding(kind: PlanKind) {
@@ -168,42 +109,27 @@ function leavePlacement() {
   element("build").focus();
 }
 let revealed = { ...game.position };
-// The sound toggle also mutes labour sounds, so every scenario shows it.
 const sound = seasonSounds();
-let haul: WorkOrder | undefined = winter?.haul ?? session?.haul;
+let haul: WorkOrder | undefined = winter.haul;
 let ticker: number | undefined;
-function scenarioEnded() {
-  return campaign?.ended ?? spring?.ended ?? false;
+function gameEnded() {
+  return campaign.ended;
 }
 function stopTimer() {
   window.clearInterval(ticker);
   ticker = undefined;
 }
-// Why a work order should stop before dark rather than sleep through tonight in `shelter`:
-// a scenario with no night to rest through, its last day, or a winter night that would cost a
-// ration or warmth. The order then stops with an evening to prepare.
 function workNightCheck(shelter: Shelter | undefined) {
-  if (!spring)
-    return market
-      ? "Evening · The work order stops an hour before sundown."
-      : "Evening · The work order stops an hour before dark. Make ready for the night.";
   if (spring.day >= spring.lastDay)
-    return "Last day · The work order stops an hour before dark. The scenario ends tonight.";
-  return campaign?.orderNightStop(shelter);
+    return "Last day · The work order stops an hour before dark. The game ends tonight.";
+  return campaign.orderNightStop(shelter);
 }
-// A work order at dusk, back at shelter, rests the night with the scenario's normal rest and
-// carries on at dawn, unless the new day's weather needs preparing for.
+// Resume at dawn unless the weather needs preparation.
 function endWorkDay(order: WorkUntilDone) {
   order.dusk = false;
-  if (!spring) {
-    order.paused = true;
-    game.message = `Dusk · The work order stops here. ${order.title} stays unfinished.`;
-    return;
-  }
-  if (campaign) campaign.rest();
-  else nextSpringDay(game, spring);
-  if (scenarioEnded()) return;
-  const dawn = campaign?.orderDawnStop();
+  campaign.rest();
+  if (gameEnded()) return;
+  const dawn = campaign.orderDawnStop();
   order.paused = !!dawn;
   game.message = dawn ?? `Morning · The work order carries on with ${order.title.toLowerCase()}.`;
 }
@@ -214,7 +140,6 @@ function advanceHaul() {
   if (!haul) return;
   if (
     !(haul instanceof WorkUntilDone) &&
-    campaign &&
     !(eveningOverride?.order === haul && eveningOverride.day === campaign.market.spring.day)
   ) {
     const job = haul.next(game);
@@ -261,20 +186,13 @@ function startHaul() {
   stopTimer();
   if (haul instanceof WorkUntilDone) {
     haul.nightCheck = workNightCheck;
-    haul.preparationMinutes = campaign?.orderPreparationMinutes.bind(campaign);
+    haul.preparationMinutes = campaign.orderPreparationMinutes.bind(campaign);
   }
   advanceHaul();
   if (haul && !haul.finished && !haul.paused) ticker = window.setInterval(advanceHaul, 320);
 }
 document.addEventListener("visibilitychange", () => {
-  if (
-    !document.hidden ||
-    (!spring && !(haul instanceof ClearArea) && !(haul instanceof WorkUntilDone)) ||
-    !haul ||
-    haul.finished ||
-    haul.paused
-  )
-    return;
+  if (!document.hidden || !haul || haul.finished || haul.paused) return;
   haul.paused = true;
   stopTimer();
   render();
@@ -286,7 +204,7 @@ const haulToggle = button(element("haul-controls"), "Pause haul", () => {
     stopTimer();
     render();
   } else {
-    if (campaign && eveningWarning === haul) {
+    if (eveningWarning === haul) {
       eveningOverride = { order: haul, day: campaign.market.spring.day };
       eveningWarning = undefined;
     }
@@ -325,7 +243,7 @@ function renderHaul() {
   const load = element("haul-load");
   element("haul-controls").hidden = haul.finished;
   load.textContent = `Pack · ${stockLabel(game.load)}`;
-  haulToggle.disabled = game.planning || !!trader?.inTown;
+  haulToggle.disabled = game.planning || trader.inTown;
   const noun = clearing ? "clearing" : work ? "work" : "haul";
   setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${noun}`, {
     reason: game.planning ? "Close the build menu first" : "Return from town first",
@@ -363,7 +281,7 @@ function previewTile(pointer: Point) {
   refreshPlan(true);
 }
 tiles.addEventListener("click", (event) => {
-  if (game.night || scenarioEnded() || trader?.inTown || (market && !game.daylight)) return;
+  if (gameEnded() || trader.inTown) return;
   const point = pointForTile(event.target);
   if (!point) return;
   if (game.planning) {
@@ -389,10 +307,8 @@ let hoveredPoint: Point | undefined;
 function walkOrdersAllowed() {
   return !(
     game.planning ||
-    game.night ||
-    scenarioEnded() ||
-    trader?.inTown ||
-    (market && !game.daylight) ||
+    gameEnded() ||
+    trader.inTown ||
     (haul && !haul.paused && !haul.finished)
   );
 }
@@ -457,7 +373,7 @@ function pointerLeft() {
   showPointerTip();
 }
 async function takeAction(job: Job) {
-  const warning = campaign?.restWarning(job);
+  const warning = campaign.restWarning(job);
   if (warning && !(await confirmDaylight(`${job.label} takes ${job.minutes} min.`, warning)))
     return false;
   game.commit(job);
@@ -465,10 +381,7 @@ async function takeAction(job: Job) {
 }
 
 function workDaylight() {
-  if (campaign) return campaign.workDaylight;
-  const shelter = nearestShelter(game, game.position);
-  if (!shelter) return game.daylight;
-  return workBeforeRest(game.daylight, manualReturnSteps(game.position, shelter) * game.pace);
+  return campaign.workDaylight;
 }
 
 // Every job the actions panel offers for the selected tile.
@@ -478,9 +391,13 @@ function tileJobs() {
     here = !distance(game.position, p);
   const budget = workDaylight();
   const jobs = game.jobs(budget);
-  if (here && growingSeason) jobs.push(...springJobs(game, growingSeason, market?.sowingOpen));
-  if (here && campaign) jobs.push(...drinkingPailJobs(game), ...storeDrinkingWater(game));
-  if (here && trader) jobs.push(...trader.jobs());
+  if (here)
+    jobs.push(
+      ...gardenJobs(game, spring),
+      ...drinkingPailJobs(game),
+      ...storeDrinkingWater(game),
+      ...trader.jobs(),
+    );
   if (here && plot.site && plot.site.kind !== "Garden")
     jobs.push(...buildingJobs(plot.site, game.load, budget));
   return jobs;
@@ -521,8 +438,8 @@ async function moveTo(p: Point) {
   render();
 }
 function siteName(p: Point) {
-  if (trader && !distance(p, road)) return "Town road";
-  if (trader && !distance(p, trapline)) return "Trapline";
+  if (!distance(p, road)) return "Town road";
+  if (!distance(p, trapline)) return "Trapline";
   return clearing(p) ? "Clearing" : "Forest floor";
 }
 element("build").onclick = () => {
@@ -531,7 +448,7 @@ element("build").onclick = () => {
     stopTimer();
   }
   game.planning = !game.planning;
-  // Reopen on the last building chosen, unless this scenario or the hour rules it out.
+  // Reopen on the last building chosen when it is available.
   if (game.planning && (!buildKinds.includes(game.planKind) || cardReason(game.planKind, game)))
     game.planKind = "Cabin";
   render();
@@ -544,10 +461,8 @@ function renderMenu() {
   if (!game.planning) return;
   menu.dataset.origin = coordinate(game.preview);
   menu.dataset.blocked = "";
-  if (spring) {
-    const place = springBuildMenu(menu, game, render, takeAction);
-    if (place) return place;
-  }
+  const place = singleTileBuildMenu(menu, game, render, takeAction);
+  if (place) return place;
   const h = document.createElement("h2");
   h.textContent = "Cabin & stone hearth";
   menu.append(h);
@@ -659,9 +574,8 @@ function renderCabinGuide() {
   guide.hidden =
     !cabin ||
     game.planning ||
-    !!game.night ||
-    scenarioEnded() ||
-    !!trader?.inTown ||
+    gameEnded() ||
+    trader.inTown ||
     !!(haul && !haul.finished) ||
     (cabin.complete && !cabin.contains(game.selected));
   if (!cabin || guide.hidden) return;
@@ -713,23 +627,14 @@ function renderCabinGuide() {
 // The top bar shows the date, the hour and the daylight left before the date's sunset. Night
 // watches run three hours each from sunset; the night panel then relabels the daylight line.
 function renderClock() {
-  const today = dateOf(almanac, growingSeason?.day ?? 1);
-  const night = game.night;
-  const hour = night
-    ? night.outcome === "dawn"
-      ? sunrise(today)
-      : sunset(today) + night.watch * 180
-    : timeOfDay(today, game.daylight);
+  const today = dateOf(almanac, spring.day);
+  const hour = timeOfDay(today, game.daylight);
   element("clock-date").textContent = dateLabel(today);
   element("time-of-day").textContent = clockTime(hour);
   element("time-of-day").dataset.minutes = String(((hour % 1440) + 1440) % 1440);
   element("clock").textContent =
     `${Math.floor(game.daylight / 60)}h ${String(game.daylight % 60).padStart(2, "0")}m`;
-  renderDaylight(
-    game.daylight,
-    daylightOn(almanac, growingSeason?.day ?? 1),
-    night?.outcome ? "dawn" : night || !game.daylight ? "dark" : "day",
-  );
+  renderDaylight(game.daylight, daylightOn(almanac, spring.day), !game.daylight ? "dark" : "day");
 }
 // Work orders that put in each day's work until a task is done: the next stage of an
 // unfinished cabin on a cleared site, and clearing a stump.
@@ -768,31 +673,17 @@ function render() {
     )
       haltHaul();
   }
-  if (!campaign && spring && spring.day <= springDays) {
-    const { well, stored } = harvestProgress(game);
-    spring.won = well && stored > 0;
-    if (spring.won) haltHaul();
-  }
-  if (!game.daylight && !market && !game.night && !scenarioEnded()) {
-    const order = haul instanceof WorkUntilDone ? haul : undefined;
+  if (!game.daylight && !gameEnded()) {
     restFromWork();
-    if (campaign) campaign.rest();
-    else if (spring) nextSpringDay(game, spring);
-    else {
-      game.beginNight();
-      // Making camp has no tomorrow, so an unfinished work order ends with the day.
-      if (order)
-        game.message = `Night has fallen. The work order stopped at dusk and ${order.title.toLowerCase()} stays unfinished.`;
-    }
+    campaign.rest();
     // A clearing order that ran to dusk keeps its place for the new day.
-    if (haul instanceof ClearArea && !haul.finished && !game.night && !scenarioEnded())
+    if (haul instanceof ClearArea && !haul.finished && !gameEnded())
       game.message = "Dusk paused the clearing. Choose Resume clearing to go on.";
   }
-  if (game.night || scenarioEnded()) haltHaul();
-  element("build").hidden = !buildOffered || !!market || !!game.night || scenarioEnded();
-  element("field-notes").hidden = !!game.night || scenarioEnded();
-  element("find-road").hidden =
-    !trader || trader.inTown || game.planning || !game.daylight || scenarioEnded();
+  if (gameEnded()) haltHaul();
+  element("build").hidden = gameEnded();
+  element("field-notes").hidden = gameEnded();
+  element("find-road").hidden = trader.inTown || game.planning || !game.daylight || gameEnded();
   element("storage-key").hidden = !game.storage;
   element("walk-controls").hidden = game.planning;
   element("placement-controls").hidden = !game.planning;
@@ -807,7 +698,7 @@ function render() {
   element("tile-title").dataset.tile = coordinate(p);
   const info = element("inspect");
   info.replaceChildren();
-  if (trader && !distance(p, road))
+  if (!distance(p, road))
     paragraph(
       info,
       distance(game.position, road)
@@ -816,16 +707,14 @@ function render() {
     );
   const atStorage = game.storage && !distance(p, game.storage);
   if (atStorage) paragraph(info, "Storage area");
-  if (spring && streamBank(p)) paragraph(info, "Stream bank · Fill a water container here.");
-  if (growingSeason && plot.site?.kind === "Garden") {
+  if (streamBank(p)) paragraph(info, "Stream bank · Fill a water container here.");
+  if (plot.site?.kind === "Garden") {
     paragraph(info, "Garden");
-    if (market && !market.sowingOpen && !plot.site.crop)
-      paragraph(info, "Too late to finish sowing before sundown.");
-    for (const note of gardenNotes(plot.site, growingSeason)) paragraph(info, note);
+    for (const note of gardenNotes(plot.site, spring)) paragraph(info, note);
   }
   const plan = game.cabins.find((c) => c.contains(p));
   if (plot.site && plot.site.kind !== "Garden")
-    for (const note of buildingNotes(plot.site, game.load, !!campaign)) paragraph(info, note);
+    for (const note of buildingNotes(plot.site, game.load)) paragraph(info, note);
   if (plan) {
     paragraph(info, plan.progress);
     // A realistic stage takes days, so its hours show from the start.
@@ -878,8 +767,6 @@ function render() {
   actions.replaceChildren();
   // The storage area takes cleared timber and stone from building sites.
   if (
-    buildOffered &&
-    !market &&
     !game.planning &&
     !plot.timber &&
     !plot.rawStone &&
@@ -895,7 +782,7 @@ function render() {
   }
   const jobs = tileJobs();
   // Provisioning is an explicit choice and does not change a tile's right-click action.
-  if (!steps && campaign && !campaign.market.inTown) {
+  if (!steps && !trader.inTown) {
     const forage = campaign.season === "Autumn" && forageForFood(game);
     if (forage) jobs.push(forage);
   }
@@ -935,36 +822,27 @@ function render() {
   element("load").textContent =
     `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
   renderClock();
-  if (campaign)
-    renderCampaign(
-      campaign,
-      haul,
-      render,
-      () => {
-        restFromWork();
-        campaign.rest();
-        render();
-      },
-      () => {
-        restFromWork();
-        const news = campaign.restWeek();
-        if (news) game.message = news;
-        render();
-      },
-    );
-  else if (market) renderMarket(market, render);
-  else if (spring)
-    renderSpring(game, spring, haul, () => {
+  renderCampaign(
+    campaign,
+    haul,
+    render,
+    () => {
       restFromWork();
-      nextSpringDay(game, spring);
+      campaign.rest();
       render();
-    });
-  else renderNight(game, render, haltHaul, !!haul && !haul.paused && !haul.finished);
-  if (guidedCamp) renderCampTutorial(game);
+    },
+    () => {
+      restFromWork();
+      const news = campaign.restWeek();
+      if (news) game.message = news;
+      render();
+    },
+  );
+  renderCampTutorial(campaign);
   showMessage(game.message);
   const selectedIndex = plotIndex(p);
   for (const [i, cell] of cells) cell.setAttribute("aria-pressed", String(i === selectedIndex));
-  if (campaign) sound(campaign);
+  sound(campaign);
   if (distance(revealed, game.position)) {
     revealed = { ...game.position };
     mapCamera.reveal(game.position);
@@ -1013,9 +891,8 @@ window.addEventListener("keydown", async (event) => {
     rotatePlan();
     return;
   }
-  if (trader?.inTown || (market && !game.daylight)) return;
-  if (game.night || scenarioEnded() || game.planning || (haul && !haul.paused && !haul.finished))
-    return;
+  if (trader.inTown) return;
+  if (gameEnded() || game.planning || (haul && !haul.paused && !haul.finished)) return;
   if (event.ctrlKey || event.altKey || event.metaKey) return;
   // WASD pans the camera, so only the arrow keys walk.
   const delta = directions[event.key];

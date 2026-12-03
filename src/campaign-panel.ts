@@ -30,20 +30,14 @@ function restart() {
   location.reload();
 }
 
-export function openCampaign(active: boolean) {
-  const link = element("winter-link");
+export function openCampaign() {
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(campaignKey);
   } catch {
     // The campaign is playable without storage.
   }
-  if (!active) {
-    if (saved) link.textContent = "Resume First winter";
-    return;
-  }
-  link.hidden = true;
-  document.body.classList.add("winter-campaign");
+
   element("seeds").hidden = element("seed-label").hidden = false;
   if (!saved) return { campaign: Campaign.start(), haul: undefined };
   try {
@@ -156,7 +150,7 @@ export function renderCampaign(
           `${campaign.rations.thirsty ? "Thirsty after a missed drink. Another missed drink forces retreat." : "No drinking water for tonight."} Fill the drinking pail at the stream or well and store it in a finished pantry before resting.`,
         );
     }
-    const sowBy = winterDay - 1 - spring.growing.crops.turnip.days;
+    const sowBy = campaign.lastTurnipSowingDay;
     if (spring.day <= sowBy)
       paragraph(
         guide,

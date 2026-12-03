@@ -1124,7 +1124,7 @@ function gardenBed(
 ) {
   const random = rng(seed);
   const soil = site.crop?.watered || site.crop?.moist ? 0x4b3524 : 0x6d4f33;
-  // Growth on First harvest's scale, so a 60-day autumn bed is drawn like a 2-day spring one.
+  // Scale the plant model by its progress towards harvest.
   const days = site.crop ? drawnDays(site.crop) : 0;
   // A raised bed of planks around tilled soil.
   mesh.box(soil, x - 0.4, z - 0.36, 0, 0.8, 0.72, 0.06);

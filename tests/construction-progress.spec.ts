@@ -1,6 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   clickTile,
   fellTree,
@@ -42,7 +41,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   // This test watches the animation, so it opts out of the suite's reduced motion.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await pausedClock(page);
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   const label = progress(page, "K4");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0/1 logs · 0/1 stone");
@@ -99,7 +98,7 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
 test("reduced motion builds each stage without the rise", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await pausedClock(page);
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await reserveOpen(page);
   await deliverLogs(page);
   await deliverStone(page);
@@ -110,7 +109,7 @@ test("reduced motion builds each stage without the rise", async ({ page }) => {
 });
 
 test("an east-facing cabin keeps its piles at its east doorway side", async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
   await hoverTile(page, "L5");
@@ -127,7 +126,7 @@ test("an east-facing cabin keeps its piles at its east doorway side", async ({ p
 test("a blueprint still to clear asks for clearing once its materials are in", async ({ page }) => {
   // Reserving starts the clearing on a timer; hold the clock so it waits for the pause.
   await pausedClock(page);
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   // E3 covers raw rock at F3 and a tree, so it needs clearing.
   await hoverTile(page, "F4");
@@ -147,7 +146,7 @@ test("an outbuilding site shows its delivered stone and rises when finished", as
   // This test watches the animation, so it opts out of the suite's reduced motion.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await pausedClock(page);
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=quick");
+  await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await action(page, /^Well$/);
   await selectTile(page, "H6");

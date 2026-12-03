@@ -8,7 +8,7 @@ import {
   type Plot,
   type Stock,
 } from "./world";
-import type { Spring } from "./spring";
+import type { GrowingSeason } from "./growing-season";
 
 export const sowingMinutes = 4;
 export interface CropRule {
@@ -18,23 +18,11 @@ export interface CropRule {
   /** Food portions the bed yields. */
   yield: number;
 }
-export const crops = {
-  turnip: { name: "Turnip", days: 2, yield: 2 },
-  squash: { name: "Squash", days: 4, yield: 6 },
-};
-export type Variety = keyof typeof crops;
-
-/**
- * How a scenario's crops grow. Without `moistDays` a crop grows one day for each day it is
- * watered, as in First harvest's few spring days. With it, a watering keeps the bed moist for
- * that many days and the crop grows every moist day, so a long season needs tending about once
- * a week rather than every day.
- */
+export type Variety = "turnip" | "squash";
 export interface Growing {
   crops: Record<Variety, CropRule>;
-  moistDays?: number;
+  moistDays: number;
 }
-export const springGrowing: Growing = { crops };
 /**
  * First winter's autumn garden. An early turnip sown in mid-October takes about 45 days, so a
  * bed sown in the campaign's first week can be lifted before 1 December, and a 2 m bed gives
@@ -59,19 +47,19 @@ export interface Garden {
   crop?: { variety: Variety; days: number; watered: boolean; moist?: number };
 }
 
-export function growGardens(plots: Plot[], growing: Growing = springGrowing) {
+function waterCrop(crop: NonNullable<Garden["crop"]>, growing: Growing) {
+  crop.watered = true;
+  crop.moist = growing.moistDays;
+}
+
+export function growGardens(plots: Plot[], growing: Growing) {
   for (const { site } of plots) {
     if (site?.kind !== "Garden") continue;
     const crop = site.crop;
     if (!crop) continue;
-    if (growing.moistDays) {
-      if (crop.moist && crop.days < growing.crops[crop.variety].days) crop.days++;
-      crop.moist = Math.max(0, (crop.moist ?? 0) - 1);
-      crop.watered = false;
-    } else if (crop.watered) {
-      crop.days++;
-      crop.watered = false;
-    }
+    if (crop.moist && crop.days < growing.crops[crop.variety].days) crop.days++;
+    crop.moist = Math.max(0, (crop.moist ?? 0) - 1);
+    crop.watered = false;
   }
 }
 
@@ -79,28 +67,22 @@ export function growGardens(plots: Plot[], growing: Growing = springGrowing) {
 export const cropReady = (crop: NonNullable<Garden["crop"]>, growing: Growing) =>
   crop.days >= growing.crops[crop.variety].days;
 
-/** A crop's growth on First harvest's scale of watered days, for drawing it. */
+/** Scale growth to the size used by the crop model. */
 export function drawnDays(crop: NonNullable<Garden["crop"]>) {
-  const growing = crop.moist === undefined ? springGrowing : autumnGrowing;
-  return (crop.days * crops[crop.variety].days) / growing.crops[crop.variety].days;
+  const matureSize = crop.variety === "turnip" ? 2 : 4;
+  return (crop.days * matureSize) / autumnGrowing.crops[crop.variety].days;
 }
 
-export function gardenNotes(garden: Garden, spring: Spring): string[] {
+export function gardenNotes(garden: Garden, spring: GrowingSeason): string[] {
   const { growing } = spring;
   const crop = garden.crop;
   if (!crop)
     return (Object.keys(growing.crops) as Variety[]).map((v) => {
       const rule = growing.crops[v];
-      const care = growing.moistDays
-        ? `${rule.days} growing days · 1 water keeps it moist ${growing.moistDays} days`
-        : `${rule.days} watered days · 1 water per day`;
+      const care = `${rule.days} growing days · 1 water keeps it moist ${growing.moistDays} days`;
       return `${rule.name} · ${spring.seeds[v]} seeds · ${care} · ${rule.yield} food`;
     });
   const rule = growing.crops[crop.variety];
-  if (!growing.moistDays)
-    return [
-      `${rule.name} · ${crop.days}/${rule.days} watered days · ${cropReady(crop, growing) ? "Ready to harvest" : crop.watered ? "Watered today" : "Needs 1 water"}`,
-    ];
   const moist = crop.moist ?? 0;
   const state = cropReady(crop, growing)
     ? "Ready to harvest"
@@ -125,7 +107,7 @@ export function drawWater(load: Stock, label: string): Job {
   };
 }
 
-export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): Job[] {
+export function gardenJobs(game: Homestead, spring: GrowingSeason): Job[] {
   const { growing } = spring;
   const plot = game.plot(game.position);
   const jobs: Job[] = [];
@@ -142,12 +124,11 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
       jobs.push({
         label: `Sow ${v}`,
         minutes: sowingMinutes,
-        enabled: sowingOpen && spring.seeds[v] > 0,
-        reason: sowingOpen ? `No ${v} seed` : "Sowing closed",
+        enabled: spring.seeds[v] > 0,
+        reason: `No ${v} seed`,
         run: () => {
           spring.seeds[v]--;
-          site.crop = { variety: v, days: 0, watered: false };
-          if (growing.moistDays) site.crop.moist = 0;
+          site.crop = { variety: v, days: 0, watered: false, moist: 0 };
         },
       });
   } else if (cropReady(crop, growing)) {
@@ -168,8 +149,7 @@ export function springJobs(game: Homestead, spring: Spring, sowingOpen = true): 
       reason: crop.watered ? "Watered today" : "Fill the watering can",
       run: () => {
         game.load.wateringCan--;
-        crop.watered = true;
-        if (growing.moistDays) crop.moist = growing.moistDays;
+        waterCrop(crop, growing);
       },
     });
   return jobs;

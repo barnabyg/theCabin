@@ -1,5 +1,5 @@
+import { rewriteHomestead } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
-import { action } from "./controls";
 
 // The 3D river (#75). Assertions read the water's state through the scene's test hook,
 // never pixels. Headless browsers use software WebGL, where the water only moves when
@@ -56,7 +56,7 @@ const shapes = (page: Page, xs: number[]) =>
   );
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/?scenario=camp");
+  await page.goto("/");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 });
 
@@ -80,6 +80,7 @@ test("the water moves on its own clock and stops asking for frames when switched
 test("the river greys in autumn rain and the cold spell and freezes in winter", async ({
   page,
 }) => {
+  await look(page, { season: "Summer", weather: "Clear" });
   expect(await water(page)).toMatchObject({ frozen: false, ice: 0, grey: 0 });
   await look(page, { season: "Autumn", weather: "Clear" });
   expect((await water(page)).grey).toBeGreaterThan(0);
@@ -105,7 +106,9 @@ test("the river greys in autumn rain and the cold spell and freezes in winter", 
 test("the water darkens with the evening light", async ({ page }) => {
   await expect.poll(async () => (await water(page)).frames).toBeGreaterThan(0);
   const day = (await water(page)).light;
-  await action(page, /^Wait for nightfall/);
+  await rewriteHomestead(page, (home) => {
+    home.daylight = 1;
+  });
   await expect
     .poll(async () => (await water(page)).light, { timeout: 15_000 })
     .toBeLessThan(day * 0.7);

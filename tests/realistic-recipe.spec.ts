@@ -1,19 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
-  openLegacyHarvest,
   action,
   cabinRecord,
   cabinStages,
   cabinVertexCount,
   chooseBuilding,
   editStoredSave,
+  editStoredHome,
   type Home,
   hoverTile,
   objects,
   plotAt,
   readSave,
   reserveOpen,
-  saves,
   selectTile,
   standAt,
   startFromSave,
@@ -29,7 +28,7 @@ const siteLabel = (page: Page, code: string) =>
   page.locator(`.scene-labels .site-progress[data-site="${code}"]`);
 
 test("each of the first two hours visibly advances the cabin footings", async ({ page }) => {
-  await startFromSave(page, "winter", (home) => {
+  await startFromSave(page, (home) => {
     standAt(home, "K4");
     home.cabins = [cabinRecord(0, { rules: "realistic", delivered: { logs: 4, stone: 6 } })];
   });
@@ -43,7 +42,7 @@ test("each of the first two hours visibly advances the cabin footings", async ({
     expect(await foundation()).toContain(`foundation pieces ${hour}`);
     await expect(page.locator("#cabin-instruction")).toContainText(`${22 - hour}:00 h`);
   }
-  await action(page, saves.winter.button);
+  await action(page, /^Save First winter/);
   await page.reload();
   expect(await foundation()).toContain("foundation pieces 2");
 });
@@ -58,7 +57,7 @@ for (const [stage, laterHours] of [
   test(`${cabinStages[stage]} adds visible geometry before completion and restores it on reload`, async ({
     page,
   }) => {
-    await startFromSave(page, "winter", (home) => {
+    await startFromSave(page, (home) => {
       standAt(home, "K4");
       home.cabins = [
         cabinRecord(stage, {
@@ -74,7 +73,7 @@ for (const [stage, laterHours] of [
     const started = await cabinVertexCount(page);
     expect(started).toBeGreaterThan(before);
     await expect(page.locator("#cabin-stage")).toContainText(`Stage ${stage + 1} of 5 · 1:00/`);
-    await action(page, saves.winter.button);
+    await action(page, /^Save First winter/);
     await page.reload();
     expect(await cabinVertexCount(page)).toBe(started);
     // Look at the exterior, then return to the same cutaway.
@@ -83,8 +82,8 @@ for (const [stage, laterHours] of [
     await walkTo(page, "K4");
     expect(await cabinVertexCount(page)).toBe(started);
     // Advance within this same stage and check both views again.
-    await action(page, saves.winter.button);
-    await editStoredSave(page, "winter", (save) => {
+    await action(page, /^Save First winter/);
+    await editStoredSave(page, (save) => {
       save.market.homestead.cabins[0].progress = laterHours * 60;
     });
     await page.reload();
@@ -94,10 +93,10 @@ for (const [stage, laterHours] of [
   });
 }
 
-/** Save the spring day, rewrite the save and reload the page at `url`. */
-async function editSave(page: Page, edit: (save: Home) => void, url = "/?scenario=harvest") {
-  await action(page, saves.harvest.button);
-  await editStoredSave(page, "harvest", edit);
+/** Save the campaign day, rewrite the save and reload the page at `url`. */
+async function editSave(page: Page, edit: (save: Home) => void, url = "/") {
+  await action(page, /^Save First winter/);
+  await editStoredHome(page, edit);
   await page.goto(url);
 }
 const pack = (logs: number, stone: number) => ({
@@ -110,7 +109,7 @@ const pack = (logs: number, stone: number) => ({
 });
 
 test("the build bar and cabin menu show the realistic recipe", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
+  await page.goto("/?rules=realistic");
   await action(page, /^Build menu/);
   await expect(card(page, "Cabin")).toContainText("Recipe · 40 logs, 20 stone · 267 h");
   await expect(card(page, "Cabin")).toContainText("In pack · logs 0/40 · stone 0/20");
@@ -127,7 +126,7 @@ test("the build bar and cabin menu show the realistic recipe", async ({ page }) 
 test("a realistic cabin takes deliveries, keeps stage hours across a rest and resumes realistic", async ({
   page,
 }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
+  await page.goto("/?rules=realistic");
   await reserveOpen(page);
   // Carry one log to the blueprint and deliver it.
   await editSave(page, (save) => {
@@ -146,7 +145,8 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
   // With the stage's materials in and half an hour of daylight left, work until dusk.
   await editSave(page, (save) => {
     save.cabins[0].delivered = { logs: 4, stone: 6 };
-    save.daylight = 30;
+    save.tent = { pitched: { x: 10, y: 5 }, campfire: { fuel: 1, lit: true } };
+    save.daylight = 33;
   });
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0:00/22:00 h");
   await expect(page.locator("#cabin-stage")).toHaveText("Cabin · Stage 1 of 5 · 0:00/22:00 h");
@@ -154,17 +154,18 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
     page.getByRole("button", { name: "Set footings and sills · Work 1 h · 60 min", exact: true }),
   ).toBeDisabled();
   await action(page, /^Set footings and sills · Work until dusk · 30 min$/);
+  await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0:30/22:00 h");
   await action(page, /^Set footings and sills · Work 1 h · 60 min$/);
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 1:30/22:00 h");
 
   // The save keeps the rules: the cabin, its hours and new buildings stay realistic.
-  await action(page, /^Save spring day/);
-  const save = await readSave(page, "harvest");
+  await action(page, /^Save First winter/);
+  const save = await readSave(page).then((save) => save.market.homestead);
   expect(save.rules).toBe("realistic");
   expect(save.cabins[0]).toMatchObject({ rules: "realistic", stage: 0, progress: 90 });
-  await page.goto("/?scenario=harvest");
+  await page.goto("/");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 1:30/22:00 h");
   await expect(page.locator("#inspect")).toContainText(
     "Set footings and sills · 1:30/22:00 h worked",
@@ -174,7 +175,7 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
 });
 
 test("a realistic well is built in hours of resumable work", async ({ page }) => {
-  await openLegacyHarvest(page, "/?scenario=harvest&rules=realistic");
+  await page.goto("/?rules=realistic");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
   await hoverTile(page, "H6");
@@ -190,7 +191,7 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
   await expect(page.locator("#inspect")).toContainText("Work · 0:00/33:00 h");
   await action(page, /^Build well · Work 1 h · 60 min$/);
   await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "1:00/33:00 h");
-  await action(page, /^Save spring day/);
+  await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#inspect")).toContainText("Work · 1:00/33:00 h");
   await expect(page.getByRole("button", { name: /^Fill watering can at well/ })).toHaveCount(0);
@@ -199,14 +200,14 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
 test("a cabin begun under the quick recipe stays quick under the realistic switch", async ({
   page,
 }) => {
-  await openLegacyHarvest(page);
+  await page.goto("/");
   await editSave(
     page,
     (save) => {
       standAt(save, "K4");
       save.cabins = [cabinRecord(1)];
     },
-    "/?scenario=harvest&rules=realistic",
+    "/?rules=realistic",
   );
   await expect(siteLabel(page, "K4")).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");
   await expect(page.locator("#inspect")).toContainText("Outstanding · 0 logs, 0 stone");

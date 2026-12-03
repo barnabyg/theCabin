@@ -1,78 +1,40 @@
+import type { Almanac } from "./calendar";
+import type { Growing } from "./garden";
 import type { WorkOrder } from "./haul";
-import { Cabin, cabinStageCount, recipe } from "./cabin";
-import { type Almanac, marketAlmanac } from "./calendar";
-import { type Growing, sowingMinutes } from "./garden";
-import { Spring } from "./spring";
-import { restoreSpring, snapshot } from "./spring-save";
-import { Homestead, loadedStepFor, distance, room, startSite, type Job } from "./world";
+import type { GrowingSeason } from "./growing-season";
+import { restoreHomestead, snapshot } from "./homestead-save";
+import { distance, type Homestead, type Job, loadedStepFor, room } from "./world";
 
-export const marketKey = "the-cabin.market-day";
 export const saleOffers = [
   { material: "food", price: 2 },
   { material: "fur", price: 3 },
 ] as const;
 type SaleOffer = (typeof saleOffers)[number];
 export const marketRules = {
-  reserve: 3,
   seedPrice: 3,
-  /** Turnip seed for Market day, and for First winter's autumn beds. */
-  seedStock: 2,
-  autumnSeedStock: 4,
+  seedStock: 4,
   foodPrice: 2,
   /** First winter's food: enough for its 21 winter nights, with a little to spare. */
   foodStock: 24,
   roadMinutes: 30,
   order: { firewood: 2, payment: 3 },
 };
-/**
- * Market day opens in the afternoon with six hours of daylight left, so the town round trip
- * (30 minutes empty, 60 loaded each way) still weighs on the day. Six hours is about the least
- * that fits the empty-purse route: felling, bucking and splitting one tree take 230 minutes,
- * and its shortest round leaves a quarter of an hour to spare.
- */
-export const marketDaylight = 360;
 export const trapline = { x: 8, y: 6 };
 export const road = { x: 15, y: 5 };
-export const pantry = { x: 5, y: 5 };
 
 export class Market {
-  coins = 1;
+  coins = 4;
   seedStock = marketRules.seedStock;
-  squashStock = 1;
-  foodStock?: number;
-  /**
-   * Whether the trapline was checked today, in a scenario of many days. A trapline holds one
-   * fur a day. Undefined on Market day, whose single day has no such limit.
-   */
-  trapChecked?: boolean;
+  squashStock = 0;
+  foodStock = marketRules.foodStock;
+  trapChecked = false;
   purchased = { food: 0, fur: 0 };
   inTown = false;
   order: "offered" | "accepted" | "paid" = "offered";
   constructor(
     readonly game: Homestead,
-    readonly spring: Spring,
+    readonly spring: GrowingSeason,
   ) {}
-
-  static start(penniless: boolean) {
-    const game = new Homestead();
-    const spring = new Spring();
-    spring.seeds = { turnip: 0, squash: 0 };
-    game.daylight = marketDaylight;
-    const cabin = new Cabin({ ...startSite });
-    cabin.delivered = { ...recipe };
-    cabin.stage = cabinStageCount;
-    game.cabins.push(cabin);
-    game.plot(pantry).site = { kind: "Pantry", complete: true, delivered: 2, stored: 4 };
-    game.plot(game.position).site = { kind: "Garden" };
-    game.plot({ x: 7, y: 5 }).site = { kind: "Well", complete: true, delivered: 4 };
-    const market = new Market(game, spring);
-    if (penniless) market.coins = 0;
-    return market;
-  }
-
-  get sowingOpen() {
-    return this.game.daylight > sowingMinutes;
-  }
 
   get roadMinutes() {
     return marketRules.roadMinutes * this.game.pace;
@@ -97,7 +59,7 @@ export class Market {
         reason: this.trapChecked ? "Trapline checked today" : "Pack full",
         run: () => {
           game.load.fur++;
-          if (this.trapChecked !== undefined) this.trapChecked = true;
+          this.trapChecked = true;
         },
       });
     const site = game.plot(game.position).site;
@@ -121,19 +83,6 @@ export class Market {
     this.game.load[material]--;
     this.purchased[material]++;
     this.coins += price;
-  }
-
-  get outcome() {
-    const site = this.game.plot(pantry).site;
-    const stored = site?.kind === "Pantry" ? site.stored : 0;
-    const sown = this.game.plots.some(({ site }) => site?.kind === "Garden" && site.crop);
-    const reasons: string[] = [];
-    if (!sown) reasons.push("The garden was still unsown at sundown.");
-    if (stored < marketRules.reserve)
-      reasons.push(
-        `The pantry held only ${stored} of the required ${marketRules.reserve} portions.`,
-      );
-    return reasons;
   }
 
   deliverFirewood() {
@@ -182,23 +131,11 @@ export class Market {
     };
   }
 
-  save() {
-    localStorage.setItem(marketKey, JSON.stringify(this.record()));
-  }
-
-  static resume(encoded: string) {
-    const { market } = Market.restore(JSON.parse(encoded));
-    // A save from the older sunrise start resumes no earlier than the afternoon start.
-    market.game.daylight = Math.min(market.game.daylight, marketDaylight);
-    market.game.message = "Market day resumed.";
-    return market;
-  }
-
   static restore(
-    data: ReturnType<Market["record"]> & { foodBought?: number },
-    lastDay?: number,
-    almanac: Almanac = marketAlmanac,
-    growing?: Growing,
+    data: ReturnType<Market["record"]>,
+    lastDay: number,
+    almanac: Almanac,
+    growing: Growing,
   ) {
     if (
       data.version !== 1 ||
@@ -207,11 +144,11 @@ export class Market {
       data.coins < 0 ||
       !Number.isSafeInteger(data.seedStock) ||
       data.seedStock < 0 ||
-      data.seedStock > Math.max(marketRules.seedStock, marketRules.autumnSeedStock) ||
-      (data.trapChecked !== undefined && typeof data.trapChecked !== "boolean")
+      data.seedStock > marketRules.seedStock ||
+      typeof data.trapChecked !== "boolean"
     )
       throw Error("Invalid market save");
-    const { game, spring, haul } = restoreSpring(data.homestead, lastDay, almanac, growing);
+    const { game, spring, haul } = restoreHomestead(data.homestead, lastDay, almanac, growing);
     const market = new Market(game, spring);
     market.coins = data.coins;
     market.seedStock = data.seedStock;
@@ -228,7 +165,7 @@ export class Market {
       market.foodStock = data.foodStock;
     }
     for (const { material } of saleOffers) {
-      const bought = data.purchased?.[material] ?? (material === "food" ? data.foodBought : 0) ?? 0;
+      const bought = data.purchased?.[material];
       if (!Number.isSafeInteger(bought) || bought < 0) throw Error("Invalid merchant stock");
       market.purchased[material] = bought;
     }

@@ -1,10 +1,10 @@
 import { autumnRainDay, finalDay, fuelOn, winterDay, type Campaign } from "./campaign";
 import { firewoodExposed } from "./firewood";
-import { burnFires, fireOf, isTent, nightFires, type Shelter, watchWarmth } from "./night";
+import { burnFires, fireOf, isTent, nightFires, type Shelter, staysWarm } from "./night";
 import { coordinate, distance, type Homestead } from "./world";
 
 /** Project the same burns and outdoor storage loss as rest, without spending the player's fuel. */
-function heatedNights(game: Homestead, shelter: Shelter, day: number, end: number) {
+export function heatedNights(game: Homestead, shelter: Shelter, day: number, end: number) {
   const fires = nightFires(game, shelter).map((fire) => fire && { lit: fire.lit, fuel: fire.fuel });
   const occupied = fires[0];
   if (!occupied?.lit) return 0;
@@ -41,7 +41,7 @@ export function campReadiness(campaign: Campaign) {
 
   const end = campaign.season === "Autumn" ? winterDay : finalDay + 1;
   const fuel = heatedNights(game, shelter, spring.day, end);
-  const warm = watchWarmth(shelter, campaign.season, true) >= 0;
+  const warm = staysWarm(shelter, campaign.season, true);
   const nights = warm ? Math.min(meals, drinks, fuel) : 0;
   const limits = [
     meals === nights && "meals",

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { startFromSave, cabinRecord, standAt } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
 import {
   cameraOf,
@@ -24,7 +24,7 @@ async function hold(page: Page, key: string, ms = 250) {
 const cabinAtK4 = async (page: Page) => (await objects(page)).find((o) => o.startsWith("K4 cabin"));
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/?build=cabin");
+  await page.goto("/?rules=quick");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
 });
 
@@ -45,10 +45,7 @@ test("draws the clearing in WebGL and keeps every tile button", async ({ page })
     expect.arrayContaining(["E5 rock 2", "F3 rock 4", "L7 gravel 4", "O7 gravel 4", "G6 settler"]),
   );
   // Old links that asked for the 3D view still open the same map.
-  await expect(page.getByRole("link", { name: "First winter" })).toHaveAttribute(
-    "href",
-    "?scenario=winter",
-  );
+  await expect(page.getByRole("navigation", { name: "Scenario" })).toHaveCount(0);
   await page.goto("/?view=3d");
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   expect(await objects(page)).toContain("G6 settler");
@@ -191,7 +188,7 @@ test("pointer picking stays aligned with the ground after the window resizes", a
   await expect(page.locator("#inspect")).toContainText("Blueprint");
   await selectTile(page, "D4");
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "D4");
-  await expect(page.locator("#clock")).toHaveText("10h 19m");
+  await expect(page.locator("#clock")).toHaveText("11h 08m");
 });
 
 test("the QHD clearing fills the window and keeps its controls in view", async ({ page }) => {
@@ -211,7 +208,13 @@ test("the QHD clearing fills the window and keeps its controls in view", async (
 });
 
 test("the cabin opens on entry and restores its roof on exit", async ({ page }) => {
-  await page.goto("/?scenario=market");
+  await startFromSave(
+    page,
+    (home) => {
+      home.cabins = [cabinRecord(5)];
+    },
+    "/?rules=quick",
+  );
   await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5");
   await walkTo(page, "K4");
   await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5, cutaway");
@@ -220,20 +223,20 @@ test("the cabin opens on entry and restores its roof on exit", async ({ page }) 
   await expect.poll(() => cabinAtK4(page)).toBe("K4 cabin south stage 5");
 });
 
-test.describe("a saved spring day", () => {
-  const value = readFileSync("tests/fixtures/v1-cabin-walls.json", "utf8");
-  test.use({
-    storageState: async ({ baseURL }, use) => {
-      if (!baseURL) throw Error("Browser tests require a game URL");
-      await use({
-        cookies: [],
-        origins: [{ origin: baseURL, localStorage: [{ name: "the-cabin.first-harvest", value }] }],
-      });
-    },
+test.describe("a saved campaign", () => {
+  test.beforeEach(async ({ page }) => {
+    await startFromSave(
+      page,
+      (home) => {
+        standAt(home, "K4");
+        home.cabins = [cabinRecord(2, { delivered: { logs: 4, stone: 0 } })];
+      },
+      "/?rules=quick",
+    );
   });
   test("shows its walled cabin and piles", async ({ page }) => {
-    await page.goto("/?scenario=harvest&rules=quick");
-    await expect(page.locator("#scenario-title")).toHaveText("First harvest");
+    await page.goto("/?rules=quick");
+    await expect(page.locator("#game-title")).toHaveText("First winter");
     // The settler stands inside the walls, so the cabin shows its cutaway. One delivered log
     // waits for the roof.
     await expect
