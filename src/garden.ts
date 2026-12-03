@@ -52,11 +52,12 @@ function waterCrop(crop: NonNullable<Garden["crop"]>, growing: Growing) {
   crop.moist = growing.moistDays;
 }
 
-export function growGardens(plots: Plot[], growing: Growing) {
+export function growGardens(plots: Plot[], growing: Growing, rain = false) {
   for (const { site } of plots) {
     if (site?.kind !== "Garden") continue;
     const crop = site.crop;
     if (!crop) continue;
+    if (rain) waterCrop(crop, growing);
     if (crop.moist && crop.days < growing.crops[crop.variety].days) crop.days++;
     crop.moist = Math.max(0, (crop.moist ?? 0) - 1);
     crop.watered = false;

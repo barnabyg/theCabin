@@ -93,6 +93,25 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
   }
 });
 
+test("overnight rain waters every planted bed once, including beds watered by hand", async ({
+  page,
+}) => {
+  await openWinter(page, ({ market }) => {
+    const home = market.homestead;
+    setDay(home, day.rain);
+    for (const [i, bed] of beds.entries())
+      plotAt(home, bed).site = {
+        kind: "Garden",
+        crop: { variety: "turnip", days: 10, watered: i === 2, moist: [0, 2, 7][i] },
+      };
+  });
+  await rest(page);
+  for (const bed of beds) {
+    await selectTile(page, bed);
+    await expect(page.locator("#inspect")).toContainText("Turnip · 11/45 growing days · Moist 6");
+  }
+});
+
 test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) => {
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
