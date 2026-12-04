@@ -17,7 +17,15 @@ interface Look {
     hills: string;
     leaves: string | null;
   };
-  light: { sky: string; sun: number; moon: number; stars: boolean };
+  light: {
+    sky: string;
+    sun: number;
+    moon: number;
+    stars: boolean;
+    fill: number;
+    shadowStrength: number;
+    shadowRadius: number;
+  };
 }
 const look = (page: Page) =>
   page.evaluate(() => (window as unknown as { __cabin3d: { look(): Look } }).__cabin3d.look());
@@ -66,6 +74,8 @@ test("each campaign season and weather dresses the scene differently", async ({ 
     expect(leafy.ground.leaves).not.toBeNull();
   }
   expect(rain.rain).toBe(true);
+  expect(rain.light.shadowStrength).toBeLessThan(autumn.light.shadowStrength);
+  expect(rain.light.shadowRadius).toBeGreaterThan(autumn.light.shadowRadius);
   expect(rain.ground.wet).toBeGreaterThan(0.5);
   for (const dry of [autumn, winter, cold, thaw]) expect(dry.rain).toBe(false);
   expect(winter.ground).toMatchObject({ snow: 1, tufts: false, leaves: null });
@@ -97,6 +107,9 @@ test("late dusk darkens the autumn scene", async ({ page }) => {
   await expect.poll(async () => (await look(page)).light.moon).toBeGreaterThan(0.3);
   const night = (await look(page)).light;
   expect(night.stars).toBe(true);
+  expect(night.fill).toBeGreaterThan(0);
+  expect(night.fill).toBeLessThan(day.light.fill);
+  expect(night.shadowStrength).toBeLessThan(day.light.shadowStrength / 10);
   expect(night.sun).toBeLessThan(day.light.sun / 10);
   expect(night.sky).not.toBe(day.light.sky);
 });

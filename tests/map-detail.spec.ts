@@ -87,7 +87,9 @@ test.describe("a saved cabin", () => {
       "/?rules=quick",
     );
   });
-  test("clears grass and wears the earth around the cabin", async ({ page }) => {
+  test("clears grass, wears earth and grounds the cabin and its delivered log", async ({
+    page,
+  }) => {
     await page.goto("/?rules=quick");
     await expect
       .poll(() => objects(page))
@@ -95,6 +97,19 @@ test.describe("a saved cabin", () => {
     const shown = await detail(page);
     // The cabin's six tiles and the trees and rocks keep their ground clear of tufts.
     expect(shown.hiddenTufts).toBeGreaterThan(30);
-    expect(shown.groundMap).toBe("1000x560");
+    expect(shown.groundMap).toBe("1600x896");
+    const contact = await page.evaluate(() => {
+      const { contactAt } = (
+        window as unknown as { __cabin3d: { contactAt(x: number, z: number): number } }
+      ).__cabin3d;
+      // The unused log lies across the south sill. Sample on and beyond its exposed end.
+      return {
+        foundation: contactAt(11, 4),
+        log: contactAt(11.84, 4.91),
+        bare: contactAt(11.4, 4.91),
+      };
+    });
+    expect(contact.foundation).toBeGreaterThan(150);
+    expect(contact.log).toBeGreaterThan(contact.bare);
   });
 });

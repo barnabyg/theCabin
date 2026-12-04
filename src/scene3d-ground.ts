@@ -1,6 +1,8 @@
 import { land, plotIndex, plotTiles } from "./map-grid";
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
+import { laidLogs } from "./log-layout";
+import { plans } from "./outbuilding";
 import { pileSpot } from "./cabin-layout";
 import { canvasTexture, seeded } from "./scene3d-common";
 import type { LookParams } from "./scene3d-look";
@@ -11,7 +13,7 @@ import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world"
 // buildings, soft contact shadows under objects, and grass tufts.
 
 /** World units the ground map covers, and its resolution in pixels per unit. */
-const area = { x: -42, z: -47, width: 100, depth: 56, scale: 10 };
+const area = { x: -42, z: -47, width: 100, depth: 56, scale: 16 };
 
 /** Periodic value noise in four independent channels, as raw data. */
 function noiseTexture(size: number) {
@@ -388,6 +390,22 @@ diffuseColor.rgb *= ground;`,
     map.fillRect(px(x), pz(z), w * area.scale, d * area.scale);
     map.filter = "none";
   }
+  // Tight contact beneath each bottom log survives overcast skies, night and
+  // software rendering. The higher layer never touches the soil.
+  function logContact(x: number, z: number, count: number, alongX = false) {
+    for (const log of laidLogs(x, z, count, alongX)) {
+      if (log.height) continue;
+      const r = log.radius;
+      softRect(
+        log.x - (alongX ? 0 : r),
+        log.z - (alongX ? r : 0),
+        alongX ? log.length : 2 * r,
+        alongX ? 2 * r : log.length,
+        0.05,
+        "rgba(0,255,0,.9)",
+      );
+    }
+  }
   stillCtx.globalCompositeOperation = "lighter";
   /** Contact shadows under the trees of the surrounding forest. */
   function setForest(trees: { x: number; z: number; w: number }[]) {
@@ -419,9 +437,13 @@ diffuseColor.rgb *= ground;`,
         p.timber,
         p.rawStone,
         p.stock,
-        p.site && [p.site.kind, "complete" in p.site && p.site.complete],
+        p.site && [
+          p.site.kind,
+          "complete" in p.site && p.site.complete,
+          "delivered" in p.site && p.site.delivered,
+        ],
       ]),
-      game.cabins.map((c) => [c.origin, c.facing, c.stage]),
+      game.cabins.map((c) => [c.origin, c.facing, c.stage, c.unused("logs")]),
     ]);
     if (!moved && state === painted) return false;
     painted = state;
@@ -442,13 +464,16 @@ diffuseColor.rgb *= ground;`,
       const { x, y } = cabin.origin;
       const { width, height } = cabin.size;
       for (const tile of footprintTiles(cabin.origin, cabin.size)) blocked[plotIndex(tile)] = 1;
+      const [lx, , lz] = pileSpot(cabin, "logs");
+      if (cabin.facing === "south") logContact(lx, lz, cabin.unused("logs"), true);
+      else logContact(lx - 0.15, lz - 0.16, cabin.unused("logs"));
       if (!cabin.stage) {
         softRect(x, y, width, height, 0.15, "rgba(255,0,0,.35)");
         continue;
       }
       softRect(x - 0.25, y - 0.25, width + 0.5, height + 0.5, 0.25, "rgba(255,0,0,.9)");
       softRect(x + 0.05, y + 0.05, width - 0.1, height - 0.1, 0.12, "rgba(0,255,0,.55)");
-      const [lx, , lz] = pileSpot(cabin, "logs");
+      softRect(x + 0.11, y + 0.11, width - 0.22, height - 0.22, 0.055, "rgba(0,255,0,.45)");
       shadow(ctx, lx, lz, 0.9, 0.7, "255,0,0");
       for (const tile of footprintTiles(cabin.origin, cabin.size)) tileWear[plotIndex(tile)] = 1;
     }
@@ -459,10 +484,12 @@ diffuseColor.rgb *= ground;`,
       if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, z, 0.32, 0.5);
       if (plot.timber === "Felled") shadow(ctx, x + 0.55, z - 0.07, 0.3, 0.4);
       if (plot.rawStone) shadow(ctx, x, z, plot.rawStone > 2 ? 0.5 : 0.4, 0.6);
-      if (plot.stock.logs || plot.stock.stone || plot.stock.firewood)
-        shadow(ctx, x, z + 0.1, 0.4, 0.45);
+      if (plot.stock.logs) logContact(x, z, plot.stock.logs);
+      if (plot.stock.stone || plot.stock.firewood) shadow(ctx, x, z + 0.1, 0.4, 0.45);
       const site = plot.site;
       if (site) {
+        if (site.kind !== "Garden" && !site.complete && plans[site.kind].material === "logs")
+          logContact(x - 0.04, z - 0.12, site.delivered);
         blocked[i] = 1;
         shadow(ctx, x, z, 0.62, site.kind === "Garden" ? 0.9 : 0.7, "255,0,0");
         if (site.kind !== "Garden" && site.complete) shadow(ctx, x, z, 0.55, 0.6);
@@ -519,6 +546,9 @@ diffuseColor.rgb *= ground;`,
     setForest,
     update,
     setLook,
+    /** Contact mask at a world point, for scene checks independent of the GPU. */
+    contactAt: (x: number, z: number) =>
+      map.getImageData(Math.floor(px(x)), Math.floor(pz(z)), 1, 1).data[1],
     /** The look the ground shows now, for tests. */
     look: () => ({
       snow: groundLook.snow.value,

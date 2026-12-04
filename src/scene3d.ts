@@ -62,11 +62,16 @@ export function startScene3d(
   canvas.setAttribute("aria-hidden", "true");
   // Without a GPU, antialiasing and the shadow pass make each frame take seconds.
   const software = softwareRendering();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
+  // Matched review views keep resolution, multisampling and scene detail fixed
+  // while switching the directional shadow pass on or off.
+  const lighting = new URLSearchParams(location.search).get("lighting");
+  const review = lighting === "full" || lighting === "contact";
+  const multisample = !software || review;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: multisample });
   terrain.append(canvas);
   // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
-  renderer.setPixelRatio(software ? 0.5 : Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = !software;
+  renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, 2) : 0.5);
+  renderer.shadowMap.enabled = review ? lighting === "full" : !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -78,8 +83,8 @@ export function startScene3d(
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
   const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
-  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
+  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software, light });
   const trees: TreeDetail = software ? "low" : "full";
   const world = startWorld3d(scene, game, terrain3d.ground, trees);
   let logStatus = "procedural";
@@ -430,6 +435,7 @@ export function startScene3d(
         rig.settle();
         moved();
       },
+      contactAt: terrain3d.ground.contactAt,
       objects: world.objects,
       logs: () => ({ status: logStatus, instances: world.logs() }),
       cabinVertexCount: world.cabinVertexCount,

@@ -14,16 +14,19 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  // Concentrate texels on the playable forest and clearing, with room for tall
+  // trees. A short depth range and small bias keep low logs attached to the ground.
   Object.assign(sun.shadow.camera, {
-    left: -26,
-    right: 26,
-    top: 26,
-    bottom: -26,
+    left: -20,
+    right: 20,
+    top: 20,
+    bottom: -20,
     near: 1,
-    far: 120,
+    far: 75,
   });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.00024;
+  sun.shadow.normalBias = 0.012;
   sun.target.position.set(COLS / 2, 0, LAND_ROWS / 2);
   // The moon stands high in the south-east and lights the clearing a cold blue at night.
   const moon = new THREE.DirectionalLight(0x9fb6e6, 0);
@@ -63,7 +66,8 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     tint = new THREE.Color(),
     evening = new THREE.Color(0xe7b48a),
     night = new THREE.Color(0x111a28),
-    coldSky = new THREE.Color(0xdbe8f5);
+    coldSky = new THREE.Color(0xdbe8f5),
+    nightFill = new THREE.Color(0x94aedc);
   let current: Light = lightAt(0, 0, "dawn");
   let last = "";
   /** Follow the clock: the sun crosses from east to west by the south, warming then dimming. */
@@ -86,11 +90,17 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     tint.setHex(params.sun);
     sun.color.setRGB(tint.r, tint.g * (1 - light.glow * 0.25), tint.b * (1 - light.glow * 0.5));
     sun.intensity = (1.2 + 1.3 * height) * params.sunScale * (1 - 0.97 * light.dusk);
-    moon.intensity = 0.55 * light.dusk;
-    hemisphere.intensity = (0.8 + 0.4 * height) * (1 - 0.72 * light.dusk);
+    // Cloud cover spreads and weakens direct shadows. At dusk let blue sky
+    // fill and moonlight take over without losing the outlines of shaded walls.
+    sun.shadow.radius = params.rain ? 3.5 : 1.8;
+    sun.shadow.intensity = (params.rain ? 0.45 : 0.92) * (1 - light.dusk);
+    moon.intensity = 0.67 * light.dusk;
+    hemisphere.intensity = THREE.MathUtils.lerp(1.14 + 0.22 * height, 0.76, light.dusk);
     hemisphere.color.setHex(0xdfeaff).lerp(coldSky, params.cold * 0.6);
-    hemisphere.color.lerp(night.clone().addScalar(0.15), light.dusk * 0.8);
-    hemisphere.groundColor.setHex(params.snow > 0.5 ? 0x8d949a : 0x4d5a35);
+    hemisphere.color.lerp(nightFill, light.dusk);
+    hemisphere.groundColor
+      .setHex(params.snow > 0.5 ? 0xb4bdc6 : 0x958365)
+      .lerp(nightFill, light.dusk * 0.55);
     noon.setHex(params.sky);
     sky
       .copy(noon)
@@ -119,6 +129,9 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
       sky: `#${sky.getHexString()}`,
       sun: Number(sun.intensity.toFixed(3)),
       moon: Number(moon.intensity.toFixed(3)),
+      fill: hemisphere.intensity,
+      shadowStrength: sun.shadow.intensity,
+      shadowRadius: sun.shadow.radius,
       stars: stars.visible,
       glow: Number(current.glow.toFixed(3)),
       dusk: Number(current.dusk.toFixed(3)),

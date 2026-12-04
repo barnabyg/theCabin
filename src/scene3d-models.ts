@@ -4,6 +4,7 @@ import { Mesh, type Vertex } from "./mesh";
 import { cabinPlace, pileSpot } from "./cabin-layout";
 import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
+import { laidLogs } from "./log-layout";
 import { plans } from "./outbuilding";
 import { drawnDays } from "./garden";
 import type { Plot } from "./world";
@@ -101,6 +102,7 @@ export const needleMaterial = new THREE.MeshLambertMaterial({
   side: THREE.DoubleSide,
   map: foliageAtlas(),
   alphaTest: 0.42,
+  alphaToCoverage: true,
 });
 needleMaterial.onBeforeCompile = wearLook;
 /** The materials for a model's geometry: its faces, then any foliage cards. */
@@ -182,15 +184,8 @@ export function logPile3d(
   seed: number,
   alongX = false,
 ) {
-  for (let j = 0; j < Math.min(6, count); j++) {
-    // The top tier rests between the two logs of each pair below it.
-    const top = j >= 4;
-    const across = top ? 0.155 : 0.09 + (j % 2) * 0.13,
-      along = 0.05 + Math.floor((top ? (j - 4) * 2 : j) / 2) * 0.18,
-      base = floor + (top ? 0.1 : 0);
-    if (alongX) log3d(mesh, x + along - 0.16, z + across - 0.15, base, 0.32, 0.06, true, seed + j);
-    else log3d(mesh, x + across, z + along, base, 0.32, 0.06, false, seed + j);
-  }
+  for (const [j, log] of laidLogs(x, z, count, alongX).entries())
+    log3d(mesh, log.x, log.z, floor + log.height, log.length, log.radius, alongX, seed + j);
 }
 
 /** Split firewood: quarter rounds with pale split faces and a bark back. */
