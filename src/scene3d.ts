@@ -1,3 +1,4 @@
+import { DistanceDetail } from "./scene3d-distance";
 import { graphicsControl, presets } from "./graphics";
 import { woodland } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
@@ -88,7 +89,8 @@ export function startScene3d(
   const rig = new CameraRig(camera);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
-  const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
+  const detail = new DistanceDetail();
+  const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full", detail);
   const light = startLight(scene, plainLook);
   // The sun's shadow camera is fixed in world space. Orbiting the sample
   // can reuse the same map until the light or a shadow caster changes.
@@ -115,7 +117,7 @@ export function startScene3d(
     atlas.anisotropy = Math.min(4, anisotropy);
   }
   const exterior = atlas && previewCabin(atlas);
-  const world = startWorld3d(scene, game, terrain3d.ground, trees, exterior, preview);
+  const world = startWorld3d(scene, game, terrain3d.ground, detail, exterior, preview);
   const trap = input.places?.find((place) => place.furReady);
   const display = atlas && previewTrapline(atlas);
   if (display && trap) {
@@ -137,7 +139,7 @@ export function startScene3d(
         invalidate();
       },
       woodland: async () => {
-        const sample = await woodland(anisotropy);
+        const sample = await woodland(anisotropy, detail);
         scene.add(sample.ground);
         terrain3d.ground.setWoodland(sample.moss, sample.gravel);
         world.setSampleTree(sample.tree);
@@ -214,6 +216,7 @@ export function startScene3d(
     // Without a GPU each frame costs tens of milliseconds, so while things move draw at
     // most ten frames a second; the last frame of a movement is always drawn.
     if (!(software && moving && now - drawn < 100)) {
+      if (detail.update(camera)) light.sun.shadow.needsUpdate = true;
       renderer.render(scene, camera);
       labels.place(camera, canvas.clientWidth, canvas.clientHeight);
       drawn = now;
@@ -252,6 +255,7 @@ export function startScene3d(
     (quality) => {
       const preset = presets[review ? "Ultra" : quality];
       terrain3d.ground.setQuality(preset.surface, preset.density);
+      detail.range = preset.range;
       weather.setCount(preset.rain);
       renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, preset.pixels) : 0.5);
       const size = review ? 2048 : Math.min(preset.shadow, software ? 1024 : limit);
@@ -502,7 +506,12 @@ export function startScene3d(
   // A small hook for browser tests.
   Object.assign(window, {
     __cabin3d: {
-      resources: () => ({ ...renderer.info.memory }),
+      distant: world.distant,
+      resources: () => ({
+        ...renderer.info.memory,
+        triangles: renderer.info.render.triangles,
+        calls: renderer.info.render.calls,
+      }),
       screenAt,
       /** Client coordinates of a tile's centre, such as "I9". */
       screenOf(code: string) {

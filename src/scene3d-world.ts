@@ -1,3 +1,4 @@
+import type { DistanceDetail } from "./scene3d-distance";
 import { plotTiles } from "./map-grid";
 import { stackedLogs } from "./log-layout";
 import * as THREE from "three";
@@ -18,7 +19,8 @@ import {
   rock3d,
   settlerRig,
   tent3d,
-  type TreeDetail,
+  logPile3d,
+  log3d,
 } from "./scene3d-models";
 import { Mesh } from "./mesh";
 import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
@@ -50,6 +52,7 @@ interface Built {
   signature: string;
   object: THREE.Object3D;
   geometry?: THREE.BufferGeometry;
+  levels?: { far: THREE.Mesh; dispose: () => void };
 }
 /** What a plot shows, in words. A change rebuilds its mesh; tests read it too. */
 function plotSignature(plot: Plot) {
@@ -127,9 +130,8 @@ interface GroundState {
 export function startWorld3d(
   scene: THREE.Scene,
   game: Homestead,
-  ground?: GroundState,
-  /** Software WebGL draws the clearing's pines lighter, as it does the forest. */
-  trees: TreeDetail = "full",
+  ground: GroundState,
+  distanceDetail: DistanceDetail,
   sampleExterior?: THREE.Mesh,
   faceCamera = false,
 ) {
@@ -144,6 +146,7 @@ export function startWorld3d(
     if (old) {
       pickables.remove(old.object);
       old.geometry?.dispose();
+      old.levels?.dispose();
     }
     if (built) {
       store.set(key, built);
@@ -157,25 +160,70 @@ export function startWorld3d(
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
-    const meshes = [plotModel3d(plot, x, z, raised, i + 1, !logModel)];
-    const oak = plot.timber === "Tree" ? sampleTree?.(plotTiles[i]) : undefined;
-    if (plot.timber === "Tree" && !oak) meshes.push(pine3d(x, z + 0.22, i, trees));
+    const tile = plotTiles[i];
+    const meshes = [plotModel3d(plot, x, z, raised, i + 1, false)];
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
-    const body = detailed(geometry);
-    group.add(body);
+    if (geometry.attributes.position.count) group.add(detailed(geometry));
+    const oak = plot.timber === "Tree" ? sampleTree?.(tile) : undefined;
     if (oak) group.add(oak);
-    if (logModel && plot.stock.logs)
-      stackLogs(group, logModel, plotTiles[i], raised, plot.stock.logs);
-    // Trees select their own tile wherever the crown hangs.
-    if (plot.timber === "Tree") body.userData.tile = { x: x - 0.5, y: z - 0.5 };
+    const pine = plot.timber === "Tree" && !oak;
+    let levels: Built["levels"];
+    if (pine || plot.stock.logs) {
+      const near = new THREE.Group();
+      function model(distant: boolean) {
+        const logs = new Mesh();
+        if (logModel && distant) {
+          // Match the imported stack layout, including its third tier and contact marks.
+          for (const billet of stackedLogs(x, z, plot.stock.logs))
+            log3d(
+              logs,
+              billet.x,
+              billet.z - 0.16,
+              raised + billet.height,
+              0.32,
+              0.06,
+              false,
+              i,
+              "plain",
+            );
+        } else if (!logModel)
+          logPile3d(logs, x, z, raised, plot.stock.logs, (i + 1) * 13, false, distant);
+        const parts = [logs];
+        if (pine) parts.push(pine3d(x, z + 0.22, i, distant ? "low" : "full"));
+        const mesh = detailed(geometryOf(parts));
+        mesh.userData.tile = tile;
+        return mesh;
+      }
+      const close = model(false),
+        far = model(true);
+      if (close.geometry.attributes.position.count) near.add(close);
+      if (logModel && plot.stock.logs) stackLogs(near, logModel, tile, raised, plot.stock.logs);
+      far.visible = false;
+      group.add(near, far);
+      const untrack = distanceDetail.track(
+        new THREE.Vector3(x, pine ? 0.6 : raised, z),
+        (distant) => {
+          near.visible = !distant;
+          far.visible = distant;
+        },
+      );
+      levels = {
+        far,
+        dispose() {
+          untrack();
+          close.geometry.dispose();
+          far.geometry.dispose();
+        },
+      };
+    }
     const site = plot.site;
     if (site && site.kind !== "Garden" && !site.complete)
       group.add(
         groundMark(x - 0.4, z - 0.38, 0.8, 0.76, marks.blueprintFill, marks.blueprintEdge, 0.04),
       );
-    return { signature, object: group, geometry };
+    return { signature, object: group, geometry, levels };
   }
 
   function buildCabin(cabin: Cabin, inside: boolean, signature: string): Built {
@@ -315,7 +363,7 @@ export function startWorld3d(
 
     noticeWork();
     rig.carry(carriedItem());
-    ground?.update(game, !!logModel);
+    ground.update(game, !!logModel);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
     if (!placed) {
@@ -430,6 +478,10 @@ export function startWorld3d(
       for (const [i, built] of plots) if (game.plots[i].stock.logs) built.signature = "";
       sync();
     },
+    distant: () =>
+      [...plots]
+        .filter(([, built]) => built.levels?.far.visible)
+        .map(([i]) => coordinate(plotTiles[i])),
     plotObject: (index: number) => plots.get(index)?.object,
     cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,
     cabinVertexCount: (index: number) =>

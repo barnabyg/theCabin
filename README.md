@@ -217,3 +217,5 @@ Software rendering retains half resolution and caps directional shadows at 1024.
 Reload to check the browser remembers your choice independently of saved games.
 Without a valid preference, software and limited devices start on Medium, others
 on High. The lighting comparison URLs keep fixed review settings.
+
+See the [distance detail review](docs/distance-detail.md) for zoom thresholds, measurements and a selection check.

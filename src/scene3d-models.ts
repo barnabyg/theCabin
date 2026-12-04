@@ -142,10 +142,10 @@ export function log3d(
   radius: number,
   alongX: boolean,
   seed: number,
-  ends: [boolean, boolean] = [true, true],
+  ends: [boolean, boolean] | "plain" = [true, true],
   bark = 0x7f5d3f,
 ) {
-  const sides = 9;
+  const sides = ends === "plain" ? 6 : 9;
   const random = rng(seed);
   const wobble = Array.from({ length: sides }, () => 0.9 + 0.18 * random());
   const ring = (offset: number, scale: number) =>
@@ -163,6 +163,11 @@ export function log3d(
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
     mesh.face(shade(bark, 0.74 + 0.42 * random()), [start[i], start[j], end[j], end[i]]);
+  }
+  if (ends === "plain") {
+    mesh.face(0xcf9f66, start);
+    mesh.face(0xcf9f66, end);
+    return;
   }
   const axis: Vertex = alongX ? [1, 0, 0] : [0, 0, 1];
   const centre = (offset: number): Vertex =>
@@ -184,9 +189,20 @@ export function logPile3d(
   count: number,
   seed: number,
   alongX = false,
+  distant = false,
 ) {
   for (const [j, log] of laidLogs(x, z, count, alongX).entries())
-    log3d(mesh, log.x, log.z, floor + log.height, log.length, log.radius, alongX, seed + j);
+    log3d(
+      mesh,
+      log.x,
+      log.z,
+      floor + log.height,
+      log.length,
+      log.radius,
+      alongX,
+      seed + j,
+      distant ? "plain" : undefined,
+    );
 }
 
 /** Split firewood: quarter rounds with pale split faces and a bark back. */
@@ -536,7 +552,7 @@ export function pine3d(x: number, z: number, variation: number, detail: TreeDeta
   for (let tier = 0; tier < tiers; tier++) {
     const t = tier / (tiers - 1);
     const base = (0.24 + t * 0.78 + (random() - 0.5) * 0.03) * size;
-    const rise = (full ? 0.26 - t * 0.08 : 0.44 - t * 0.14) * size;
+    const rise = (full ? 0.26 - t * 0.08 : 0.44 - t * 0.23) * size;
     const apex: Vertex = [x, base + rise, z];
     top = Math.max(top, apex[1]);
     const radius = (0.5 - t * 0.36) * (0.92 + random() * 0.16) * size;
