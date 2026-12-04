@@ -49,3 +49,47 @@ the animation frame and a synchronising pixel read. These software timings
 depend on host load. Measure again on target hardware before setting budgets.
 At noon the full view showed the wall shadow crossing the floorboards. At
 late dusk the two views converged and the log ends remained distinguishable.
+
+## Atmosphere and reflections
+
+From the repository root with Node.js 24.13 or later, run
+
+```powershell
+npm.cmd run play
+```
+
+Open [Sunrise](http://127.0.0.1:43187/?prototype=art&time=sunrise&shot=Overview).
+Use the ordinary preview URL here because the lighting comparison override
+holds enhanced settings fixed. Hide the panels and compare **Sunrise**, **Noon**
+and **Dusk** on Medium and High. Each time link resets the disposable preview
+and retains the chosen viewpoint. Check the river label in Overview, the shaded
+doorway in Cabin and reflections at a low angle in Bank. Zoom out until the
+distant forest fades. The working plots and labels should remain clear.
+
+At sunrise the low eastern light warms wood and haze. Noon has a higher,
+more neutral sun. At dusk the western light falls away, cool fill and slightly
+higher filmic exposure retain the roof and doorway silhouette. The fog range
+follows zoom beyond 14 tiles. Map labels remain in the HTML overlay.
+
+High and Ultra sample the ground contact mask around each point to reduce
+indirect light near obstructions. A generated 256 × 128 woodland panorama
+provides rough surface illumination and a darker reflected horizon on water.
+It approximates the surrounding woods and cannot mirror individual buildings
+or moving characters. Three.js filters it once and the scene rotates it with
+the sun. Medium keeps single-sample contact shading, hemisphere fill and sky
+reflections. Devices without floating-point render targets also skip the panorama.
+
+The Windows Chromium software review at 1440 × 980 covered all 18 combinations
+of those times, presets and views. The doorway stayed distinguishable in the
+darkest view, the bank reflected less bright sky at grazing angles on High,
+and the river and town labels retained their dark backing. Exposure was 1.10,
+1.02 and 1.21 respectively. Hardware GPU frame rates remain unverified.
+
+With Playwright Chromium installed, reproduce the captures under `.playwright/`
+from the repository root.
+
+```powershell
+$env:CABIN_ATMOSPHERE_REVIEW = '1'
+try { npm.cmd test -- atmosphere.spec.ts -g capture --workers=1 }
+finally { Remove-Item Env:CABIN_ATMOSPHERE_REVIEW }
+```

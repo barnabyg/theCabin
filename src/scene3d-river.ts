@@ -625,5 +625,13 @@ export function startRiver(
       options.invalidate();
     },
   };
-  return { animate, setLook, hook };
+  return {
+    setEnvironment(map: THREE.Texture | null) {
+      uniforms.panorama.value = map;
+      uniforms.reflectWoodland.value = !!map;
+    },
+    animate,
+    setLook,
+    hook,
+  };
 }

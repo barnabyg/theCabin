@@ -12,7 +12,7 @@ Both review modes start a disposable First winter. Neither reads, writes nor dis
 
 ## Review at issue #158
 
-1. Start in **Clearing**. Choose **View original** and **View prototype** to compare the same preset with the same camera and lighting system. This compares models in the current renderer. Use **Dusk** to check shade and visibility. Hide the side panels for more room.
+1. Start in **Clearing**. Choose **View original** and **View prototype** to compare the same preset with the same camera and lighting system. This compares models in the current renderer. Use **Sunrise**, **Noon** and **Dusk** to check shade and visibility. See the [atmosphere review](lighting-review.md#atmosphere-and-reflections) for matched views and fallback checks. Hide the side panels for more room.
 2. Choose **Cabin**, **Settler**, **Logs** and **Fur**. Inspect grain, roof courses, clothing, scale and the draped hide. Wheel over a surface to magnify it. Turn with Q/E and tilt with R/F. Selecting another preset recentres the view. Home returns to the wide game camera.
 3. Inspect **Woodland** and **Bank** from both sides. Check that trees, ground cover and the water's edge meet naturally. **Overview** shows the sample in its wider surroundings. Toggle **Map labels** for navigation.
 4. From the starting plot walk one tile south to N12 and collect the fur. The rack should empty and the pack should contain one fur. Walk north again, then enter the cabin at N10 to see the existing cutaway. Leave to restore the detailed exterior.

@@ -24,6 +24,10 @@ export function previewControls(terrain: HTMLElement, rig: CameraRig, moved: () 
   if (requested && Object.hasOwn(views, requested)) select.value = requested;
   const compare = document.createElement("a");
   compare.textContent = detailedPreview ? "View original" : "View prototype";
+  const sunrise = document.createElement("a"),
+    noon = document.createElement("a");
+  sunrise.textContent = "Sunrise";
+  noon.textContent = "Noon";
   const time = document.createElement("a");
   const dusk = url.searchParams.get("time") === "dusk";
   time.textContent = dusk ? "Daylight" : "Dusk";
@@ -46,9 +50,21 @@ export function previewControls(terrain: HTMLElement, rig: CameraRig, moved: () 
     const lighting = new URL(url);
     lighting.searchParams.set("time", dusk ? "day" : "dusk");
     time.href = lighting.href;
+    lighting.searchParams.set("time", "sunrise");
+    sunrise.href = lighting.href;
+    lighting.searchParams.set("time", "noon");
+    noon.href = lighting.href;
   };
   select.onchange = show;
-  bar.append(detailedPreview ? "Art preview " : "Original models ", select, compare, time, labels);
+  bar.append(
+    detailedPreview ? "Art preview " : "Original models ",
+    select,
+    compare,
+    sunrise,
+    noon,
+    time,
+    labels,
+  );
   document.querySelector(".topbar .location")?.replaceWith(bar);
   show();
 }

@@ -217,6 +217,7 @@ export function startScene3d(
     // most ten frames a second; the last frame of a movement is always drawn.
     if (!(software && moving && now - drawn < 100)) {
       if (detail.update(camera)) light.sun.shadow.needsUpdate = true;
+      renderer.toneMappingExposure = light.atmosphere(rig.view.distance);
       renderer.render(scene, camera);
       labels.place(camera, canvas.clientWidth, canvas.clientHeight);
       drawn = now;
@@ -254,7 +255,12 @@ export function startScene3d(
     software || limit < 4096 || navigator.hardwareConcurrency <= 4 ? "Medium" : "High",
     (quality) => {
       const preset = presets[review ? "Ultra" : quality];
-      terrain3d.ground.setQuality(preset.surface, preset.density);
+      const enhanced = review || quality !== "Medium";
+      const canFilter =
+        renderer.extensions.has("EXT_color_buffer_float") ||
+        renderer.extensions.has("EXT_color_buffer_half_float");
+      river.setEnvironment(light.setEnvironment(enhanced && canFilter));
+      terrain3d.ground.setQuality(preset.surface, preset.density, enhanced);
       detail.range = preset.range;
       weather.setCount(preset.rain);
       renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, preset.pixels) : 0.5);

@@ -1,3 +1,4 @@
+import { clearingEnvironment } from "./scene3d-environment";
 import * as THREE from "three";
 import { type Light, light as lightAt } from "./daylight";
 import { seeded } from "./scene3d-common";
@@ -6,6 +7,8 @@ import { COLS, LAND_ROWS } from "./world";
 
 // --- Light -------------------------------------------------------------------------------
 export function startLight(scene: THREE.Scene, look: SceneLook) {
+  let panorama: THREE.DataTexture | undefined;
+  let exposure = 1;
   const sky = new THREE.Color(0xb9d3e3);
   scene.background = sky;
   const fog = new THREE.Fog(sky, 40, 110);
@@ -79,6 +82,8 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     // The working day starts after sunrise and ends before sunset.
     const azimuth = Math.PI * (0.12 + 0.76 * light.progress);
     const height = Math.sin(azimuth);
+    const dawn = 1 - THREE.MathUtils.smoothstep(light.progress, 0, 0.25);
+    const warmth = Math.max(light.glow, 0.85 * dawn) * (params.rain ? 0.35 : 1);
     const elevation = Math.max(0.12, height * 1.05);
     const centre = sun.target.position;
     sun.position.set(
@@ -88,14 +93,14 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     );
     // The season tints the sun; the evening warms it and night puts it out.
     tint.setHex(params.sun);
-    sun.color.setRGB(tint.r, tint.g * (1 - light.glow * 0.25), tint.b * (1 - light.glow * 0.5));
+    sun.color.setRGB(tint.r, tint.g * (1 - warmth * 0.25), tint.b * (1 - warmth * 0.5));
     sun.intensity = (1.2 + 1.3 * height) * params.sunScale * (1 - 0.97 * light.dusk);
     // Cloud cover spreads and weakens direct shadows. At dusk let blue sky
     // fill and moonlight take over without losing the outlines of shaded walls.
     sun.shadow.radius = params.rain ? 3.5 : 1.8;
     sun.shadow.intensity = (params.rain ? 0.45 : 0.92) * (1 - light.dusk);
     moon.intensity = 0.67 * light.dusk;
-    hemisphere.intensity = THREE.MathUtils.lerp(1.14 + 0.22 * height, 0.76, light.dusk);
+    hemisphere.intensity = THREE.MathUtils.lerp(1.12 + 0.18 * height, 0.88, light.dusk);
     hemisphere.color.setHex(0xdfeaff).lerp(coldSky, params.cold * 0.6);
     hemisphere.color.lerp(nightFill, light.dusk);
     hemisphere.groundColor
@@ -104,11 +109,15 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     noon.setHex(params.sky);
     sky
       .copy(noon)
-      .lerp(evening, light.glow * 0.7 * (params.rain ? 0.3 : 1))
+      .lerp(evening, warmth * 0.65)
       .lerp(night, light.dusk);
-    fog.color.copy(sky);
-    fog.near = params.fogNear;
-    fog.far = params.fogFar;
+    fog.color.copy(sky).lerp(hemisphere.color, 0.12 * (1 - light.dusk));
+    // Lift shaded timber as the direct light fades. Keep midday snow highlights
+    // below clipping in the existing ACES filmic transform.
+    exposure = 1.02 + 0.09 * warmth + 0.22 * light.dusk - 0.08 * params.snow;
+    scene.environmentIntensity =
+      (0.28 + 0.12 * height) * (1 - 0.8 * light.dusk) * (params.rain ? 0.78 : 1);
+    scene.environmentRotation.y = -Math.atan2(sun.position.z - centre.z, sun.position.x - centre.x);
     stars.visible = light.dusk > 0.4 && !params.rain;
     (stars.material as THREE.PointsMaterial).opacity = Math.min(1, (light.dusk - 0.4) * 1.7);
     return true;
@@ -122,10 +131,28 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
   return {
     set,
     setLook,
+    setEnvironment(enabled: boolean) {
+      if (enabled) panorama ??= clearingEnvironment();
+      scene.environment = enabled && panorama ? panorama : null;
+      return scene.environment;
+    },
+    // Move the haze back with a pulled-out camera so the selected clearing
+    // remains readable while more distant woodland recedes.
+    atmosphere(distance: number) {
+      const offset = Math.max(0, distance - 14);
+      fog.near = offset + params.fogNear * 0.26;
+      fog.far = offset + params.fogFar * 0.72;
+      return exposure;
+    },
     sun,
     hemisphere,
     /** The light now, for tests. */
     look: () => ({
+      environment: !!scene.environment,
+      exposure,
+      fogNear: fog.near,
+      fogFar: fog.far,
+      sunEast: sun.position.x - sun.target.position.x,
       sky: `#${sky.getHexString()}`,
       sun: Number(sun.intensity.toFixed(3)),
       moon: Number(moon.intensity.toFixed(3)),

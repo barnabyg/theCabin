@@ -74,6 +74,8 @@ uniform float light;
 uniform vec3 sunDir;
 uniform vec3 sunColor;
 uniform vec3 sky;
+uniform sampler2D panorama;
+uniform bool reflectWoodland;
 uniform vec3 shallow;
 uniform vec3 deep;
 varying float vDepth;
@@ -113,6 +115,13 @@ void main() {
   vec3 R = reflect(-V, N);
   vec3 zenith = sky * vec3(0.62, 0.78, 1.0);
   vec3 reflected = 0.82 * mix(sky, zenith, clamp(R.y, 0.0, 1.0));
+  if(reflectWoodland){
+    vec2 east=normalize(sunDir.xz);
+    float angle=atan(dot(R.xz,vec2(-east.y,east.x)),dot(R.xz,east));
+    vec2 uv=vec2(0.5+angle/6.2831853,0.5+asin(clamp(R.y,-1.0,1.0))/3.1415927);
+    vec3 grove=texture2D(panorama,uv).rgb;
+    reflected=mix(reflected,grove*(0.12*light+0.88*sky),0.76);
+  }
   // The colour deepens over the pools and pales over the bars, following the bed.
   float deepness = smoothstep(0.03, 0.6, vDepth);
   // Shade each ripple against flat water so they read even from straight above.
@@ -219,6 +228,8 @@ export type WaterUniforms = {
   sunDir: { value: THREE.Vector3 };
   sunColor: { value: THREE.Color };
   sky: { value: THREE.Color };
+  panorama: { value: THREE.Texture | null };
+  reflectWoodland: { value: boolean };
   shallow: { value: THREE.Color };
   deep: { value: THREE.Color };
 };
@@ -232,6 +243,8 @@ export function waterMaterial() {
     light: { value: 1 },
     sunDir: { value: new THREE.Vector3(0, 1, 0.3).normalize() },
     sunColor: { value: new THREE.Color(1, 0.95, 0.85) },
+    panorama: { value: null },
+    reflectWoodland: { value: false },
     sky: { value: new THREE.Color(0xb9d3e3) },
     shallow: { value: new THREE.Color(0x6f8a6c) },
     deep: { value: new THREE.Color(0x1e4248) },
