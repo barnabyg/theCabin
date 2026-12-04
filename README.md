@@ -204,3 +204,16 @@ npm.cmd run verify
 Biome checks formatting, lint and static diagnostics, TypeScript checks types, and Playwright drives the same controls available to the player. Tests reach tiles through the keyboard-accessible coordinate buttons and read the scene through a small `window.__cabin3d` hook rather than sampling pixels. Headless Chromium draws WebGL in software, where the scene normally retains contact shadows, drops multisampling and cast shadows, renders at half resolution with a lighter level of detail and redraws at most ten times a second while things move. Verification also audits the locked dependencies, scans the project for secrets, checks package contents, and builds the static game in `dist/`. CI installs the Chromium system dependencies on Linux.
 
 Tests run with reduced motion, because software WebGL spends CPU on every animated frame; the few tests that check an animation turn motion back on. Software WebGL can use every core for one browser, so CI runs two tests at a time on each runner and splits the suite over four runners, while the other gates run in a job of their own. CI runs once for each pull request commit and once for each push to `main`.
+
+### Graphics quality
+
+From the repository root run `npm.cmd run play` and open http://127.0.0.1:43187/.
+Select a plot, then switch **Graphics** from Medium to High to Ultra. The selected
+plot and game should stay in place. Look for denser grass, finer soil and, during
+rain, more streaks. Medium uses contact shadows. High and Ultra add directional
+shadows (up to 2048 and 4096 pixels). Ground paintings cover about 1.5 tiles, so
+the presets use 128, 256 and the native 512 pixels without enlarging the source.
+Software rendering retains half resolution and caps directional shadows at 1024.
+Reload to check the browser remembers your choice independently of saved games.
+Without a valid preference, software and limited devices start on Medium, others
+on High. The lighting comparison URLs keep fixed review settings.

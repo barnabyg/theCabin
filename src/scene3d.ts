@@ -1,3 +1,4 @@
+import { graphicsControl, presets } from "./graphics";
 import { woodland } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
 import { usePageModel } from "./scene3d-assets";
@@ -76,8 +77,7 @@ export function startScene3d(
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: multisample });
   terrain.append(canvas);
   // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
-  renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, 2) : 0.5);
-  renderer.shadowMap.enabled = review ? lighting === "full" : !software;
+
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -226,6 +226,24 @@ export function startScene3d(
     camera.updateProjectionMatrix();
     invalidate();
   }
+  const limit = renderer.capabilities.maxTextureSize;
+  graphicsControl(
+    software || limit < 4096 || navigator.hardwareConcurrency <= 4 ? "Medium" : "High",
+    (quality) => {
+      const preset = presets[review ? "Ultra" : quality];
+      terrain3d.ground.setQuality(preset.surface, preset.density);
+      weather.setCount(preset.rain);
+      renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, preset.pixels) : 0.5);
+      const size = review ? 2048 : Math.min(preset.shadow, software ? 1024 : limit);
+      renderer.shadowMap.enabled = review ? lighting === "full" : size > 0;
+      const shadow = light.sun.shadow;
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.setScalar(Math.max(1, size));
+      resize();
+      shadowsChanged();
+    },
+  );
   const resizer = new ResizeObserver(resize);
   resizer.observe(canvas);
   resizer.observe(panels);
@@ -503,7 +521,12 @@ export function startScene3d(
       /** The season and weather the scene shows, and how the ground, light and sky took it. */
       look: () => ({ ...look, ...weather.look(), ground: terrain3d.look(), light: light.look() }),
       /** Surface detail and what the settler is doing. */
-      detail: () => ({ ...terrain3d.detail(), pose: world.pose() }),
+      detail: () => ({
+        ...terrain3d.detail(),
+        rainCount: weather.count(),
+        shadowSize: renderer.shadowMap.enabled ? light.sun.shadow.mapSize.x : 0,
+        pose: world.pose(),
+      }),
     },
   });
 

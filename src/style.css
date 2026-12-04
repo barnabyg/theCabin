@@ -194,6 +194,10 @@ h1 {
 .daylight-left .overline {
   font-size: 10px;
 }
+.graphics {
+  font-size: 13px;
+}
+#graphics,
 #season-sounds {
   padding: 3px 9px;
   border: 1px solid #a8b49e;

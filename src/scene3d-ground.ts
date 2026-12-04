@@ -375,6 +375,12 @@ diffuseColor.rgb *= ground;`,
     scatter(-7, 0, 0, LAND_ROWS - 0.15, 160, tuftSpots);
     scatter(COLS, 0, COLS + 7, LAND_ROWS - 0.15, 160, tuftSpots);
   }
+  // Mix the clearing and perimeter before drawing a prefix at lower densities.
+  const shuffle = seeded(417);
+  for (let i = tuftSpots.length - 1; i > 0; i--) {
+    const j = Math.floor(shuffle() * (i + 1));
+    [tuftSpots[i], tuftSpots[j]] = [tuftSpots[j], tuftSpots[i]];
+  }
   const tufts = new THREE.InstancedMesh(tuftGeometry, tuftMaterial, tuftSpots.length);
   tufts.receiveShadow = true;
   const tint = new THREE.Color();
@@ -571,7 +577,27 @@ diffuseColor.rgb *= ground;`,
     tufts.scale.y = Math.max(0.01, params.tuftHeight);
   }
 
+  // Always resample the original paintings so repeated switches never blur them.
+  const surfaces = [uniforms.grassMap, uniforms.earthMap].map((slot) => ({
+    slot,
+    original: slot.value,
+  }));
   return {
+    setQuality(size: number, density: number) {
+      tufts.count = Math.round(tuftSpots.length * density);
+      for (const { slot, original } of surfaces) {
+        if (slot.value.image.width === size) continue;
+        slot.value.dispose();
+        slot.value =
+          size === original.image.width
+            ? original
+            : canvasTexture(size, anisotropy, (ctx) => {
+                ctx.imageSmoothingQuality = "high";
+                ctx.drawImage(original.image, 0, 0, size, size);
+              });
+        slot.value.needsUpdate = true;
+      }
+    },
     material,
     setWoodland(moss: THREE.Texture, gravel: THREE.Texture) {
       woodlandMaps = { mossMap: { value: moss }, gravelMap: { value: gravel } };
@@ -598,7 +624,8 @@ diffuseColor.rgb *= ground;`,
     detail: () => ({
       level: full ? "full" : "low",
       groundMap: `${mapCanvas.width}x${mapCanvas.height}`,
-      tufts: tuftSpots.length,
+      tufts: tufts.count,
+      surface: uniforms.grassMap.value.image.width,
       hiddenTufts: hidden,
       worn: [...wear.values()].filter((w) => w > 0).length,
     }),
