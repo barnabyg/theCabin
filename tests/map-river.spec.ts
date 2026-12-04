@@ -1,9 +1,18 @@
-import { rewriteHomestead } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
+import {
+  bedHeight,
+  centre,
+  columns,
+  rows,
+  section,
+  WATER_LEVEL,
+  WET_ROWS,
+} from "../src/scene3d-river-shape";
+import { action, rewriteHomestead, setCamera, walkTo } from "./controls";
 
 // The 3D river (#75). Assertions read the water's state through the scene's test hook,
-// never pixels. Headless browsers use software WebGL, where the water only moves when
-// something else redraws, so the tests switch its own frame loop on when they need it.
+// never pixels. Headless browsers use software WebGL, with reduced motion, so tests explicitly
+// enable the surface animation when they need it.
 
 interface Water {
   time: number;
@@ -13,6 +22,7 @@ interface Water {
   grey: number;
   light: number;
   running: boolean;
+  textured: boolean;
 }
 type Look = { season: string; weather: string };
 interface Shape {
@@ -146,3 +156,104 @@ test("the banks wander beyond the clearing, while its south edge stays on the ba
   expect(label.breaking).toBeGreaterThan(4);
   expect(label.reeds).toBeGreaterThan(200);
 });
+
+test("the bed meets both banks and both waterlines throughout the rendered reach", () => {
+  for (const x of columns()) {
+    const s = section(x),
+      zs = rows(s);
+    expect(zs[0]).toBe(s.north);
+    expect(zs.at(-1)).toBe(s.south);
+    expect(bedHeight(x, s.north, s)).toBe(0);
+    expect(bedHeight(x, s.south, s)).toBe(0);
+    for (const i of [WET_ROWS.first, WET_ROWS.last])
+      expect(bedHeight(x, zs[i], s)).toBeCloseTo(WATER_LEVEL, 6);
+    expect(Math.abs(WATER_LEVEL - bedHeight(x, centre(s), s) - s.depth)).toBeLessThanOrEqual(0.075);
+  }
+});
+
+test("the textured bank supplies water but remains the southern walking limit", async ({
+  page,
+}) => {
+  await expect.poll(async () => (await water(page)).textured).toBe(true);
+  await walkTo(page, "L12");
+  const clock = page.locator("#clock"),
+    before = await clock.textContent();
+  await page.keyboard.press("ArrowDown");
+  await expect(clock).toHaveText(before ?? "");
+  await action(page, /^Fill drinking pail/);
+  await expect(page.locator("#load")).toContainText("4 drinks");
+});
+
+test("changing reduced motion stops and restarts the river clock", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(async () => (await water(page)).running).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(async () => (await water(page)).running).toBe(false);
+  const frozen = (await water(page)).time;
+  await setCamera(page, { yaw: 1 });
+  expect((await water(page)).time).toBe(frozen);
+});
+
+if (process.env.CABIN_LANDSCAPE_REVIEW)
+  test("review terrain and both riverbanks from opposing bearings", async ({ page }) => {
+    test.setTimeout(900000);
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    for (const [time, minutes] of [
+      ["day", 334],
+      ["dusk", 20],
+    ] as const) {
+      await rewriteHomestead(page, (home) => {
+        home.daylight = minutes;
+      });
+      await expect.poll(async () => (await water(page)).textured).toBe(true);
+      await page.getByRole("button", { name: "Hide panels" }).click();
+      await page.getByLabel("Graphics").selectOption(time === "day" ? "High" : "Medium");
+      for (const [name, x, z, yaw, pitch, distance] of [
+        ["clearing", 8, 4, 0.3, 0.72, 17],
+        ["ground", 4.1, 3.8, -0.65, 0.9, 2.7],
+        ["north", 7, 7.4, 0.65, 0.42, 4],
+        ["reverse", 7, 7.4, 3.8, 0.42, 4],
+        ["south", 7, section(7).south - 0.5, 2.9, 0.42, 5],
+        ["channel", 8, 12, 1.3, 0.47, 10],
+      ] as const) {
+        await setCamera(page, { x, z, yaw, pitch, distance });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        );
+        if (name === "clearing")
+          console.log(
+            time,
+            await page.evaluate(async () => {
+              const gl = document
+                .querySelector<HTMLCanvasElement>("canvas.scene-3d")
+                ?.getContext("webgl2");
+              if (!gl) throw Error("Missing WebGL");
+              const hook = (
+                window as unknown as {
+                  __cabin3d: { setCamera(f: { yaw: number }): void; resources(): unknown };
+                }
+              ).__cabin3d;
+              const times = [];
+              for (let i = 0; i < 21; i++) {
+                const start = performance.now();
+                hook.setCamera({ yaw: 0.24 + i * 0.002 });
+                await new Promise(requestAnimationFrame);
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+                if (i >= 4) times.push(performance.now() - start);
+              }
+              times.sort((a, b) => a - b);
+              return { median: times[8], p95: times[16], resources: hook.resources() };
+            }),
+          );
+        await page.screenshot({ path: `.playwright/land-${time}-${name}.jpg`, quality: 90 });
+      }
+      await page.getByRole("button", { name: "Show panels" }).click();
+    }
+    expect(errors).toEqual([]);
+  });

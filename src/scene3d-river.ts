@@ -7,9 +7,10 @@ import {
   columns,
   EAST,
   freedom,
+  GRAVEL_SPAN,
   rows,
-  SOUTH_EDGE,
   type Section,
+  SOUTH_EDGE,
   section,
   speedAt,
   WATER_LEVEL,
@@ -25,7 +26,7 @@ export interface RiverOptions {
   light: { sun: THREE.DirectionalLight; hemisphere: THREE.HemisphereLight };
   /** Ask the scene for another frame. */
   invalidate: () => void;
-  /** Software WebGL: the water moves only when something else redraws the scene. */
+  /** Software WebGL refreshes the moving surface less frequently. */
   software: boolean;
 }
 
@@ -256,7 +257,7 @@ export function startRiver(
     colors: number[] = [],
     uvs: number[] = [];
   const silt = new THREE.Color(0x6a6450),
-    earth = new THREE.Color(0x5e4c38),
+    earth = new THREE.Color(0x79624a),
     shade = new THREE.Color();
   const grid = sections.map((s, i) =>
     rows(s).map((z, k, all) => {
@@ -268,7 +269,10 @@ export function startRiver(
       // Sandier, warmer patches on the dry beaches.
       if (patch > 0.3) shade.multiply(new THREE.Color(1.04, 1.0, 0.9));
       if (depth > 0) shade.lerp(silt, Math.min(0.75, depth * 2)).multiplyScalar(1 - depth * 0.6);
-      if (k === 0 || k === all.length - 1) shade.copy(earth);
+      // The first and last rows share positions and gravel coordinates with
+      // the land. Expose a narrow soil face just below that continuous edge.
+      if (k === 0 || k === all.length - 1) shade.setScalar(1);
+      else if (k === 1 || k === all.length - 2) shade.lerp(earth, 0.22);
       return { x, y, z, color: shade.clone() };
     }),
   );
@@ -285,7 +289,7 @@ export function startRiver(
         const v = grid[a][b];
         positions.push(v.x, v.y, v.z);
         colors.push(v.color.r, v.color.g, v.color.b);
-        uvs.push(v.x / 2, v.z / 2);
+        uvs.push(v.x / GRAVEL_SPAN, v.z / GRAVEL_SPAN);
       }
     }
   const bedGeometry = new THREE.BufferGeometry();
@@ -408,6 +412,18 @@ export function startRiver(
   ]) {
     const s = section(x);
     place(x, s.waterNorth + (s.waterSouth - s.waterNorth) * f, size, 0.08);
+  }
+  // Water sorts small cobbles into patches around the low-water line.
+  // A separate seed keeps existing boulders fixed across quality settings.
+  const bars = seeded(271);
+  for (let i = 0; i < 36; i++) {
+    const x = -5 + bars() * 26;
+    for (let j = 0; j < (options.software ? 8 : 18); j++) {
+      const px = x + (bars() - 0.5) * 1.2,
+        s = section(px);
+      const z = (i % 2 ? s.waterNorth : s.waterSouth) + (bars() - 0.5) * 0.48;
+      place(px, z, 0.022 + bars() ** 2 * 0.083, 0.28);
+    }
   }
   const variants = [0, 1, 2].map(stoneGeometry);
   const rockMaterial = stoneMaterial({ color: 0xffffff, flatShading: true }, "rock");
@@ -540,14 +556,15 @@ export function startRiver(
 
   // --- Motion ----------------------------------------------------------------------------
   // The scene renders on demand, so the water asks for its own frames, at most 30 a second,
-  // while it is on screen and not frozen. On software WebGL it waits for other redraws.
+  // while it is on screen and not frozen. Software WebGL uses a slower cadence.
   // The wait plus the wait for the next display refresh comes to about 1/30 s at 60 Hz.
-  const FRAME_MS = 20;
+  const FRAME_MS = options.software ? 220 : 20;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let time = 0,
     clock = 0,
     timer = 0,
     frozen = false,
-    loop = !options.software,
+    loop = !reduced.matches,
     grey = 0,
     frames = 0;
   function animate(_dt?: number) {
@@ -555,7 +572,7 @@ export function startRiver(
     const now = performance.now();
     const step = clock ? Math.min(0.1, (now - clock) / 1000) : 0;
     clock = now;
-    if (!frozen) time += step;
+    if (!frozen && loop) time += step;
     uniforms.time.value = time;
     followLight();
     // The water paces itself through wake(); it never holds the scene's loop open.
@@ -568,6 +585,10 @@ export function startRiver(
         options.invalidate();
       }, FRAME_MS);
   }
+  reduced.addEventListener("change", () => {
+    loop = !reduced.matches;
+    options.invalidate();
+  });
   document.addEventListener("visibilitychange", options.invalidate);
 
   /** Colder and greyer in autumn, rain and the cold spell; iced over in winter. */
@@ -602,6 +623,7 @@ export function startRiver(
       grey,
       light: uniforms.light.value,
       running: loop && !frozen,
+      textured: !!rockMaterial.map,
     }),
     /** The river's banks at x, and how much stands in and along it. */
     shape: (x: number) => {
@@ -626,6 +648,18 @@ export function startRiver(
     },
   };
   return {
+    setSurfaces(gravel: THREE.Texture, granite: THREE.Texture) {
+      riverbed.material.map?.dispose();
+      riverbed.material.map = gravel;
+      riverbed.material.bumpMap = gravel;
+      riverbed.material.bumpScale = 0.006;
+      riverbed.material.needsUpdate = true;
+      rockMaterial.map = granite;
+      rockMaterial.bumpMap = granite;
+      rockMaterial.bumpScale = 0.012;
+      rockMaterial.color.setScalar(2.1);
+      rockMaterial.needsUpdate = true;
+    },
     setEnvironment(map: THREE.Texture | null) {
       uniforms.panorama.value = map;
       uniforms.reflectWoodland.value = !!map;

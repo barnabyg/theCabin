@@ -1,11 +1,10 @@
-import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
 import woodlandUrl from "./art/woodland.jpg";
-import { blobTexture } from "./scene3d-ground";
 import { canvasTexture, seeded } from "./scene3d-common";
-import { oak, oakLeaves } from "./scene3d-oak";
+import type { DistanceDetail } from "./scene3d-distance";
+import { blobTexture } from "./scene3d-ground";
+import { oakLeaves } from "./scene3d-oak";
 import { bedHeight, section, wobble } from "./scene3d-river-shape";
-import type { Point } from "./world";
 
 const tau = 2 * Math.PI;
 const up = new THREE.Vector3(0, 1, 0);
@@ -38,6 +37,7 @@ function surfaces(image: HTMLImageElement, anisotropy: number) {
   return {
     moss,
     gravel,
+    granite,
     bark: new THREE.MeshStandardMaterial({
       map: bark,
       bumpMap: bark,
@@ -177,45 +177,10 @@ function scatter(
   return mesh;
 }
 
-// Extend the litter into shingle over the existing sloped bed. Feather both ends
-// and sink below the water, preserving the game's river outline and picking.
-function shingle(map: THREE.Texture) {
-  const geometry = new THREE.PlaneGeometry(1, 1, 180, 22);
-  const p = geometry.attributes.position,
-    uv = geometry.attributes.uv;
-  const colours: number[] = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = 8.5 + 11 * p.getX(i),
-      s = section(x);
-    const t = 0.5 - p.getY(i),
-      z = 6.93 + (s.waterNorth - 6.93 + 0.16) * t;
-    const y = z <= 7 ? 0.006 : bedHeight(x, z, s) + 0.009;
-    p.setXYZ(i, x, y, z);
-    uv.setXY(i, x / 0.83, z / 0.83);
-    const shade = 1 - 0.47 * t;
-    colours.push(
-      shade,
-      shade,
-      shade,
-      Math.min(1, (5.5 - Math.abs(x - 8.5)) * 1.2, t * 9, (1 - t) * 10),
-    );
-  }
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 4));
-  geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({ map, vertexColors: true, transparent: true }),
-  );
-  mesh.name = "Shingle";
-  mesh.renderOrder = -1; // Lay the translucent edge down before the water from either bearing.
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 function undergrowth(art: ReturnType<typeof surfaces>, distance: DistanceDetail) {
   const group = new THREE.Group(),
     random = seeded(21507);
-  group.add(shingle(art.gravel));
+
   const grass: Spot[] = [],
     herbs: Spot[] = [],
     stones: Spot[][] = [[], [], []],
@@ -315,24 +280,10 @@ function undergrowth(art: ReturnType<typeof surfaces>, distance: DistanceDetail)
   return group;
 }
 
-export async function woodland(anisotropy: number, distance: DistanceDetail) {
+export async function woodland(anisotropy: number) {
   const image = new Image();
   image.src = woodlandUrl;
   await image.decode();
-  const art = surfaces(image, Math.min(8, anisotropy));
-  const ground = undergrowth(art, distance);
-  // Cache only the handful of sample trees. Reattach on plot rebuild and drop
-  // from the visible scene when the player fells one.
-  const trees = new Map<string, THREE.Group>();
-  function tree(tile: Point) {
-    if (tile.x < 5 || tile.x > 12 || tile.y < 1 || tile.y > 5) return;
-    const key = `${tile.x}/${tile.y}`;
-    let model = trees.get(key);
-    if (!model) {
-      model = oak(tile, art.bark, art.leaves, distance);
-      trees.set(key, model);
-    }
-    return model;
-  }
-  return { ground, tree, moss: art.moss, gravel: art.gravel };
+  return surfaces(image, Math.min(8, anisotropy));
 }
+export { undergrowth };

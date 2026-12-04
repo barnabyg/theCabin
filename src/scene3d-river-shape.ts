@@ -5,15 +5,12 @@ import { LAND_ROWS } from "./world";
 // a cut bank on the outside, and a bed of pools and riffles whose deepest line swings from
 // side to side. The ground, riverbed, water, rocks and reeds all read it.
 
+export const GRAVEL_SPAN = 0.65;
 export const WATER_LEVEL = -0.1;
 export const WEST = -80,
   EAST = 96;
 /** The ground south of the river reaches this far. */
 export const SOUTH_EDGE = LAND_ROWS + 60;
-/** The bed tucks this far under the grass, a little below it. */
-export const TUCK = 0.06,
-  TUCK_Y = -0.012;
-
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp01((x - a) / (b - a));
@@ -87,23 +84,27 @@ export function centre(s: Section) {
 
 /** Height of the riverbed (or the grass, 0) at x, z. */
 export function bedHeight(x: number, z: number, s = section(x)) {
-  if (z < s.north - TUCK || z > s.south + TUCK) return 0;
-  if (z <= s.north) return TUCK_Y;
-  if (z >= s.south) return TUCK_Y;
+  if (z <= s.north || z >= s.south) return 0;
   const bump = wobble(x, z);
   if (z < s.waterNorth) {
     const f = (z - s.north) / (s.waterNorth - s.north);
-    return -s.lipNorth + (WATER_LEVEL + s.lipNorth) * f ** 2 + 0.01 * bump * (1 - f);
+    return (
+      smooth(0, 0.2, z - s.north) *
+      (-s.lipNorth + (WATER_LEVEL + s.lipNorth) * f ** 2 + 0.01 * bump * (1 - f))
+    );
   }
   if (z > s.waterSouth) {
     const f = (s.south - z) / (s.south - s.waterSouth);
-    return -s.lipSouth + (WATER_LEVEL + s.lipSouth) * f ** 2 + 0.01 * bump * (1 - f);
+    return (
+      smooth(0, 0.2, s.south - z) *
+      (-s.lipSouth + (WATER_LEVEL + s.lipSouth) * f ** 2 + 0.01 * bump * (1 - f))
+    );
   }
   const u = (z - s.waterNorth) / (s.waterSouth - s.waterNorth);
   const t = u < s.thalweg ? u / s.thalweg : (1 - u) / (1 - s.thalweg);
   const shape = Math.sin((Math.PI / 2) * t) ** 0.9;
   // Bars and hollows along the bed, gentler towards the waterline so the edge only wavers.
-  return WATER_LEVEL - s.depth * shape + bump * (0.015 + 0.06 * shape);
+  return WATER_LEVEL - s.depth * shape + bump * shape * 0.075;
 }
 
 /** How fast the water runs at x, z, from about 0.25 at the edges to 1 in a fast riffle. */
@@ -125,12 +126,12 @@ export function columns() {
 }
 
 /**
- * The rows of a cross-section, north to south: under the north grass, the cut bank, the
+ * The rows of a cross-section, north to south: the north grass edge, the cut bank, the
  * shingle, the waterline, the channel, and the same again up the south side.
  */
 export function rows(s: Section) {
-  const zs = [s.north - TUCK, s.north + 0.02];
-  for (const f of [0.35, 0.7]) zs.push(s.north + 0.02 + (s.waterNorth - s.north - 0.02) * f);
+  const zs = [s.north, s.north + 0.1];
+  for (const f of [0.35, 0.7]) zs.push(s.north + 0.1 + (s.waterNorth - s.north - 0.1) * f);
   zs.push(s.waterNorth);
   const CHANNEL = 14;
   for (let k = 1; k < CHANNEL; k++) {
@@ -138,8 +139,8 @@ export function rows(s: Section) {
     zs.push(s.waterNorth + (s.waterSouth - s.waterNorth) * u);
   }
   zs.push(s.waterSouth);
-  for (const f of [0.7, 0.35]) zs.push(s.south - 0.02 - (s.south - 0.02 - s.waterSouth) * f);
-  zs.push(s.south - 0.02, s.south + TUCK);
+  for (const f of [0.7, 0.35]) zs.push(s.south - 0.1 - (s.south - 0.1 - s.waterSouth) * f);
+  zs.push(s.south - 0.1, s.south);
   return zs;
 }
 /** Rows from `rows` that lie between the waterlines. */

@@ -32,6 +32,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 /** Where the world keeps the objects an effect briefly stands in for. */
 export interface EffectTargets {
+  fallingOak(index: number): THREE.Group | undefined;
   plotObject(index: number): THREE.Object3D | undefined;
   cabinObject(cabin: Cabin): THREE.Object3D | undefined;
 }
@@ -126,6 +127,24 @@ export function startEffects3d(
   }
 
   function fall(index: number, now: number) {
+    // The standing oak is already detached. Borrow it for the same short
+    // fall as a pine without allocating a second crown or changing species.
+    const oak = targets.fallingOak(index);
+    if (oak) {
+      start({
+        kind: "fall",
+        start: now,
+        object: oak,
+        step(t) {
+          oak.rotation.z = -t * t * 1.45;
+        },
+        hides: () => targets.plotObject(index),
+        dispose() {
+          oak.rotation.z = 0;
+        },
+      });
+      return;
+    }
     const x = plotTiles[index].x + 0.5,
       z = plotTiles[index].y + 0.72;
     const geometry = geometryOf([pine3d(0, 0, index, trees)]);

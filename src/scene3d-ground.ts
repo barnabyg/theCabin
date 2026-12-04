@@ -1,11 +1,12 @@
-import { land, plotIndex, plotTiles } from "./map-grid";
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
-import { laidLogs, stackedLogs } from "./log-layout";
-import { plans } from "./outbuilding";
 import { pileSpot } from "./cabin-layout";
+import { laidLogs, stackedLogs } from "./log-layout";
+import { land, plotIndex, plotTiles } from "./map-grid";
+import { plans } from "./outbuilding";
 import { canvasTexture, seeded } from "./scene3d-common";
 import type { LookParams } from "./scene3d-look";
+import { EAST, GRAVEL_SPAN, section, WEST } from "./scene3d-river-shape";
 import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world";
 
 // The ground at the scale of a tile of about 2 m: grass and packed earth textures blended
@@ -14,6 +15,28 @@ import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world"
 
 /** World units the ground map covers, and its resolution in pixels per unit. */
 const area = { x: -42, z: -47, width: 100, depth: 56, scale: 16 };
+
+// Sample the same meander as the bed. Two bytes per edge keep the blend
+// aligned at close zoom without requiring float texture filtering.
+function banks() {
+  const width = 1024,
+    data = new Uint8Array(width * 4);
+  for (let i = 0; i < width; i++) {
+    const s = section(WEST + ((EAST - WEST) * (i + 0.5)) / width);
+    for (const [offset, z] of [
+      [0, s.north],
+      [2, s.south],
+    ]) {
+      const value = Math.round(z * 2048);
+      data[i * 4 + offset] = value >> 8;
+      data[i * 4 + offset + 1] = value & 255;
+    }
+  }
+  const map = new THREE.DataTexture(data, width, 1);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
 /** Periodic value noise in four independent channels, as raw data. */
 function noiseTexture(size: number) {
@@ -209,7 +232,7 @@ export const groundLook = {
 
 /**
  * With `full` detail the ground blends two grass scales and finer noise, and scatters tufts
- * and clutter around the clearing too. Without it (software WebGL) tufts stay on the land.
+ * and clutter more densely. Software WebGL keeps a thinner scatter across the map.
  */
 export function startGround(scene: THREE.Scene, anisotropy: number, full: boolean) {
   const noise = noiseTexture(256);
@@ -231,6 +254,7 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
 
   const uniforms = {
     ...groundLook,
+    banks: { value: banks() },
     softOcclusion: { value: false },
     grassMap: { value: grassTexture(anisotropy) },
     earthMap: { value: earthTexture(anisotropy) },
@@ -259,7 +283,7 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
 varying vec2 vGround;
 uniform sampler2D grassMap, earthMap, speckMap, noiseMap, groundMap;
 #ifdef WOODLAND
-uniform sampler2D mossMap, gravelMap;
+uniform sampler2D mossMap, gravelMap,banks;
 #endif
 uniform vec4 groundRect;
 uniform bool softOcclusion;
@@ -289,22 +313,23 @@ if (speckAmount > 0.0) {
   ground = mix(ground, speckColor * mix(0.8, 1.15, n2.r), speck);
 }
 #ifdef WOODLAND
-// Blend the forest floor before dynamic snow, wear shadows and lighting. Two
-// directions and scales break up repeating leaves. Keep the working yard worn.
-vec2 edge = smoothstep(vec2(3.0,-0.7), vec2(4.6,1.0), p)
-          * (1.0 - smoothstep(vec2(12.4,7.1), vec2(14.0,7.4), p));
-if (edge.x * edge.y > 0.0) {
-  vec2 q = p + 0.07 * (n2.rg - 0.5);
-  vec3 moss = mix(texture2D(mossMap,q / 0.92).rgb,
-      texture2D(mossMap,mat2(0.8,-0.6,0.6,0.8)*q / 1.26).rgb, smoothstep(0.34,0.66,n1.g));
-  float yard = 1.0 - smoothstep(0.8,1.9,length((p-vec2(8.5,4.6))*vec2(0.94,0.81))+0.39*(n2.b-0.5));
-  vec3 gravel = texture2D(gravelMap,p / 0.83).rgb;
-  vec3 litter = mix(grass,moss,0.53+0.44*smoothstep(0.2,0.72,n1.r));
-  vec3 soil = mix(texture2D(earthMap,q/1.35).rgb,gravel,0.27);
-  litter = mix(litter,soil,max(worn,0.83*yard));
-  litter = mix(litter,gravel,smoothstep(6.60,6.98,p.y+0.21*(n2.a-0.5)));
-  ground = mix(ground,litter,edge.x*edge.y);
-}
+// World-space layers cross plot boundaries. The blue mask follows standing
+// timber, while wear exposes soil even underneath a dense canopy.
+vec2 q=p+0.085*(n2.rg-0.5);
+vec3 moss=mix(texture2D(mossMap,q/0.92).rgb,
+  texture2D(mossMap,mat2(0.8,-0.6,0.6,0.8)*q/1.26).rgb,smoothstep(0.34,0.66,n1.r));
+vec3 gravel=texture2D(gravelMap,p/${GRAVEL_SPAN}).rgb;
+float canopy=smoothstep(0.02,0.65,site.b+0.35*(n1.b-0.5));
+float patches=smoothstep(0.37,0.69,n1.g+0.35*(n2.r-0.5));
+float litter=(0.13+0.46*patches+0.36*canopy)*(1.0-worn);
+ground=mix(ground,moss*grassTint,clamp(litter,0.0,0.94));
+float grit=smoothstep(0.52,0.72,n2.b+0.17*n1.r);
+ground=mix(ground,gravel,grit*(0.12+0.38*worn));
+vec4 edges=texture2D(banks,vec2((p.x-(${WEST.toFixed(1)}))/${(EAST - WEST).toFixed(1)},0.5));
+vec2 decodeEdge=vec2(256.0,1.0)*(255.0/2048.0);
+float shore=min(abs(p.y-dot(edges.rg,decodeEdge)),abs(p.y-dot(edges.ba,decodeEdge)));
+float bank=1.0-smoothstep(0.045,0.44+0.31*n2.a,shore);
+ground=mix(ground,gravel,bank);
 #endif
 float cover = 0.0;
 if (snow > 0.0) {
@@ -386,11 +411,9 @@ if(softOcclusion){
       });
   };
   scatter(0, 0, COLS, LAND_ROWS - 0.15, COLS * LAND_ROWS * (full ? 9 : 3), tuftSpots);
-  if (full) {
-    scatter(-7, -7, COLS + 7, 0, 600, tuftSpots);
-    scatter(-7, 0, 0, LAND_ROWS - 0.15, 160, tuftSpots);
-    scatter(COLS, 0, COLS + 7, LAND_ROWS - 0.15, 160, tuftSpots);
-  }
+  scatter(-7, -7, COLS + 7, 0, full ? 600 : 240, tuftSpots);
+  scatter(-7, 0, 0, LAND_ROWS - 0.15, full ? 160 : 64, tuftSpots);
+  scatter(COLS, 0, COLS + 7, LAND_ROWS - 0.15, full ? 160 : 64, tuftSpots);
   // Mix the clearing and perimeter before drawing a prefix at lower densities.
   const shuffle = seeded(417);
   for (let i = tuftSpots.length - 1; i > 0; i--) {
@@ -405,7 +428,15 @@ if(softOcclusion){
     tint.g *= 0.95 + random() * 0.1;
     tufts.setColorAt(i, tint);
   }
-  scene.add(tufts);
+  // Small field stones use the same exclusion mask as grass. They stay out
+  // of the pickable group and are much smaller than collectible stone.
+  const chips = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 0),
+    new THREE.MeshLambertMaterial({ color: 0x968b77 }),
+    Math.floor(tuftSpots.length / 4),
+  );
+  chips.receiveShadow = true;
+  scene.add(tufts, chips);
 
   const matrix = new THREE.Matrix4(),
     rotation = new THREE.Quaternion(),
@@ -456,7 +487,10 @@ if(softOcclusion){
   stillCtx.globalCompositeOperation = "lighter";
   /** Contact shadows under the trees of the surrounding forest. */
   function setForest(trees: { x: number; z: number; w: number }[]) {
-    for (const tree of trees) shadow(stillCtx, tree.x, tree.z, 0.55 * tree.w, 0.5);
+    for (const tree of trees) {
+      shadow(stillCtx, tree.x, tree.z, 0.55 * tree.w, 0.5);
+      shadow(stillCtx, tree.x, tree.z, 0.9 * tree.w, 0.8, "0,0,255");
+    }
   }
 
   // Tiles the settler has walked, wearing a path as the days go by.
@@ -477,10 +511,11 @@ if(softOcclusion){
   const tileWear = new Float32Array(plotTiles.length);
   const blocked = new Uint8Array(plotTiles.length);
   /** Repaint wear and contact shadows, and thin the tufts, when the clearing changes. */
-  function update(game: Homestead, stacked = false) {
+  function update(game: Homestead, stacked = false, oakAt?: (tile: Point) => boolean) {
     const moved = walked(game);
     const state = JSON.stringify([
       stacked,
+      !!oakAt,
       game.plots.map((p) => [
         p.timber,
         p.rawStone,
@@ -528,9 +563,14 @@ if(softOcclusion){
     for (const [i, plot] of game.plots.entries()) {
       const x = plotTiles[i].x + 0.5,
         z = plotTiles[i].y + 0.5;
-      if (plot.timber === "Tree") shadow(ctx, x, z + 0.22, 0.5, 0.55);
-      if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, z, 0.32, 0.5);
-      if (plot.timber === "Felled") shadow(ctx, x + 0.55, z - 0.07, 0.3, 0.4);
+      const trunkZ = oakAt?.(plotTiles[i]) ? z : z + 0.22;
+      const stumpZ = oakAt ? trunkZ : z;
+      if (plot.timber === "Tree") {
+        shadow(ctx, x, trunkZ, 0.5, 0.55);
+        shadow(ctx, x, z, 1.45, 0.92, "0,0,255");
+      }
+      if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, stumpZ, 0.32, 0.5);
+      if (plot.timber === "Felled") shadow(ctx, x + 0.55, stumpZ - 0.07, 0.3, 0.4);
       if (plot.rawStone) shadow(ctx, x, z, plot.rawStone > 2 ? 0.5 : 0.4, 0.6);
       if (plot.stock.logs && stacked) {
         for (const log of stackedLogs(x, z, plot.stock.logs))
@@ -572,7 +612,18 @@ if(softOcclusion){
       rotation.setFromAxisAngle(up, spot.turn);
       matrix.compose(position.set(spot.x, 0, spot.z), rotation, scale.set(s, s, s));
       tufts.setMatrixAt(i, matrix);
+      if (i < chips.instanceMatrix.count) {
+        const r = s * 0.034;
+        matrix.compose(
+          position.set(spot.x + 0.035, 0.001, spot.z),
+          rotation,
+          scale.set(r, 0.46 * r, 0.72 * r),
+        );
+        chips.setMatrixAt(i, matrix);
+      }
     }
+    chips.instanceMatrix.needsUpdate = true;
+    chips.computeBoundingSphere();
     tufts.instanceMatrix.needsUpdate = true;
     tufts.computeBoundingSphere();
     return true;
@@ -589,6 +640,7 @@ if(softOcclusion){
     groundLook.wet.value = params.wet;
     groundLook.cold.value = params.cold;
     tuftMaterial.color.setHex(params.tuft);
+    chips.visible = params.snow < 0.5;
     tufts.visible = params.tuftHeight > 0;
     tufts.scale.y = Math.max(0.01, params.tuftHeight);
   }
@@ -601,6 +653,7 @@ if(softOcclusion){
   return {
     setQuality(size: number, density: number, softOcclusion: boolean) {
       uniforms.softOcclusion.value = softOcclusion;
+      chips.count = Math.round(chips.instanceMatrix.count * density);
       tufts.count = Math.round(tuftSpots.length * density);
       for (const { slot, original } of surfaces) {
         if (slot.value.image.width === size) continue;
@@ -639,6 +692,9 @@ if(softOcclusion){
       tufts: tufts.visible,
     }),
     detail: () => ({
+      woodlandGround: !!woodlandMaps,
+      stones: chips.count,
+      firstStone: Array.from(chips.instanceMatrix.array.slice(0, 16)),
       level: full ? "full" : "low",
       groundMap: `${mapCanvas.width}x${mapCanvas.height}`,
       tufts: tufts.count,

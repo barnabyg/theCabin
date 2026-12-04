@@ -1,30 +1,31 @@
-import { DistanceDetail } from "./scene3d-distance";
-import { graphicsControl, presets } from "./graphics";
-import { woodland } from "./scene3d-woodland";
-import logUrl from "./art/log.glb";
-import { loadArtwork, usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
+import atlasUrl from "./art/homestead.jpg";
+import logUrl from "./art/log.glb";
 import { detailedPreview, preview } from "./art-preview";
+import { pileLabel } from "./cabin-layout";
+import { cameraButtons } from "./camera-buttons";
+import { currentLight } from "./daylight";
+import { graphicsControl, presets } from "./graphics";
+import { plotTiles } from "./map-grid";
 import { previewCabin } from "./preview-cabin";
 import { previewControls } from "./preview-controls";
 import { previewTrapline } from "./preview-trapline";
-import atlasUrl from "./art/homestead.jpg";
-import { cameraButtons } from "./camera-buttons";
-import { currentLight } from "./daylight";
-import { pileLabel } from "./cabin-layout";
-import { CameraRig, type Framing } from "./scene3d-rig";
+import { loadArtwork, usePageModel } from "./scene3d-assets";
+import { modelMaterial } from "./scene3d-common";
+import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
 import { finishedModel, startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
 import { plainLook, type SceneLook, sameLook } from "./scene3d-look";
-import { startRiver } from "./scene3d-river";
-import { modelMaterial } from "./scene3d-common";
-import { buildTerrain } from "./scene3d-terrain";
-import { startWeather } from "./scene3d-weather";
 import type { TreeDetail } from "./scene3d-models";
+import { CameraRig, type Framing } from "./scene3d-rig";
+import { startRiver } from "./scene3d-river";
+import { buildTerrain } from "./scene3d-terrain";
+import { timberModels } from "./scene3d-timber";
+import { startWeather } from "./scene3d-weather";
+import { undergrowth, woodland } from "./scene3d-woodland";
 import { startWorld3d } from "./scene3d-world";
-import { plotTiles } from "./map-grid";
 import { coordinate, type Homestead, land, type Point } from "./world";
 
 // The map view. It draws the game in WebGL and turns pointer input into tile choices.
@@ -127,8 +128,18 @@ export function startScene3d(
     world.pickables.add(display.rack);
   }
   let logStatus = "procedural";
+  async function loadWoodland() {
+    const art = await woodland(anisotropy);
+    terrain3d.ground.setWoodland(art.moss, art.gravel);
+    river.setSurfaces(art.gravel, art.granite);
+    if (detailedPreview) scene.add(undergrowth(art, detail));
+    world.setTimber(timberModels(art, detail, detailedPreview), look);
+    shadowsChanged();
+  }
+  if (!preview) loadArtwork({ woodland: loadWoodland });
   if (atlas) {
     loadArtwork({
+      woodland: loadWoodland,
       homestead: async () => {
         const image = new Image();
         image.src = atlasUrl;
@@ -137,13 +148,6 @@ export function startScene3d(
         atlas.image = image;
         atlas.needsUpdate = true;
         invalidate();
-      },
-      woodland: async () => {
-        const sample = await woodland(anisotropy, detail);
-        scene.add(sample.ground);
-        terrain3d.ground.setWoodland(sample.moss, sample.gravel);
-        world.setSampleTree(sample.tree);
-        shadowsChanged();
       },
       logs: async () => {
         logStatus = "loading";
@@ -534,6 +538,20 @@ export function startScene3d(
       },
       contactAt: terrain3d.ground.contactAt,
       objects: world.objects,
+      timber: (code: string) => {
+        const tile = tilesByName.get(code);
+        if (!tile) return null;
+        const root = world
+          .plotObject(plotTiles.indexOf(tile))
+          ?.children.find((node) => node.userData.species);
+        return root
+          ? {
+              species: root.userData.species,
+              stage: root.userData.stage,
+              leaves: root.getObjectByName("Oak leaves")?.visible,
+            }
+          : null;
+      },
       woodland: () => {
         const oaks: string[] = [];
         world.pickables.traverse((node) => {
@@ -544,7 +562,7 @@ export function startScene3d(
         });
         return {
           oaks: oaks.sort(),
-          bank: !!scene.getObjectByName("Shingle"),
+          bank: river.hook.state().textured,
           grass: scene.getObjectByName("Grass") instanceof THREE.InstancedMesh,
         };
       },

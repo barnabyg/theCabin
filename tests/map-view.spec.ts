@@ -185,6 +185,17 @@ test("placement clicks still place a cabin", async ({ page }) => {
 });
 
 test("pointer picking stays aligned with the ground after the window resizes", async ({ page }) => {
+  // Exercise the loaded G7 oak whose leaf planes overlap the sight line to F6.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as { __cabin3d: { woodland(): { bank: boolean } } }
+          ).__cabin3d.woodland().bank,
+      ),
+    )
+    .toBe(true);
   await page.getByRole("button", { name: "Hide panels" }).click();
   for (const width of [2560, 1440, 680]) {
     await page.setViewportSize({ width, height: width === 2560 ? 1440 : 980 });

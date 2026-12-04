@@ -1,3 +1,4 @@
+import type { timberModels } from "./scene3d-timber";
 import type { DistanceDetail } from "./scene3d-distance";
 import { plotTiles } from "./map-grid";
 import { stackedLogs } from "./log-layout";
@@ -124,7 +125,7 @@ function gravel3d(x: number, z: number, count: number, seed: number) {
 
 /** The worn paths and contact shadows the ground paints from the game. */
 interface GroundState {
-  update(game: Homestead, stacked: boolean): boolean;
+  update(game: Homestead, stacked: boolean, oakAt?: (tile: Point) => boolean): boolean;
 }
 
 export function startWorld3d(
@@ -156,19 +157,19 @@ export function startWorld3d(
 
   let logModel: THREE.Group | undefined;
 
-  let sampleTree: ((tile: Point) => THREE.Group | undefined) | undefined;
+  let timber: ReturnType<typeof timberModels> | undefined;
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
     const tile = plotTiles[i];
-    const meshes = [plotModel3d(plot, x, z, raised, i + 1, false)];
+    const meshes = [plotModel3d(plot, x, z, raised, i + 1, false, !timber)];
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     if (geometry.attributes.position.count) group.add(detailed(geometry));
-    const oak = plot.timber === "Tree" ? sampleTree?.(tile) : undefined;
-    if (oak) group.add(oak);
-    const pine = plot.timber === "Tree" && !oak;
+    const tree = plot.timber && timber?.model(tile, plot.timber);
+    if (tree) group.add(tree);
+    const pine = plot.timber === "Tree" && (!tree || tree.userData.species === "pine");
     let levels: Built["levels"];
     if (pine || plot.stock.logs) {
       const near = new THREE.Group();
@@ -191,7 +192,7 @@ export function startWorld3d(
         } else if (!logModel)
           logPile3d(logs, x, z, raised, plot.stock.logs, (i + 1) * 13, false, distant);
         const parts = [logs];
-        if (pine) parts.push(pine3d(x, z + 0.22, i, distant ? "low" : "full"));
+        if (pine) parts.push(pine3d(x, z + 0.22, i, distant ? "low" : "full", !tree));
         const mesh = detailed(geometryOf(parts));
         mesh.userData.tile = tile;
         return mesh;
@@ -363,7 +364,7 @@ export function startWorld3d(
 
     noticeWork();
     rig.carry(carriedItem());
-    ground.update(game, !!logModel);
+    ground.update(game, !!logModel, timber?.oakAt);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
     if (!placed) {
@@ -437,6 +438,7 @@ export function startWorld3d(
 
   /** Snow settles on roofs, logs, rocks and pines; rain and cold change their colour. */
   function setLook(look: SceneLook) {
+    timber?.setLook(look);
     const params = lookParams(look);
     modelLook.modelSnow.value = params.snow;
     modelLook.modelWet.value = params.wet;
@@ -465,11 +467,15 @@ export function startWorld3d(
       });
       return instances;
     },
-    setSampleTree(tree: NonNullable<typeof sampleTree>) {
-      sampleTree = tree;
-      for (const [i, built] of plots)
-        if (game.plots[i].timber === "Tree" && tree(plotTiles[i])) built.signature = "";
+    setTimber(models: ReturnType<typeof timberModels>, look: SceneLook) {
+      timber = models;
+      timber.setLook(look);
+      for (const [i, built] of plots) if (game.plots[i].timber) built.signature = "";
       sync();
+    },
+    fallingOak(index: number) {
+      const tree = timber?.model(plotTiles[index], "Tree");
+      return tree?.userData.species === "oak" ? tree : undefined;
     },
     setLogModel(model: THREE.Group) {
       logModel = model;
