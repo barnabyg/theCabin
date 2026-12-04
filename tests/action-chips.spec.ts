@@ -5,7 +5,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
   page,
 }) => {
   await page.goto("/?rules=quick");
-  await selectTile(page, "D4");
+  await selectTile(page, "I9");
   const walk = page.getByRole("button", { name: /^Walk here/ });
   await expect(walk).toHaveAccessibleName(/^Walk here · \d+ min$/);
   await expect(walk.locator(".action-verb")).toHaveText("Walk here");
@@ -13,7 +13,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
   await expect(walk.locator(".action-chip")).toHaveText(/^\d+ min$/);
 
   await reserveOpen(page);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   const haul = page.getByRole("button", { name: /^Repeat haul · logs to the cabin/ });
   await expect(haul).toHaveAccessibleName(
@@ -33,7 +33,7 @@ test("action buttons show a verb, a minutes chip and detail while keeping their 
 test("a disabled action says why without changing its accessible name", async ({ page }) => {
   await page.goto("/?rules=quick");
   await reserveOpen(page);
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   const build = page.getByRole("button", { name: /^Set footings and sills/ });
   await expect(build).toBeDisabled();
   await expect(build).toHaveAccessibleName(/^Set footings and sills · Finish · \d+ min$/);
@@ -50,7 +50,7 @@ test("an action longer than the remaining daylight shows the shortfall", async (
     save.daylight = 3;
   });
   await expect(page.locator("#clock")).toHaveText("0h 03m");
-  await selectTile(page, "A1");
+  await selectTile(page, "F6");
   const walk = page.getByRole("button", { name: /^Walk here/ });
   await expect(walk).toBeDisabled();
   await expect(walk).toHaveAccessibleName(/^Walk here · (\d+) min$/);

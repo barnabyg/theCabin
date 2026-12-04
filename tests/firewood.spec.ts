@@ -5,7 +5,7 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
   page,
 }) => {
   await page.goto("/");
-  await selectTile(page, "D4");
+  await selectTile(page, "I9");
   await page.getByRole("button", { name: /Walk here/ }).click();
   await fellTree(page);
   await page.getByRole("button", { name: /Pick up logs/ }).click();
@@ -36,11 +36,11 @@ test("split the gathered timber a log at a time and haul the resulting firewood"
 
 test("splitting never runs past dusk", async ({ page }) => {
   await page.goto("/?rules=quick");
-  // Stand at D4 on the save with one log and 100 minutes of daylight left.
+  // Stand at I9 on the save with one log and 100 minutes of daylight left.
   await rewriteHomestead(page, (save) => {
     save.daylight = 100;
-    standAt(save, "D4");
-    plotAt(save, "D4").stock.logs = 1;
+    standAt(save, "I9");
+    plotAt(save, "I9").stock.logs = 1;
   });
   const split = page.getByRole("button", { name: "Split 1 log → 3 firewood · 105 min" });
   await expect(split).toBeDisabled();

@@ -33,5 +33,5 @@ test("resume at the merchant with purchases, stock and order intact", async ({ p
   await expect(page.locator("#purse")).toHaveText("1 coin");
   await expect(page.getByRole("button", { name: /^Deliver 2 firewood/ })).toBeDisabled();
   await action(page, /^Walk home/);
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "U11");
 });

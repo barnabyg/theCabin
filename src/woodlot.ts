@@ -6,7 +6,7 @@ import type { Homestead, Job, Plot, Point } from "./world";
 /**
  * The woodlot: open tiles along the clearing's north, west and east edges where the forest's
  * younger trees stand. They are ordinary trees, felled and cleared like the clearing's own, and
- * with them every edge tile but the road at P6 starts wooded. A1–P1 runs along the forest edge.
+ * with them every edge tile but the road at U11 starts wooded. F6–U6 runs along the forest edge.
  */
 export const woodlot: readonly Point[] = [
   { x: 2, y: 0 },
@@ -27,7 +27,7 @@ export const woodlot: readonly Point[] = [
   { x: 15, y: 4 },
 ];
 
-/** The gravel bar: stream-bank tiles L7–O7, each with loose stone washed up by the river. */
+/** The gravel bar: stream-bank tiles Q12–T12, each with loose stone washed up by the river. */
 export const gravelBar: readonly Point[] = [
   { x: 11, y: 6 },
   { x: 12, y: 6 },

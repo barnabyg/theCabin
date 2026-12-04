@@ -14,13 +14,13 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
     await expect(page.locator("#objective")).toContainText("thaw");
     await expect(page.locator("#purse")).toHaveText("4 coins");
     await expect(page.locator("#seeds")).toContainText("0 turnip");
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await action(page, /^Walk to town/);
     await action(page, /^Buy 1 turnip seed/);
     await action(page, /^Walk home/);
     await action(page, /^Build menu/);
     await chooseBuilding(page, "Garden");
-    await selectTile(page, "G6");
+    await selectTile(page, "L11");
     await action(page, /^Sow turnip/);
     await action(page, /^Save First winter/);
     await browser.close();
@@ -39,15 +39,15 @@ test("buy a first sowing from bare ground and reopen the planted campaign", asyn
 test("leave a paused haul at home while visiting town", async ({ page }) => {
   await page.goto("/");
   await reserveOpen(page);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   await action(page, /^Repeat haul/);
   await action(page, /^Pause haul/);
-  await walkTo(page, "P6");
+  await walkTo(page, "U11");
   await action(page, /^Walk to town/);
   const resume = page.getByRole("button", { name: "Resume haul" });
   await expect(resume).toBeDisabled();
   await action(page, /^Walk home/);
   await expect(resume).toBeEnabled();
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P6");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "U11");
 });

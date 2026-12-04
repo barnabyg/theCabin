@@ -29,13 +29,13 @@ const siteLabel = (page: Page, code: string) =>
 
 test("each of the first two hours visibly advances the cabin footings", async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [cabinRecord(0, { rules: "realistic", delivered: { logs: 4, stone: 6 } })];
   });
-  const foundation = async () => (await objects(page)).find((item) => item.startsWith("K4 cabin"));
+  const foundation = async () => (await objects(page)).find((item) => item.startsWith("P9 cabin"));
   for (const hour of [1, 2]) {
     await action(page, /^Set footings and sills · Work 1 h/);
-    await expect(siteLabel(page, "K4")).toHaveAttribute(
+    await expect(siteLabel(page, "P9")).toHaveAttribute(
       "data-text",
       `Stage 1/5 · ${hour}:00/22:00 h`,
     );
@@ -58,7 +58,7 @@ for (const [stage, laterHours] of [
     page,
   }) => {
     await startFromSave(page, (home) => {
-      standAt(home, "K4");
+      standAt(home, "P9");
       home.cabins = [
         cabinRecord(stage, {
           facing: "east",
@@ -77,9 +77,9 @@ for (const [stage, laterHours] of [
     await page.reload();
     expect(await cabinVertexCount(page)).toBe(started);
     // Look at the exterior, then return to the same cutaway.
-    await walkTo(page, "J4");
+    await walkTo(page, "O9");
     const outside = await cabinVertexCount(page);
-    await walkTo(page, "K4");
+    await walkTo(page, "P9");
     expect(await cabinVertexCount(page)).toBe(started);
     // Advance within this same stage and check both views again.
     await action(page, /^Save First winter/);
@@ -88,7 +88,7 @@ for (const [stage, laterHours] of [
     });
     await page.reload();
     expect(await cabinVertexCount(page)).toBeGreaterThan(started);
-    await walkTo(page, "J4");
+    await walkTo(page, "O9");
     expect(await cabinVertexCount(page)).toBeGreaterThan(outside);
   });
 }
@@ -130,10 +130,10 @@ test("a realistic cabin takes deliveries, keeps stage hours across a rest and re
   await reserveOpen(page);
   // Carry one log to the blueprint and deliver it.
   await editSave(page, (save) => {
-    standAt(save, "K4");
+    standAt(save, "P9");
     save.load = pack(1, 0);
   });
-  const label = siteLabel(page, "K4");
+  const label = siteLabel(page, "P9");
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 0/4 logs · 0/6 stone");
   await action(page, /^Deliver materials/);
   await expect(label).toHaveAttribute("data-text", "Stage 1/5 · 1/4 logs · 0/6 stone");
@@ -178,19 +178,19 @@ test("a realistic well is built in hours of resumable work", async ({ page }) =>
   await page.goto("/?rules=realistic");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Well");
-  await hoverTile(page, "H6");
-  await selectTile(page, "H6");
-  await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "0/4 stone");
+  await hoverTile(page, "M11");
+  await selectTile(page, "M11");
+  await expect(siteLabel(page, "M11")).toHaveAttribute("data-text", "0/4 stone");
   await editSave(page, (save) => {
-    const { site } = plotAt(save, "H6");
+    const { site } = plotAt(save, "M11");
     expect(site).toMatchObject({ kind: "Well", rules: "realistic" });
     Object.assign(site ?? {}, { delivered: 4 });
   });
-  await walkTo(page, "H6");
-  await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "0:00/33:00 h");
+  await walkTo(page, "M11");
+  await expect(siteLabel(page, "M11")).toHaveAttribute("data-text", "0:00/33:00 h");
   await expect(page.locator("#inspect")).toContainText("Work · 0:00/33:00 h");
   await action(page, /^Build well · Work 1 h · 60 min$/);
-  await expect(siteLabel(page, "H6")).toHaveAttribute("data-text", "1:00/33:00 h");
+  await expect(siteLabel(page, "M11")).toHaveAttribute("data-text", "1:00/33:00 h");
   await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#inspect")).toContainText("Work · 1:00/33:00 h");
@@ -204,12 +204,12 @@ test("a cabin begun under the quick recipe stays quick under the realistic switc
   await editSave(
     page,
     (save) => {
-      standAt(save, "K4");
+      standAt(save, "P9");
       save.cabins = [cabinRecord(1)];
     },
     "/?rules=realistic",
   );
-  await expect(siteLabel(page, "K4")).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");
+  await expect(siteLabel(page, "P9")).toHaveAttribute("data-text", "Stage 2/5 · 0:00/0:12 h");
   await expect(page.locator("#inspect")).toContainText("Outstanding · 0 logs, 0 stone");
   // New buildings follow the realistic recipe.
   await action(page, /^Build menu/);

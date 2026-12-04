@@ -9,7 +9,7 @@ test("the watering can needs free hands and setting down a load spends one minut
   await expect(page.locator(".inventory")).toContainText(
     "Axe, pickaxe, spade and cooking pot. Used automatically when you work or cook.",
   );
-  await walkTo(page, "L7");
+  await walkTo(page, "Q12");
   await action(page, /^Gather river stone/);
   await action(page, /^Pick up stone/);
   await expect(page.getByRole("button", { name: /^Fill watering can at stream/ })).toBeDisabled();
@@ -25,14 +25,14 @@ test("the watering can needs free hands and setting down a load spends one minut
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.getByRole("button", { name: /^Set down/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Pick up tool pack/ })).toHaveCount(0);
-  expect(await objects(page)).toContain("L7 worn tool pack");
+  expect(await objects(page)).toContain("Q12 worn tool pack");
 });
 
 test("fell timber and drag a log, alone in the pack, to another tile", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "First winter" })).toBeVisible();
   await expect(page.locator("#terrain canvas")).toBeVisible();
-  await selectTile(page, "D4");
+  await selectTile(page, "I9");
   await page.getByRole("button", { name: /Walk here/ }).click();
   await page.getByRole("button", { name: /Fell tree/ }).click();
   // The felled tree lies on its tile until it is limbed and bucked into two logs.
@@ -49,10 +49,10 @@ test("fell timber and drag a log, alone in the pack, to another tile", async ({ 
   await expect(page.locator("#inspect")).toContainText("3 min per step");
   await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeDisabled();
   await page.keyboard.press("ArrowRight");
-  await selectTile(page, "E4");
+  await selectTile(page, "J9");
   await action(page, /^Set down log ·/);
   await expect(page.locator("#load")).toContainText("Empty");
   await expect(page.locator("#inspect")).toContainText("1 log");
   await expect(page.getByRole("button", { name: /^Set down/ })).toHaveCount(0);
-  expect(await objects(page)).toContain("E4 worn tool pack");
+  expect(await objects(page)).toContain("J9 worn tool pack");
 });

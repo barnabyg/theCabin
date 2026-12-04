@@ -57,7 +57,7 @@ test("felling floats its cost over the scene and topples the tree, and bucking f
   await spyOnAudio(page);
   await pausedClock(page);
   await page.goto("/");
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await action(page, /^Fell tree/);
   await expect(page.locator("#message")).toHaveText("Fell tree");
   // Felling makes no logs yet, so only its time floats up.
@@ -98,7 +98,7 @@ test("felling floats its cost over the scene and topples the tree, and bucking f
   await expect(floatText(page, "−1 min")).toHaveCount(1);
   // Walking stays quiet.
   await page.clock.runFor(2000);
-  await walkTo(page, "E4");
+  await walkTo(page, "J9");
   await expect(floats(page)).toHaveCount(0);
 });
 
@@ -106,7 +106,7 @@ test("reduced motion shows gains statically and skips the tree and chips", async
   await page.emulateMedia({ reducedMotion: "reduce" });
   await pausedClock(page);
   await page.goto("/");
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await action(page, /^Fell tree/);
   await expect(floatText(page, "−35 min")).toHaveCount(1);
   await expect(floats(page)).not.toHaveClass(/rising/);
@@ -125,10 +125,10 @@ test("filling the drinking pail shows the water gained and leaving it at camp sh
   await pausedClock(page);
   await page.goto("/");
   await action(page, /^Pitch tent/);
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   await action(page, /^Fill drinking pail/);
   await expect(floatText(page, "+4 water")).toHaveCount(1);
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await action(page, /^Set down drinking pail/);
   const transfer = floats(page).last().locator("span");
   await expect(transfer).toHaveCount(1);
@@ -144,7 +144,7 @@ test("labour makes no sound while muted", async ({ page }) => {
   await expect(sounds).toHaveAttribute("aria-pressed", "true");
   await sounds.click();
   await expect(sounds).toHaveAttribute("aria-pressed", "false");
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   await expect(floatText(page, "+2 logs")).toHaveCount(1);
   await action(page, /^Split 1 log/);
@@ -154,7 +154,7 @@ test("labour makes no sound while muted", async ({ page }) => {
   // The setting persists for the next visit.
   await page.reload();
   await expect(sounds).toHaveAttribute("aria-pressed", "false");
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await action(page, /^Fell tree/);
   expect(await soundsStarted(page)).toBe(0);
 });
@@ -167,11 +167,11 @@ async function lightCabinHearth(page: Page) {
     },
     "/?rules=quick",
   );
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up firewood/);
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   await action(page, /^Add firewood/);
   await action(page, /^Light hearth/);
   await expect(page.locator("#inspect")).toContainText("Lit");

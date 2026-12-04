@@ -15,34 +15,34 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   const menu = page.locator("#plan-menu");
-  await hoverTile(page, "F4");
-  await expect(menu).toHaveAttribute("data-origin", "E3");
+  await hoverTile(page, "K9");
+  await expect(menu).toHaveAttribute("data-origin", "J8");
   await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
-  await expect(menu).toHaveAttribute("data-blocked", /F3 · Raw rock/);
-  await expect(menu).not.toHaveAttribute("data-blocked", /E5/);
+  await expect(menu).toHaveAttribute("data-blocked", /K8 · Raw rock/);
+  await expect(menu).not.toHaveAttribute("data-blocked", /J10/);
   await page.keyboard.press("r");
   // The pointer still holds the doorway, now the middle of the east side.
-  await expect(menu).toHaveAttribute("data-origin", "E3");
+  await expect(menu).toHaveAttribute("data-origin", "J8");
   await expect(menu).toContainText("Footprint · 2 × 3 tiles · Door faces east");
-  await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);
-  await expect(tile(page, "E5")).toHaveAccessibleDescription("Raw rock blocks this footprint");
+  await expect(menu).toHaveAttribute("data-blocked", /J10 · Raw rock/);
+  await expect(tile(page, "J10")).toHaveAccessibleDescription("Raw rock blocks this footprint");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-  await hoverTile(page, "L4");
-  await expect(menu).toHaveAttribute("data-origin", "K3");
+  await hoverTile(page, "Q9");
+  await expect(menu).toHaveAttribute("data-origin", "P8");
   await expect(menu).toContainText("Footprint · 2 × 3 tiles · Door faces east");
-  await hoverTile(page, "L5");
-  await expect(menu).toHaveAttribute("data-origin", "K4");
+  await hoverTile(page, "Q10");
+  await expect(menu).toHaveAttribute("data-origin", "P9");
   await expect(menu).toContainText("Footprint · 2 × 3 tiles");
-  await clickTile(page, "L5");
+  await clickTile(page, "Q10");
   await expect(menu).toBeHidden();
   const inspect = page.locator("#inspect");
-  await selectTile(page, "L6");
+  await selectTile(page, "Q11");
   await expect(inspect).toContainText("Blueprint");
-  await selectTile(page, "M5");
+  await selectTile(page, "R10");
   await expect(inspect).not.toContainText("Blueprint");
 
-  // Materials go to the rear corner left of the east door: K6.
-  await walkTo(page, "E5");
+  // Materials go to the rear corner left of the east door: P11.
+  await walkTo(page, "J10");
   await action(page, /^Work rock with pickaxe/);
   await action(page, /^Pick up stone/);
   await expect(page.locator("#cabin-next")).toHaveAccessibleName(/^Next step · Walk to the cabin/);
@@ -51,22 +51,22 @@ test("R turns the cabin footprint about its doorway before reserving", async ({ 
 test("the Rotate button toggles the orientation", async ({ page }) => {
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "L5");
+  await pointDoorAt(page, "Q10");
   const menu = page.locator("#plan-menu");
-  await expect(menu).toHaveAttribute("data-origin", "K4");
+  await expect(menu).toHaveAttribute("data-origin", "P9");
   await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
   await action(page, /^Rotate/);
-  await expect(menu).toHaveAttribute("data-origin", "K4");
+  await expect(menu).toHaveAttribute("data-origin", "P9");
   await expect(menu).toContainText("Footprint · 2 × 3 tiles · Door faces east");
   await action(page, /^Rotate/);
-  await expect(menu).toHaveAttribute("data-origin", "K4");
+  await expect(menu).toHaveAttribute("data-origin", "P9");
   await expect(menu).toContainText("Footprint · 3 × 2 tiles · Door faces south");
 });
 
 test("a turned cabin keeps its orientation through a save", async ({ page, context }) => {
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "L5");
+  await pointDoorAt(page, "Q10");
   await action(page, /^Rotate/);
   await action(page, /^Reserve footprint/);
   await action(page, /^Save First winter/);
@@ -74,9 +74,9 @@ test("a turned cabin keeps its orientation through a save", async ({ page, conte
   await page.close();
   await reopened.goto("/?rules=quick");
   const inspect = reopened.locator("#inspect");
-  await selectTile(reopened, "L6");
+  await selectTile(reopened, "Q11");
   await expect(inspect).toContainText("Blueprint");
-  await selectTile(reopened, "M5");
+  await selectTile(reopened, "R10");
   await expect(inspect).not.toContainText("Blueprint");
 });
 
@@ -89,8 +89,8 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   await page.keyboard.press("r");
-  await hoverTile(page, "E4");
-  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "D3");
+  await hoverTile(page, "J9");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "I8");
   await expect(page.locator("#plan-menu")).toContainText("Footprint · 2 × 3 tiles");
   await action(page, /^Reserve and clear/);
   await action(page, /^Pause clearing/);
@@ -99,15 +99,15 @@ test("a clearing order on a turned blueprint resumes with its orientation", asyn
   await page.close();
   await reopened.goto("/?rules=quick");
   await expect(reopened.locator("#haul-summary")).toContainText("Paused · Cabin site");
-  await expect(reopened.locator("#haul-summary")).toHaveAttribute("data-route", /^D3 → /);
+  await expect(reopened.locator("#haul-summary")).toHaveAttribute("data-route", /^I8 → /);
   await action(reopened, /^Build menu/);
-  await expect(reopened.locator("#plan-menu")).toHaveAttribute("data-origin", "D3");
+  await expect(reopened.locator("#plan-menu")).toHaveAttribute("data-origin", "I8");
   await expect(reopened.locator("#plan-menu")).toContainText(
     "Footprint · 2 × 3 tiles · Door faces east",
   );
   await expect(reopened.locator("#plan-menu")).toHaveAttribute(
     "data-blocked",
-    /D5 · Reserved blueprint/,
+    /I10 · Reserved blueprint/,
   );
 });
 
@@ -131,8 +131,8 @@ test("a saved south-facing cabin keeps its footprint", async ({ page }) => {
     },
     "/?rules=quick",
   );
-  await selectTile(page, "M5");
+  await selectTile(page, "R10");
   await expect(page.locator("#inspect")).toContainText("Sills set");
-  await selectTile(page, "K6");
+  await selectTile(page, "P11");
   await expect(page.locator("#inspect")).not.toContainText("Sills set");
 });

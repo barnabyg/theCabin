@@ -21,7 +21,7 @@ test("the October clock advances with walking and felling", async ({ page }) => 
   await expect(page.locator("#clock-date")).toHaveText("11 October 1750");
   await expect(page.locator("#clock")).toHaveText("11h 08m");
   expect(await progress(page)).toBe(0);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await action(page, /^Fell tree/);
   await expect(page.locator("#clock")).toHaveText("10h 28m");
   expect(await progress(page)).toBe(6);

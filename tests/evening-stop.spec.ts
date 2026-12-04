@@ -20,15 +20,15 @@ test("an unprepared camp pauses timber work before dark", async ({ page }) => {
   await startFromSave(page, (home) => {
     home.daylight = 619;
   });
-  // Pitch the tent at G6, then fell D4 and split one of its logs at camp, so the five-hour stump
+  // Pitch the tent at L11, then fell I9 and split one of its logs at camp, so the five-hour stump
   // no longer fits the day.
   await action(page, /^Pitch tent/);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   await action(page, /^Pick up logs/);
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await action(page, /^Split 1 log → 3 firewood · 105 min/);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await expect(page.locator("#clock")).toHaveText("5h 18m");
   await action(page, /^Work until done · Clear stump with spade/);
   await ticks(page, 20);
@@ -53,7 +53,7 @@ test("an unprepared camp pauses timber work before dark", async ({ page }) => {
   await expect(page.locator("#night")).toContainText("Camp readiness");
 });
 
-// A cabin at K4 with a tent pitched two tiles south at K6, set up through an edited save. The
+// A cabin at P9 with a tent pitched two tiles south at P11, set up through an edited save. The
 // first stage takes ten minutes, which 70 minutes of daylight cannot spare once the walk to
 // the tent and the evening are kept in hand.
 
@@ -61,8 +61,8 @@ test("a cabin order reserves time to prepare the tent", async ({ page }) => {
   const evening = "Before resting";
   await pausedClock(page);
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
-    Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70, tent: { pitched: at("K6") } });
+    standAt(home, "P9");
+    Object.assign(home, { cabins: [cabinRecord(0)], daylight: 70, tent: { pitched: at("P11") } });
   });
   await page.getByRole("button", { name: "Work on cabin until stage done", exact: true }).click();
   await ticks(page, 5);

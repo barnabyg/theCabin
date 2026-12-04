@@ -123,7 +123,7 @@ export function startGhost(scene: THREE.Scene, game: Homestead) {
     } else group.remove(model);
   }
 
-  /** What the ghost shows, such as "K4 Cabin south allowed", for tests. */
+  /** What the ghost shows, such as "P9 Cabin south allowed", for tests. */
   function describe() {
     if (!group.visible) return "";
     const state = fits ? "allowed" : "blocked";

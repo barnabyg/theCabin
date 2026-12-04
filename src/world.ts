@@ -39,7 +39,7 @@ export interface Plot {
 }
 /** How a plot's timber reads in field notes and obstruction lists. */
 export const timberName = (timber: Timber) => (timber === "Felled" ? "Felled tree" : timber);
-// A plan's preview starts on open ground at K4.
+// A plan's preview starts on open ground at P9.
 export const startSite = { x: 10, y: 3 };
 export const freshStock = (): Stock => ({
   logs: 0,

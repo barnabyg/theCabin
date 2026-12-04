@@ -344,7 +344,9 @@ function showPointerTip() {
     const [text, blocked] = walkTip(hoveredPoint);
     planTip.dataset.tile = coordinate(hoveredPoint);
     planTip.dataset.blocked = "";
-    planTip.textContent = `${planTip.dataset.tile} · ${text}`;
+    const stock = game.plot(hoveredPoint).stock;
+    const supplies = quantity(stock) ? ` · ${stockLabel(stock)}` : "";
+    planTip.textContent = `${planTip.dataset.tile} · ${text}${supplies}`;
     planTip.classList.toggle("blocked", blocked);
   }
   const bounds = element("terrain").getBoundingClientRect();

@@ -6,26 +6,26 @@ test("leave a drinking pail's water at camp, sleep away, then return and recover
   page,
 }) => {
   await openWinter(page, ({ market: { homestead } }) => {
-    plotAt(homestead, "G6").stock.firewood = 4;
-    plotAt(homestead, "G6").stock.food = 4;
-    plotAt(homestead, "H6").site = { kind: "Well", complete: true, delivered: 4 };
+    plotAt(homestead, "L11").stock.firewood = 4;
+    plotAt(homestead, "L11").stock.food = 4;
+    plotAt(homestead, "M11").site = { kind: "Well", complete: true, delivered: 4 };
   });
   await action(page, /^Pitch tent/);
   await action(page, /^Build campfire/);
   for (let piece = 0; piece < 4; piece++) await action(page, /^Add firewood/);
   await action(page, /^Light campfire/);
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   await action(page, /^Fill drinking pail/);
   await expect(page.getByRole("button", { name: /^Fill watering can/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Drinking pail · 4 drinks");
   const night = page.locator("#night");
   await expect(night).toContainText("Drinking pail · 4/4 drinks");
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await action(page, /^Set down drinking pail/);
   await expect(page.locator("#inspect")).toContainText("Drinking pail · 4 drinks");
   await rest(page);
   await expect(page.locator("#inspect")).toContainText("Drinking pail · 3 drinks");
-  await walkTo(page, "H6");
+  await walkTo(page, "M11");
   await rest(page);
   await expect(night).toContainText("missed a drink");
   await expect(page.locator("#clock")).toHaveText("10h 03m");
@@ -33,7 +33,7 @@ test("leave a drinking pail's water at camp, sleep away, then return and recover
   await page.reload();
   await expect(night).toContainText("missed a drink");
   await action(page, /^Fill drinking pail/);
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await expect(page.locator("#inspect")).toContainText("Drinking pail · 3 drinks");
   await action(page, /^Set down drinking pail/);
   await action(page, /^Pick up drinking pail/);
@@ -42,7 +42,7 @@ test("leave a drinking pail's water at camp, sleep away, then return and recover
   await expect(night).toContainText("woke rested");
   await expect(night).not.toContainText("missed a drink");
   await expect(page.locator("#inspect")).toContainText("Drinking pail · 2 drinks");
-  await walkTo(page, "H6");
+  await walkTo(page, "M11");
   await rest(page);
   await expect(night).toContainText("Drinking pail · 3/4 drinks");
   await action(page, /^Save First winter/);
@@ -53,15 +53,15 @@ test("leave a drinking pail's water at camp, sleep away, then return and recover
 test("a warm autumn night without a drink alone costs an hour", async ({ page }) => {
   await openWinter(page, ({ market: { homestead } }) => {
     finishedCabin(homestead, 2, true);
-    plotAt(homestead, "K4").stock.food = 2;
-    standAt(homestead, "K4");
+    plotAt(homestead, "P9").stock.food = 2;
+    standAt(homestead, "P9");
   });
   await rest(page);
   await expect(page.locator("#night")).toContainText("missed a drink");
   await expect(page.locator("#clock")).toHaveText("10h 05m");
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   await action(page, /^Fill drinking pail/);
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   await rest(page);
   await expect(page.locator("#clock")).toHaveText("11h 03m");
 });
@@ -70,9 +70,9 @@ test("garden water can be carried and set down but cannot supply a drink", async
   await openWinter(page, ({ market }) => {
     finishedPantry(market.homestead);
   });
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   await action(page, /^Fill watering can/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await expect(page.getByRole("button", { name: /^Store drinking water/ })).toBeDisabled();
   await action(page, /^Set down watering can/);
   await action(page, /^Save First winter/);

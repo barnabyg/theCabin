@@ -18,7 +18,7 @@ import {
 export const day = { rain: 36, winter: 52, coldSpell: 70, last: 72, thaw: 73 };
 export const campaignKey = saveKey;
 
-export const k4 = at("K4");
+export const p9 = at("P9");
 
 /** Move the save to `to`, with `daylight` minutes left before sunset. */
 export function setDay(home: Home, to: number, daylight = 300) {
@@ -26,11 +26,11 @@ export function setDay(home: Home, to: number, daylight = 300) {
   home.daylight = daylight;
 }
 
-/** A finished realistic cabin at K4 with `fuel` pieces in its hearth. */
+/** A finished realistic cabin at P9 with `fuel` pieces in its hearth. */
 export function finishedCabin(home: Home, fuel = 0, lit = false) {
   home.cabins = [
     {
-      origin: k4,
+      origin: p9,
       facing: "south",
       rules: "realistic",
       delivered: { logs: 40, stone: 20 },
@@ -41,7 +41,7 @@ export function finishedCabin(home: Home, fuel = 0, lit = false) {
 }
 
 /** A finished realistic pantry holding `meals` portions and `drinks` water. */
-export function finishedPantry(home: Home, code = "F6", meals = 0, drinks = 0) {
+export function finishedPantry(home: Home, code = "K11", meals = 0, drinks = 0) {
   plotAt(home, code).site = {
     kind: "Pantry",
     rules: "realistic",
@@ -53,7 +53,7 @@ export function finishedPantry(home: Home, code = "F6", meals = 0, drinks = 0) {
 }
 
 /** A finished realistic covered woodpile holding `pieces` of dry firewood. */
-export function finishedWoodpile(home: Home, code = "H6", pieces = 0) {
+export function finishedWoodpile(home: Home, code = "M11", pieces = 0) {
   plotAt(home, code).site = {
     kind: "Covered woodpile",
     rules: "realistic",
@@ -133,6 +133,6 @@ export async function winterToThaw(page: Page, meals: number) {
 
 /** Walk to the stream and fill the pack with water. */
 export async function drawWater(page: Page, loads = 2) {
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   for (let i = 0; i < loads; i++) await action(page, /^Fill watering can at stream/);
 }

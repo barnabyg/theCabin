@@ -31,7 +31,5 @@ export function plotIndex(p: Point) {
 }
 
 export function coordinate(p: Point) {
-  const forest = land(p) && !clearing(p);
-  const offset = forest ? forestDepth : 0;
-  return (forest ? "Forest " : "") + String.fromCharCode(65 + p.x + offset) + (p.y + offset + 1);
+  return String.fromCharCode(65 + p.x + forestDepth) + (p.y + forestDepth + 1);
 }

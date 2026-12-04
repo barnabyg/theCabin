@@ -8,8 +8,8 @@ test("build from a reservation by following the cabin's next action", async ({ p
   const next = guide.getByRole("button");
   await expect(next).toBeFocused();
   await expect(guide).toContainText("Cabin · ");
-  await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "K4");
-  await selectTile(page, "B7");
+  await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "P9");
+  await selectTile(page, "G12");
   // Each log is dragged to the cabin on its own.
   const logTrip = ["Walk to the logs", "Pick up logs", "Walk to the cabin", "Deliver materials"];
   // A felled tree is limbed and bucked into two logs, so the cabin's four logs take two trees.
@@ -52,7 +52,7 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/?rules=quick");
   await reserveOpen(page);
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   // Walking five tiles, felling for 35 minutes and limbing and bucking for 90.
   await expect(page.locator("#clock")).toHaveText("8h 58m");
@@ -78,7 +78,7 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await action(page, /^Pause haul/);
   await expect(page.locator("#haul")).toContainText("Paused");
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
-  await selectTile(page, "K4");
+  await selectTile(page, "P9");
   await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
   await action(page, /^Resume haul/);
   await page.clock.resume();
@@ -90,19 +90,19 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await expect(page.getByRole("button", { name: /^Set footings/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Empty");
   // A second tree gives the other two logs.
-  await walkTo(page, "J2");
+  await walkTo(page, "O7");
   await fellTree(page);
   for (let log = 0; log < 2; log++) {
-    await walkTo(page, "J2");
+    await walkTo(page, "O7");
     await action(page, /^Pick up logs/);
-    await walkTo(page, "K4");
+    await walkTo(page, "P9");
     await action(page, /^Deliver materials/);
   }
   await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 0 stone");
-  await walkTo(page, "E5");
+  await walkTo(page, "J10");
   await action(page, /^Work rock with pickaxe/);
   await action(page, /^Pick up stone/);
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   await expect(page.locator("#inspect")).toContainText("Blueprint");
   await action(page, /^Deliver materials/);
   await expect(page.locator("#inspect")).toContainText("Outstanding · 0 logs, 0 stone");

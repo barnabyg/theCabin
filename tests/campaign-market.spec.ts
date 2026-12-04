@@ -11,7 +11,7 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
     let page = browser.pages()[0];
     await openWinter(page, ({ market }) => finishedPantry(market.homestead));
 
-    await walkTo(page, "I7");
+    await walkTo(page, "N12");
     await action(page, /^Collect 1 fur/);
     await action(page, /^Find town road$/);
     await action(page, /^Walk here/);
@@ -42,12 +42,12 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
     await expect(page.locator("#town")).toContainText("22 food portions in stock");
     await expect(page.getByRole("button", { name: /^Buy 1 food portion/ })).toBeDisabled();
     await action(page, /^Walk home · 60 min/);
-    await walkTo(page, "F6");
+    await walkTo(page, "K11");
     await action(page, /^Store harvest/);
     await expect(page.locator("#inspect")).toContainText("Stored · 2 portions");
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     // The trapline was checked today, and the save kept that.
-    await walkTo(page, "I7");
+    await walkTo(page, "N12");
     await expect(page.getByRole("button", { name: /^Collect 1 fur/ })).toBeDisabled();
   } finally {
     await browser.close();

@@ -15,12 +15,12 @@ test("a lit hearth draws on marked storage through the cold spell and stops when
 }) => {
   await openWinter(page, ({ market: { homestead } }) => {
     setDay(homestead, day.coldSpell);
-    standAt(homestead, "K4");
+    standAt(homestead, "P9");
     finishedCabin(homestead, 1);
-    finishedPantry(homestead, "F6", 4, 4);
-    homestead.storage = at("H6");
-    plotAt(homestead, "H6").stock.firewood = 2;
-    plotAt(homestead, "G6").stock.firewood = 4;
+    finishedPantry(homestead, "K11", 4, 4);
+    homestead.storage = at("M11");
+    plotAt(homestead, "M11").stock.firewood = 2;
+    plotAt(homestead, "L11").stock.firewood = 4;
   });
   await restWeek(page);
   await expect(page.locator("#message")).toContainText("Not resting · Cold night ahead");
@@ -43,12 +43,12 @@ test("a lit hearth draws on marked storage through the cold spell and stops when
 test("two lit fires share stored firewood with the occupied cabin first", async ({ page }) => {
   await openWinter(page, ({ market: { homestead } }) => {
     setDay(homestead, day.coldSpell);
-    standAt(homestead, "K4");
+    standAt(homestead, "P9");
     finishedCabin(homestead, 1, true);
-    finishedPantry(homestead, "F6", 4, 4);
-    homestead.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
-    homestead.storage = at("H6");
-    plotAt(homestead, "H6").stock.firewood = 1;
+    finishedPantry(homestead, "K11", 4, 4);
+    homestead.tent = { pitched: at("L11"), campfire: { fuel: 1, lit: true } };
+    homestead.storage = at("M11");
+    plotAt(homestead, "M11").stock.firewood = 1;
   });
   await expect(page.locator("#night")).toContainText("1 prepared night");
   await restWeek(page);
@@ -73,10 +73,10 @@ for (const site of ["open ground", "wooded ground"]) {
     ).toContainText("Recipe · 40 logs, 20 stone · 267 h");
     const menu = page.locator("#plan-menu");
     await expect(menu).toContainText("Point where the cabin door should stand.");
-    await pointDoorAt(page, "E5");
-    await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
-    await expect(menu).toHaveAttribute("data-blocked", /E5 · Raw rock/);
-    const tree = page.getByRole("button", { name: "D4", exact: true });
+    await pointDoorAt(page, "J10");
+    await expect(menu).toHaveAttribute("data-blocked", /I9 · Tree/);
+    await expect(menu).toHaveAttribute("data-blocked", /J10 · Raw rock/);
+    const tree = page.getByRole("button", { name: "I9", exact: true });
     await expect(tree).toHaveAccessibleDescription("Tree blocks this footprint");
     await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
     await expect(page.locator("#clock")).toHaveText("11h 08m");
@@ -91,12 +91,12 @@ for (const site of ["open ground", "wooded ground"]) {
       await action(page, /^Pause/);
       await expect(page.locator("#haul-summary")).toContainText("Paused");
     } else {
-      await pointDoorAt(page, "L5");
+      await pointDoorAt(page, "Q10");
       await expect(menu).toContainText("Footprint clear");
       await action(page, /^Reserve footprint$/);
       await expect(page.locator("#cabin-guide")).toContainText("Cabin · ");
-      await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "K4");
-      await expect(page.locator('.scene-labels .site-progress[data-site="K4"]')).toHaveAttribute(
+      await expect(page.locator("#cabin-stage")).toHaveAttribute("data-origin", "P9");
+      await expect(page.locator('.scene-labels .site-progress[data-site="P9"]')).toHaveAttribute(
         "data-text",
         "Stage 1/5 · 0/4 logs · 0/6 stone",
       );
@@ -105,11 +105,11 @@ for (const site of ["open ground", "wooded ground"]) {
 }
 
 test("wintering in the tent without a cabin ends in the cold retreat", async ({ page }) => {
-  const camp = at("H6");
+  const camp = at("M11");
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
     setDay(home, day.winter);
-    finishedPantry(home, "F6", 10, 10);
+    finishedPantry(home, "K11", 10, 10);
     Object.assign(home, {
       position: camp,
       selected: camp,

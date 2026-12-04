@@ -16,15 +16,15 @@ test("a cabin job asks before spending the walk home and can be cancelled or con
   page,
 }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [cabinRecord(0)];
-    home.tent = { pitched: at("K6"), campfire: { fuel: 2, lit: true } };
+    home.tent = { pitched: at("P11"), campfire: { fuel: 2, lit: true } };
     home.daylight = 11;
   });
   await action(page, /^Set footings and sills · Finish/);
   const dialog = page.getByRole("dialog", { name: "Daylight is running short" });
   await expect(dialog).toContainText("leaves 1 min before dusk");
-  await expect(dialog).toContainText("K6 takes 2 min");
+  await expect(dialog).toContainText("P11 takes 2 min");
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Escape");
@@ -42,10 +42,10 @@ test("a cabin job asks before spending the walk home and can be cancelled or con
 
 test("work until dusk leaves time to walk back to the tent with a load", async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [cabinRecord(0)];
-    home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
-    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
+    home.tent = { pitched: at("P11"), campfire: { fuel: 1, lit: true } };
+    Object.assign(plotAt(home, "P11").stock, { food: 1, water: 1 });
     home.load.logs = 1;
     home.daylight = 9;
   });
@@ -55,7 +55,7 @@ test("work until dusk leaves time to walk back to the tent with a load", async (
   await action(page, /^Set footings and sills · Work until dusk · 2 min$/);
   await expect(page.locator("#clock")).toHaveText("0h 07m");
   await expect(page.locator("#inspect")).toContainText("0:02/0:10 h worked");
-  await walkTo(page, "K6");
+  await walkTo(page, "P11");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await expect(page.locator("#calendar")).toHaveText(/Autumn · Day 1\b/);
@@ -68,17 +68,17 @@ test("work until dusk leaves time to reach any tile of a supplied cabin past a c
   page,
 }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "H6");
-    plotAt(home, "H6").timber = "Felled";
+    standAt(home, "M11");
+    plotAt(home, "M11").timber = "Felled";
     home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
-    Object.assign(plotAt(home, "K4").stock, { food: 2, water: 2 });
-    home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
+    Object.assign(plotAt(home, "P9").stock, { food: 2, water: 2 });
+    home.tent = { pitched: at("L11"), campfire: { fuel: 1, lit: true } };
     home.daylight = 20;
   });
-  await expect(page.locator("#night")).toContainText("Return to the cabin at K5");
+  await expect(page.locator("#night")).toContainText("Return to the cabin at P10");
   await action(page, /^Limb and buck until dusk/);
   await expect(page.locator("#clock")).toHaveText("0h 08m");
-  await walkTo(page, "M4");
+  await walkTo(page, "R9");
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await action(page, /^Rest until tomorrow/);
   await expect(page.locator("#night")).toContainText("woke rested");
@@ -86,11 +86,11 @@ test("work until dusk leaves time to reach any tile of a supplied cabin past a c
 
 test("a detour toward the cabin warns before spending the walk home", async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "H6");
+    standAt(home, "M11");
     home.cabins = [cabinRecord(5, { hearth: { fuel: 2, lit: true } })];
     home.daylight = 10;
   });
-  await walkTo(page, "L1");
+  await walkTo(page, "Q6");
   await expect(page.getByRole("dialog")).toContainText("leaves 1 min before dusk");
   await action(page, /^Cancel$/);
   await expect(page.locator("#clock")).toHaveText("0h 10m");
@@ -98,9 +98,9 @@ test("a detour toward the cabin warns before spending the walk home", async ({ p
 
 test("a fixed job warns when the walk home would spend the last minute", async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [cabinRecord(0)];
-    home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
+    home.tent = { pitched: at("P11"), campfire: { fuel: 1, lit: true } };
     home.daylight = 12;
   });
   await action(page, /^Set footings and sills · Finish/);
@@ -113,16 +113,16 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
   page,
 }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "D4");
-    Object.assign(plotAt(home, "G6").stock, { food: 1, water: 1 });
+    standAt(home, "I9");
+    Object.assign(plotAt(home, "L11").stock, { food: 1, water: 1 });
     home.load.firewood = 1;
-    home.tent = { pitched: at("G6"), campfire: { fuel: 1, lit: true } };
+    home.tent = { pitched: at("L11"), campfire: { fuel: 1, lit: true } };
     home.daylight = 55;
   });
   await action(page, /^Fell tree/);
   await action(page, /^Limb and buck until dusk · 9 min$/);
   await frameClearing(page);
-  await rightClickTile(page, "G6");
+  await rightClickTile(page, "L11");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("#clock")).toHaveText("0h 01m");
   await action(page, /^Rest until tomorrow/);
@@ -131,13 +131,13 @@ test("after felling and bucking, a right-click home leaves the choice to sleep",
 
 test("collecting a log checks the slower walk back before changing the load", async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "H6");
-    plotAt(home, "H6").stock.logs = 1;
-    home.tent = { pitched: at("K6"), campfire: { fuel: 1, lit: true } };
+    standAt(home, "M11");
+    plotAt(home, "M11").stock.logs = 1;
+    home.tent = { pitched: at("P11"), campfire: { fuel: 1, lit: true } };
     home.daylight = 9;
   });
   await action(page, /^Pick up logs/);
-  await expect(page.getByRole("dialog")).toContainText("K6 takes 9 min");
+  await expect(page.getByRole("dialog")).toContainText("P11 takes 9 min");
   await action(page, /^Cancel$/);
   await expect(page.locator("#clock")).toHaveText("0h 09m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
@@ -147,26 +147,26 @@ test("bucking until dusk leaves the walk home and an hour to prepare a cold tent
   page,
 }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "D4");
-    plotAt(home, "D4").timber = "Felled";
-    home.tent = { pitched: at("G6") };
+    standAt(home, "I9");
+    plotAt(home, "I9").timber = "Felled";
+    home.tent = { pitched: at("L11") };
     home.daylight = 85;
   });
   await action(page, /^Limb and buck until dusk · 19 min$/);
   await expect(page.locator("#clock")).toHaveText("1h 06m");
   await expect(page.locator("#inspect")).toContainText("0:19/1:30 h worked");
   await expect(page.getByRole("button", { name: /until dusk/i })).toHaveCount(0);
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await expect(page.locator("#clock")).toHaveText("1h 01m");
 });
 
 test("a long autumn building order pauses with time to prepare a cold camp", async ({ page }) => {
   await pausedClock(page);
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [cabinRecord(0)];
-    home.tent = { pitched: at("K6") };
-    Object.assign(plotAt(home, "K6").stock, { food: 1, water: 1 });
+    home.tent = { pitched: at("P11") };
+    Object.assign(plotAt(home, "P11").stock, { food: 1, water: 1 });
     home.daylight = 70;
   });
   await action(page, /^Work on cabin until stage done/);
@@ -182,10 +182,10 @@ test("repeat hauling pauses before loading and can be resumed for the evening", 
 }) => {
   await pausedClock(page);
   await startFromSave(page, (home) => {
-    standAt(home, "H6");
+    standAt(home, "M11");
     home.cabins = [cabinRecord(0, { delivered: { logs: 0, stone: 0 } })];
-    plotAt(home, "H6").stock.logs = 1;
-    home.tent = { pitched: at("K6") };
+    plotAt(home, "M11").stock.logs = 1;
+    home.tent = { pitched: at("P11") };
     home.daylight = 40;
   });
   await action(page, /^Repeat haul · logs/);

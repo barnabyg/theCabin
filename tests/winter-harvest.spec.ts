@@ -16,7 +16,7 @@ import {
 // The harvest route through the first winter, cut at saved games so the parts run in
 // parallel: sow autumn turnips, lift and store them, then winter in the cabin to the thaw.
 
-const beds = ["G6", "H6", "I6"];
+const beds = ["L11", "M11", "N11"];
 
 test("trap two furs for three turnip seeds, tend the beds a week and reopen the garden", async ({
   baseURL,
@@ -32,7 +32,7 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
       "Autumn · Day 1 · Winter begins 1 December, in 51 days",
     );
     await expect(page.locator("#night")).toContainText("Sow by 16 October");
-    await walkTo(page, "I7");
+    await walkTo(page, "N12");
     await spendDaylight(page, /^Collect 1 fur/, 15);
     // The trapline holds one fur a day.
     const trap = page.getByRole("button", { name: /^Collect 1 fur/ });
@@ -41,7 +41,7 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     await rest(page);
     await action(page, /^Collect 1 fur/);
     await expect(page.locator("#load")).toContainText("2 fur");
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await spendDaylight(page, /^Walk to town/, 60);
     await expect(page.locator("#town")).toContainText("4 turnip seeds in stock");
     await expect(page.locator("#town")).toContainText("No squash seed in autumn");
@@ -64,7 +64,7 @@ test("trap two furs for three turnip seeds, tend the beds a week and reopen the 
     );
     await drawWater(page);
     for (const bed of beds) {
-      if (bed === "I6") await drawWater(page, 1);
+      if (bed === "N11") await drawWater(page, 1);
       await walkTo(page, bed);
       await spendDaylight(page, /^Water crop/, 2);
     }
@@ -116,7 +116,7 @@ test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) =
   await openWinter(page, ({ market }) => {
     const home = market.homestead;
     setDay(home, 46);
-    plotAt(home, "G6").stock.food = 0;
+    plotAt(home, "L11").stock.food = 0;
     for (const bed of beds)
       plotAt(home, bed).site = {
         kind: "Garden",
@@ -124,14 +124,14 @@ test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) =
       };
     finishedPantry(home);
     finishedCabin(home, 1, true);
-    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
-    standAt(home, "K4");
+    Object.assign(plotAt(home, "P9").stock, { food: 1, water: 1 });
+    standAt(home, "P9");
   });
-  await selectTile(page, "G6");
+  await selectTile(page, "L11");
   await expect(page.locator("#inspect")).toContainText("Turnip · 44/45 growing days · Moist 1");
   await restWeek(page);
   await expect(page.locator("#calendar")).toContainText("Autumn · Day 47");
-  await expect(page.locator("#message")).toHaveText("The turnip bed at G6 is ready to harvest.");
+  await expect(page.locator("#message")).toHaveText("The turnip bed at L11 is ready to harvest.");
   for (const bed of beds) {
     await walkTo(page, bed);
     await action(page, /^Harvest turnip/);
@@ -139,7 +139,7 @@ test("lift three ripe turnip beds and store 24 winter meals", async ({ page }) =
     for (let trip = 0; trip < 4; trip++) {
       await walkTo(page, bed);
       await action(page, /^Pick up food/);
-      await walkTo(page, "F6");
+      await walkTo(page, "K11");
       await action(page, /^Store harvest/);
     }
   }
@@ -154,9 +154,9 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
     const home = market.homestead;
     setDay(home, day.winter - 1);
     finishedCabin(home, 23, true);
-    finishedPantry(home, "F6", 24, 21);
-    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
-    standAt(home, "K4");
+    finishedPantry(home, "K11", 24, 21);
+    Object.assign(plotAt(home, "P9").stock, { food: 1, water: 1 });
+    standAt(home, "P9");
   });
   await expect(page.locator("#inspect")).toContainText("23 firewood · Lit");
   const winterSound = await page.locator("audio").getAttribute("src");
@@ -164,7 +164,7 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await expect(page.locator("#night")).not.toContainText("meals");
   const audio = page.locator("audio");
   await expect(audio).not.toHaveAttribute("src", winterSound ?? "");
-  await selectTile(page, "K4");
+  await selectTile(page, "P9");
   await expect(page.locator("#inspect")).toContainText("0 firewood · Unlit");
   await action(page, /^Start a fresh First winter/);
   await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
@@ -174,10 +174,10 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
   await expect(page.locator("#night")).toContainText("0 meals · 0 drinks");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "G6");
-  await selectTile(page, "F6");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "L11");
+  await selectTile(page, "K11");
   await expect(page.locator("#inspect")).not.toContainText("Pantry");
-  await selectTile(page, "K4");
+  await selectTile(page, "P9");
   await expect(page.locator("#inspect")).not.toContainText("Hearth");
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "First winter", exact: true })).toBeVisible();
@@ -187,9 +187,9 @@ test("resume the 19 December cold spell and reach the thaw", async ({ page }) =>
   await openWinter(page, (save) => {
     const home = save.market.homestead;
     setDay(home, day.coldSpell);
-    standAt(home, "K4");
+    standAt(home, "P9");
     finishedCabin(home, 5, true);
-    finishedPantry(home, "F6", 5, 3);
+    finishedPantry(home, "K11", 5, 3);
     save.unheated = true;
   });
   await expect(page.locator("#clock-date")).toHaveText("19 December 1750");
@@ -212,13 +212,13 @@ test("two unheated nights in the cabin force a retreat despite food and water", 
   await openWinter(page, (save) => {
     const home = save.market.homestead;
     setDay(home, day.coldSpell - 1);
-    standAt(home, "K4");
+    standAt(home, "P9");
     finishedCabin(home, 1);
-    finishedPantry(home, "F6", 6, 4);
+    finishedPantry(home, "K11", 6, 4);
   });
   await expect(page.locator("#calendar")).toContainText(`Winter · Day ${day.coldSpell - 1}`);
   await expect(page.locator("#clock-date")).toHaveText("18 December 1750");
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   await action(page, /^Light hearth/);
   await rest(page);
   await expect(page.locator("#inspect")).toContainText("0 firewood · Unlit");

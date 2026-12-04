@@ -7,16 +7,16 @@ test("builders return to a provisioned tent for three nights and pause before th
 }) => {
   await pausedClock(page);
   await openWinter(page, ({ market: { homestead: home } }) => {
-    standAt(home, "K6");
-    home.tent = { pitched: at("K6"), campfire: { fuel: 4, lit: true } };
+    standAt(home, "P11");
+    home.tent = { pitched: at("P11"), campfire: { fuel: 4, lit: true } };
     home.cabins = [cabinRecord(1, { rules: "realistic", delivered: { logs: 16, stone: 6 } })];
-    Object.assign(plotAt(home, "K6").stock, { food: 3, water: 4 });
+    Object.assign(plotAt(home, "P11").stock, { food: 3, water: 4 });
   });
   const night = page.locator("#night");
   await expect(night).toContainText("3 prepared nights");
   await expect(night).toContainText("Meals run out first");
-  await walkTo(page, "K4");
-  await expect(night).toContainText("Return to the tent at K6");
+  await walkTo(page, "P9");
+  await expect(night).toContainText("Return to the tent at P11");
   await action(page, /^Work on cabin until stage done/);
   await expect
     .poll(async () => {
@@ -29,7 +29,7 @@ test("builders return to a provisioned tent for three nights and pause before th
   await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#haul-summary")).toContainText("Paused");
-  await walkTo(page, "K6");
+  await walkTo(page, "P11");
   await expect(night).toContainText("0 meals · 1 drink");
   await restWeek(page);
   await expect(page.locator("#message")).toContainText(/forage/i);
@@ -42,10 +42,10 @@ test("camp readiness accounts for the road home before counting distant supplies
   page,
 }) => {
   await openWinter(page, ({ market: { homestead: home } }) => {
-    standAt(home, "P6");
+    standAt(home, "U11");
     home.daylight = 40;
-    home.tent = { pitched: at("G6"), campfire: { fuel: 3, lit: true } };
-    Object.assign(plotAt(home, "G6").stock, { food: 3, water: 3 });
+    home.tent = { pitched: at("L11"), campfire: { fuel: 3, lit: true } };
+    Object.assign(plotAt(home, "L11").stock, { food: 3, water: 3 });
   });
   await expect(page.locator("#night")).toContainText("3 prepared nights");
   await action(page, /^Walk to town/);
@@ -61,8 +61,8 @@ test("the last prepared tent night ends at winter even with autumn supplies left
 }) => {
   await openWinter(page, ({ market: { homestead: home } }) => {
     setDay(home, day.winter - 1);
-    home.tent = { pitched: at("G6"), campfire: { fuel: 4, lit: true } };
-    Object.assign(plotAt(home, "G6").stock, { food: 4, water: 4 });
+    home.tent = { pitched: at("L11"), campfire: { fuel: 4, lit: true } };
+    Object.assign(plotAt(home, "L11").stock, { food: 4, water: 4 });
   });
   await expect(page.locator("#night")).toContainText("1 prepared night");
   await expect(page.locator("#night")).toContainText("Prepared until winter");
@@ -81,7 +81,7 @@ test("missing shelter, food and water together costs one hour after save and res
   page,
 }) => {
   await openWinter(page);
-  await walkTo(page, "H6");
+  await walkTo(page, "M11");
   await rest(page);
   await action(page, /^Save First winter/);
   await page.reload();

@@ -39,7 +39,7 @@ test("the homestead fills a 1280 × 720 window under a slim top bar", async ({ p
   const stores = page.getByText(/^Pantry reserves/);
   await expect(stores).toBeHidden();
   await page.getByText("Stores and field guide").click();
-  await selectTile(page, "H6");
+  await selectTile(page, "M11");
   await expect(stores).toBeVisible();
 });
 
@@ -53,8 +53,8 @@ test("the panels collapse and the picture recentres on the uncovered map", async
   const centre = await screenAt(page, 8, 0, 4);
   expect(Math.abs(centre.x - (board.x + aside.x) / 2)).toBeLessThan(board.width * 0.1);
   // Keyboard focus reaches a tile at the far east edge, even under the panels.
-  await selectTile(page, "P7");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P7");
+  await selectTile(page, "U12");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "U12");
   await toggle.click();
   await expect(page.locator("#field-notes")).toBeHidden();
   const show = page.getByRole("button", { name: "Show panels" });

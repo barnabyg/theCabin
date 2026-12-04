@@ -11,8 +11,8 @@ test("recover after missing a winter meal and drink by bringing both back to the
     finishedCabin(home, 10, true);
     finishedPantry(home);
     // A lifted turnip harvest still lying on its bed.
-    plotAt(home, "G6").stock.food = 2;
-    standAt(home, "K4");
+    plotAt(home, "L11").stock.food = 2;
+    standAt(home, "P9");
   });
   await expect(page.locator("#night")).toContainText("Winter starts tomorrow");
   await expect(page.locator("#night")).toContainText("first meal and drink");
@@ -23,17 +23,17 @@ test("recover after missing a winter meal and drink by bringing both back to the
   await action(page, /^Save First winter/);
   await page.reload();
   await expect(page.locator("#night")).toContainText("Hungry");
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await action(page, /^Pick up food/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await action(page, /^Store harvest/);
-  await walkTo(page, "G7");
+  await walkTo(page, "L12");
   await action(page, /^Fill drinking pail/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await action(page, /^Store drinking water/);
   await expect(page.locator("#night")).toContainText("2 meals");
   await expect(page.locator("#night")).toContainText("4 drinks");
-  await walkTo(page, "K4");
+  await walkTo(page, "P9");
   await rest(page);
   await expect(page.locator("#calendar")).toContainText(`Day ${day.winter + 2}`);
   await expect(page.locator("#night")).toContainText("1 meal");
@@ -48,9 +48,9 @@ for (const cause of ["hunger", "thirst"]) {
       const home = market.homestead;
       setDay(home, day.winter);
       finishedCabin(home, 10, true);
-      if (cause === "hunger") finishedPantry(home, "F6", 0, 5);
-      else finishedPantry(home, "F6", 5, 0);
-      standAt(home, "K4");
+      if (cause === "hunger") finishedPantry(home, "K11", 0, 5);
+      else finishedPantry(home, "K11", 5, 0);
+      standAt(home, "P9");
     });
     await rest(page);
     await expect(page.locator("#night")).toContainText(cause === "hunger" ? "Hungry" : "Thirsty");

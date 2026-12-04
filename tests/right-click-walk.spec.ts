@@ -7,23 +7,23 @@ test("leaving the tent by right-click keeps the tools equipped and the settler e
   page,
 }) => {
   await page.goto("/");
-  await rightClickTile(page, "G7");
+  await rightClickTile(page, "L12");
   await action(page, /^Pitch tent/);
-  await rightClickTile(page, "H7");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "H7");
+  await rightClickTile(page, "M12");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "M12");
   await expect(clock(page)).toHaveText("10h 21m");
   await expect(page.locator("#load")).toHaveText("Empty (0/2)");
   await expect(page.getByRole("button", { name: /^Set down/ })).toHaveCount(0);
   const scene = await objects(page);
-  expect(scene).toContain("G7 tent");
-  expect(scene.filter((name) => name.includes("tool pack"))).toEqual(["H7 worn tool pack"]);
+  expect(scene).toContain("L12 tent");
+  expect(scene.filter((name) => name.includes("tool pack"))).toEqual(["M12 worn tool pack"]);
   expect(scene.some((name) => name.includes("water"))).toBe(false);
   await action(page, /^Fill watering can at stream/);
   await expect(page.locator("#load")).toHaveText("Watering can · 1 measure (1/2)");
-  await rightClickTile(page, "H7");
+  await rightClickTile(page, "M12");
   await expect(page.locator("#load")).toHaveText("Watering can · 2 measures (2/2)");
   await action(page, /^Set down watering can/);
-  expect(await objects(page)).toContain("H7 2 wateringCan");
+  expect(await objects(page)).toContain("M12 2 wateringCan");
 });
 
 test("a right-click walks the settler to an empty tile without doing anything there", async ({
@@ -31,9 +31,9 @@ test("a right-click walks the settler to an empty tile without doing anything th
 }) => {
   await page.goto("/?rules=quick");
   const before = await clock(page).textContent();
-  await rightClickTile(page, "G4");
-  await expect.poll(() => objects(page)).toContain("G4 settler");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "G4");
+  await rightClickTile(page, "L9");
+  await expect.poll(() => objects(page)).toContain("L9 settler");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "L9");
   await expect(clock(page)).not.toHaveText(before ?? "");
   await expect(page.locator("#load")).toContainText("(0/");
 });
@@ -42,11 +42,11 @@ test("a right-click on rock works it, and on the stone pile picks the stone up",
   page,
 }) => {
   await page.goto("/?rules=quick");
-  await rightClickTile(page, "E5");
-  await expect.poll(() => objects(page)).toContain("E5 settler");
+  await rightClickTile(page, "J10");
+  await expect.poll(() => objects(page)).toContain("J10 settler");
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 stone");
   // The stone pile offers only one job, so the settler does it.
-  await rightClickTile(page, "E5");
+  await rightClickTile(page, "J10");
   await expect(page.locator("#load")).toContainText("2 stone");
 });
 
@@ -54,14 +54,14 @@ test("successive right-clicks fell and buck a tree, then leave the log pile for 
   page,
 }) => {
   await page.goto("/?rules=quick");
-  await rightClickTile(page, "D4");
+  await rightClickTile(page, "I9");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   const buck = page.getByRole("button", { name: /limb and buck/i });
   await expect(buck).toHaveCount(1);
   await expect(buck).toHaveAccessibleName("Limb and buck 2 logs · 90 min");
-  await rightClickTile(page, "D4");
+  await rightClickTile(page, "I9");
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
-  await rightClickTile(page, "D4");
+  await rightClickTile(page, "I9");
   // Picking up and splitting are all on offer, so the settler waits for a choice.
   await expect(page.getByRole("button", { name: /^Pick up logs/ })).toBeVisible();
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs");
@@ -73,23 +73,23 @@ test("right-clicking the cabin with a bucked log keeps it available for delivery
 }) => {
   await page.goto("/?rules=quick");
   await reserveOpen(page);
-  await rightClickTile(page, "D4");
+  await rightClickTile(page, "I9");
   await action(page, /^Limb and buck 2 logs · 90 min/);
   await action(page, /^Pick up logs/);
-  await rightClickTile(page, "K4");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "K4");
+  await rightClickTile(page, "P9");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "P9");
   await expect(page.locator("#load")).toHaveText("1 log (1/1)");
-  await rightClickTile(page, "K4");
+  await rightClickTile(page, "P9");
   await action(page, /^Deliver materials/);
   await expect(page.locator("#inspect")).toContainText("Delivered · 1 logs, 0 stone");
 });
 
 test("a carried load does not stop a right-click picking up a lone pile", async ({ page }) => {
   await page.goto("/?rules=quick");
-  await walkTo(page, "E5");
+  await walkTo(page, "J10");
   await action(page, /^Work rock/);
   await action(page, /^Pick up stone/);
-  await rightClickTile(page, "D4");
+  await rightClickTile(page, "I9");
   // Felling is the only job on the tree; setting down the stone is not a job on the tile.
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   await expect(page.locator("#load")).toContainText("2 stone");
@@ -99,13 +99,13 @@ test("a right-drag turns the camera without walking, and the build menu stops ri
   page,
 }) => {
   await page.goto("/?rules=quick");
-  const g4 = await screenOf(page, "G4");
-  await page.mouse.move(g4.x, g4.y);
+  const target = await screenOf(page, "L9");
+  await page.mouse.move(target.x, target.y);
   await page.mouse.down({ button: "right" });
-  await page.mouse.move(g4.x + 60, g4.y, { steps: 5 });
+  await page.mouse.move(target.x + 60, target.y, { steps: 5 });
   await page.mouse.up({ button: "right" });
-  expect(await objects(page)).toContain("G6 settler");
+  expect(await objects(page)).toContain("L11 settler");
   await action(page, /^Build menu/);
-  await rightClickTile(page, "G4");
-  expect(await objects(page)).toContain("G6 settler");
+  await rightClickTile(page, "L9");
+  expect(await objects(page)).toContain("L11 settler");
 });
