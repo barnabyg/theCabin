@@ -1,10 +1,14 @@
 # The Cabin
 
+Try the [playable graphics prototype](docs/art-preview.md) to compare the proposed artwork with the existing models in an isolated clearing. Your ordinary campaign is preserved.
+
 A single-player homesteading game set near a fictional river town in the Illinois Country around 1750. The homestead is a 3D scene with a free camera, which opens looking north over the clearing with the river at your back.
 
 Choose **Find town road** above the map to see U11 on the eastern edge of the clearing. In Field Notes, choose **Walk here** to reach the road, then **Walk to town** to visit the merchant. The road takes 30 minutes each way, or 60 with a load. Choose **Walk home** at the merchant to return to U11.
 
 ## Controls
+
+To inspect an object, wheel in over its surface. The lens magnifies the last part of the zoom so the camera stays back from the object. The + and − controls zoom around the centre of the uncovered map. Drag to pan across a close-up, or press **Home** to glide back to the opening view.
 
 | Input                                  | Action                                                           |
 | -------------------------------------- | ---------------------------------------------------------------- |
@@ -42,6 +46,8 @@ The game uses port 43187 and Playwright uses 43188. Set `CABIN_PORT` or `CABIN_T
 The clearing fills the window below a slim top bar that shows the game title, your objective and the daylight clock. Field Notes, the cabin guide, the build menu and the winter panel float over the east edge of the map, and **Hide panels** folds them away. The camera centres its picture on the uncovered part of the map; pan to bring the eastern tiles out from under the panels. The settler's pack, the map key and the movement hints sit in the lower left corner, and status messages appear briefly at the top of the map. The window needs no scrolling at 1280 × 720 or larger. Windows narrower than 820 px stack the panels below the map.
 
 ### The scene
+
+For matched views with and without cast shadows, see the [lighting review](docs/lighting-review.md).
 
 The clearing is drawn with WebGL, so the game needs a browser with WebGL 2. The forest around the clearing grows to full height, about 15–20 m, from younger trees at its edge, while the clearing's own pines stay small enough to work among. The river south of the clearing flows: ripples drift downstream, the surface reflects the sky and catches the sun, the pebble bed shows through the shallows, and the water darkens through the evening, runs grey in autumn rain and the cold spell, and ices over in winter. In the Build menu the chosen building follows the pointer as a translucent model, green where it fits and red over a blocked site, with the reason beside the pointer; **R** or the Rotate button turns a cabin instead of tilting the camera. Blueprints, tiles still to clear, delivered material piles and each unfinished site's progress label show in the scene, and a stage just built rises from its base. The site names, the river label and the column and row references stay on their spots as the camera moves. Zoomed in, the ground shows grass and packed earth at the scale of a tile of about 2 m, with paths wearing in where the settler walks, bare earth around a cabin and soft shadows under trees, rocks and buildings. Grass tufts and small stones give way to buildings and worn paths. The cabin is built of notched round logs with daubed joints, a shingled roof, a plank door and a paned window; rocks, stumps, log and stone piles, garden beds and outbuildings carry the same detail. The settler strides when walking, swings an axe when felling or splitting, bends to lift or set down, holds a load in both arms, and drags a log behind them with its far end on the ground. Machines without a GPU (software WebGL) get a lighter forest, ground and fewer tufts. The scene follows the calendar. Autumn brings turning leaves and rain. Snow covers the ground, roofs and pines in winter, with colder blue light during the cold spell and patchy wet snow at the thaw. At nightfall the scene darkens under a cold moon and stars.
 
@@ -195,6 +201,6 @@ npx.cmd playwright install chromium
 npm.cmd run verify
 ```
 
-Biome checks formatting, lint and static diagnostics, TypeScript checks types, and Playwright drives the same controls available to the player. Tests reach tiles through the keyboard-accessible coordinate buttons and read the scene through a small `window.__cabin3d` hook rather than sampling pixels. Headless Chromium draws WebGL in software, where the scene drops antialiasing and shadows, renders at half resolution with a lighter level of detail and redraws at most ten times a second while things move. Verification also audits the locked dependencies, scans the project for secrets, checks package contents, and builds the static game in `dist/`. CI installs the Chromium system dependencies on Linux.
+Biome checks formatting, lint and static diagnostics, TypeScript checks types, and Playwright drives the same controls available to the player. Tests reach tiles through the keyboard-accessible coordinate buttons and read the scene through a small `window.__cabin3d` hook rather than sampling pixels. Headless Chromium draws WebGL in software, where the scene normally retains contact shadows, drops multisampling and cast shadows, renders at half resolution with a lighter level of detail and redraws at most ten times a second while things move. Verification also audits the locked dependencies, scans the project for secrets, checks package contents, and builds the static game in `dist/`. CI installs the Chromium system dependencies on Linux.
 
 Tests run with reduced motion, because software WebGL spends CPU on every animated frame; the few tests that check an animation turn motion back on. Software WebGL can use every core for one browser, so CI runs two tests at a time on each runner and splits the suite over four runners, while the other gates run in a job of their own. CI runs once for each pull request commit and once for each push to `main`.

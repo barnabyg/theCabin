@@ -1,4 +1,12 @@
+import { woodland } from "./scene3d-woodland";
+import logUrl from "./art/log.glb";
+import { usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
+import { detailedPreview, preview } from "./art-preview";
+import { previewCabin } from "./preview-cabin";
+import { previewControls } from "./preview-controls";
+import { previewTrapline } from "./preview-trapline";
+import atlasUrl from "./art/homestead.jpg";
 import { cameraButtons } from "./camera-buttons";
 import { currentLight } from "./daylight";
 import { pileLabel } from "./cabin-layout";
@@ -60,11 +68,16 @@ export function startScene3d(
   canvas.setAttribute("aria-hidden", "true");
   // Without a GPU, antialiasing and the shadow pass make each frame take seconds.
   const software = softwareRendering();
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
+  // Matched review views keep resolution, multisampling and scene detail fixed
+  // while switching the directional shadow pass on or off.
+  const lighting = new URLSearchParams(location.search).get("lighting");
+  const review = lighting === "full" || lighting === "contact";
+  const multisample = !software || review;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: multisample });
   terrain.append(canvas);
   // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
-  renderer.setPixelRatio(software ? 0.5 : Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = !software;
+  renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, 2) : 0.5);
+  renderer.shadowMap.enabled = review ? lighting === "full" : !software;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
@@ -76,10 +89,55 @@ export function startScene3d(
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
   const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full");
-  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software });
   const light = startLight(scene, plainLook);
+  // The sun's shadow camera is fixed in world space. Orbiting the sample
+  // can reuse the same map until the light or a shadow caster changes.
+  if (preview) light.sun.shadow.autoUpdate = false;
+  function shadowsChanged() {
+    light.sun.shadow.needsUpdate = true;
+    invalidate();
+  }
+  const river = startRiver(scene, anisotropy, plainLook, { invalidate, software, light });
   const trees: TreeDetail = software ? "low" : "full";
-  const world = startWorld3d(scene, game, terrain3d.ground, trees);
+  const atlas = detailedPreview ? new THREE.TextureLoader().load(atlasUrl, invalidate) : undefined;
+  if (atlas) {
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.anisotropy = Math.min(4, anisotropy);
+  }
+  const exterior = atlas && previewCabin(atlas);
+  const world = startWorld3d(scene, game, terrain3d.ground, trees, exterior, preview);
+  const trap = input.places?.find((place) => place.furReady);
+  const display = atlas && previewTrapline(atlas);
+  if (display && trap) {
+    display.rack.traverse((object) => {
+      object.userData.tile = trap.tile;
+    });
+    world.pickables.add(display.rack);
+  }
+  let logStatus = "procedural";
+  if (detailedPreview) {
+    void woodland(anisotropy).then(
+      (sample) => {
+        scene.add(sample.ground);
+        terrain3d.ground.setWoodland(sample.moss, sample.gravel);
+        world.setSampleTree(sample.tree);
+        shadowsChanged();
+      },
+      (error) => console.warn("Keeping the original woodland", error),
+    );
+    logStatus = "loading";
+    usePageModel(
+      logUrl,
+      (model) => {
+        world.setLogModel(model);
+        logStatus = "loaded";
+        shadowsChanged();
+      },
+      () => {
+        logStatus = "fallback";
+      },
+    );
+  }
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain, input.places);
   // Smoke alone redraws slowly, and slower still without a GPU.
@@ -115,6 +173,7 @@ export function startScene3d(
     return true;
   }
   let drawn = 0;
+  let castersMoved = false;
   function tick(now: number) {
     frame = 0;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
@@ -124,9 +183,13 @@ export function startScene3d(
     last = now;
     let moving = applyHeld(dt);
     if (rig.step(dt)) moving = true;
-    if (world.animate(elapsed)) moving = true;
+    const walking = world.animate(elapsed);
     if (river.animate(dt)) moving = true;
-    if (effects.animate()) moving = true;
+    const working = effects.animate();
+    if (walking || working) moving = true;
+    // Include the last frame when a pose settles or a falling tree disappears.
+    if (castersMoved || walking || working) light.sun.shadow.needsUpdate = true;
+    castersMoved = walking || working;
     if (weather.animate(dt)) moving = true;
     // Without a GPU each frame costs tens of milliseconds, so while things move draw at
     // most ten frames a second; the last frame of a movement is always drawn.
@@ -178,7 +241,7 @@ export function startScene3d(
     buttons.zoomOut.disabled = !rig.canZoomOut;
     invalidate();
   }
-  function zoom(factor: number, toward?: { x: number; z: number }) {
+  function zoom(factor: number, toward?: THREE.Vector3) {
     rig.zoom(factor, toward);
     moved();
   }
@@ -236,15 +299,18 @@ export function startScene3d(
     for (; object; object = object.parent) if (!object.visible) return false;
     return true;
   }
+  function visibleHit() {
+    hits.length = 0;
+    raycaster.intersectObject(world.pickables, true, hits);
+    // The raycaster also hits hidden parts, such as the settler's stowed log and axe.
+    return hits.find(({ object }) => shown(object));
+  }
   // The object under the pointer selects its tile (a tree its own, the settler where it
   // stands, anything else the tile it covers). During placement only the ground counts.
   function tileAt(clientX: number, clientY: number): Point | undefined {
     aim(clientX, clientY);
     if (!game.planning) {
-      hits.length = 0;
-      raycaster.intersectObject(world.pickables, true, hits);
-      // The raycaster also hits hidden parts, such as the settler's stowed log and axe.
-      const hit = hits.find(({ object }) => shown(object));
+      const hit = visibleHit();
       if (hit) {
         if (hit.object.userData.settler) return { ...game.position };
         const own = hit.object.userData.tile as Point | undefined;
@@ -324,8 +390,12 @@ export function startScene3d(
     (event) => {
       event.preventDefault();
       const delta = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
-      const point = groundAt(event.clientX, event.clientY);
-      zoom(Math.exp(delta * 0.0015), point && { x: point.x, z: point.z });
+      aim(event.clientX, event.clientY);
+      const surface = game.planning ? undefined : visibleHit()?.point;
+      zoom(
+        Math.exp(delta * 0.0015),
+        surface ?? raycaster.ray.intersectPlane(ground, groundPoint) ?? undefined,
+      );
     },
     { passive: false },
   );
@@ -341,13 +411,14 @@ export function startScene3d(
     moved();
   }
   function sync() {
+    if (display) display.hide.visible = !!trap?.furReady?.();
     world.sync();
     // Lets tests and tools read where unused materials lie.
     terrain.dataset.piles = game.cabins.map(pileLabel).filter(Boolean).join("; ");
     light.set(currentLight());
     labels.sync(game);
     effects.sync();
-    invalidate();
+    shadowsChanged();
   }
   /** Dress the scene for a season and weather. */
   let look = plainLook;
@@ -359,7 +430,7 @@ export function startScene3d(
     world.setLook(look);
     light.setLook(look);
     weather.setLook(look);
-    invalidate();
+    shadowsChanged();
   }
   function setHover(tile?: Point) {
     world.setHover(tile);
@@ -389,6 +460,7 @@ export function startScene3d(
       y: rect.top + ((1 - projected.y) / 2) * rect.height,
     };
   }
+  if (preview) previewControls(terrain, rig, moved);
   // A small hook for browser tests.
   Object.assign(window, {
     __cabin3d: {
@@ -406,7 +478,24 @@ export function startScene3d(
         rig.settle();
         moved();
       },
+      contactAt: terrain3d.ground.contactAt,
       objects: world.objects,
+      woodland: () => {
+        const oaks: string[] = [];
+        world.pickables.traverse((node) => {
+          if (node.name === "Woodland oak")
+            oaks.push(
+              coordinate({ x: Math.floor(node.position.x), y: Math.floor(node.position.z) }),
+            );
+        });
+        return {
+          oaks: oaks.sort(),
+          bank: !!scene.getObjectByName("Shingle"),
+          grass: scene.getObjectByName("Grass") instanceof THREE.InstancedMesh,
+        };
+      },
+      preview: () => ({ cabin: !!exterior?.parent, fur: display?.hide.visible ?? false }),
+      logs: () => ({ status: logStatus, instances: world.logs() }),
       cabinVertexCount: world.cabinVertexCount,
       river: river.hook,
       ghost: ghost.describe,

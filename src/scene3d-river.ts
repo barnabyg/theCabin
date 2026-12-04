@@ -21,6 +21,8 @@ import { waterMaterial } from "./scene3d-water";
 import { LAND_ROWS } from "./world";
 
 export interface RiverOptions {
+  /** The moon is directional too. Water glints follow the actual sun. */
+  light: { sun: THREE.DirectionalLight; hemisphere: THREE.HemisphereLight };
   /** Ask the scene for another frame. */
   invalidate: () => void;
   /** Software WebGL: the water moves only when something else redraws the scene. */
@@ -528,20 +530,12 @@ export function startRiver(
   scene.add(reeds);
 
   // --- Light: follow the scene's sun, sky and hemisphere ---------------------------------
-  let sun: THREE.DirectionalLight | undefined, hemisphere: THREE.HemisphereLight | undefined;
+  const { sun, hemisphere } = options.light;
   function followLight() {
-    if (!sun || !hemisphere)
-      scene.traverse((o) => {
-        if (o instanceof THREE.DirectionalLight) sun = o;
-        if (o instanceof THREE.HemisphereLight) hemisphere = o;
-      });
     if (scene.background instanceof THREE.Color) uniforms.sky.value.copy(scene.background);
-    if (sun) {
-      uniforms.sunDir.value.subVectors(sun.position, sun.target.position).normalize();
-      uniforms.sunColor.value.copy(sun.color).multiplyScalar(sun.intensity * 0.4);
-    }
-    if (sun && hemisphere)
-      uniforms.light.value = Math.min(1.2, hemisphere.intensity * 0.55 + sun.intensity * 0.18);
+    uniforms.sunDir.value.subVectors(sun.position, sun.target.position).normalize();
+    uniforms.sunColor.value.copy(sun.color).multiplyScalar(sun.intensity * 0.4);
+    uniforms.light.value = Math.min(1.2, hemisphere.intensity * 0.55 + sun.intensity * 0.18);
   }
 
   // --- Motion ----------------------------------------------------------------------------

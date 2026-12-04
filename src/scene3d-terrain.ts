@@ -64,6 +64,7 @@ export function buildTerrain(
     side: THREE.DoubleSide,
     map: foliageAtlas(),
     alphaTest: 0.42,
+    alphaToCoverage: true,
   });
   const kinds: {
     geometry: THREE.BufferGeometry;

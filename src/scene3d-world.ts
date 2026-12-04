@@ -1,4 +1,5 @@
 import { plotTiles } from "./map-grid";
+import { stackedLogs } from "./log-layout";
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
@@ -22,7 +23,27 @@ import {
 import { Mesh } from "./mesh";
 import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
-// Every object from game state, built from the game's own Mesh models.
+// Stack up to six billets, with upper tiers resting in the grooves of the tier below.
+function stackLogs(
+  group: THREE.Group,
+  model: THREE.Group,
+  tile: Point,
+  floor: number,
+  count: number,
+) {
+  for (const billet of stackedLogs(tile.x + 0.5, tile.y + 0.5, count)) {
+    const log = model.clone();
+    log.position.set(billet.x, floor + billet.height, billet.z);
+    log.rotation.y = billet.reverse ? Math.PI : 0;
+    log.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        node.userData.tile = tile;
+        node.userData.billet = true;
+      }
+    });
+    group.add(log);
+  }
+}
 
 // --- Objects from game state -------------------------------------------------------------
 interface Built {
@@ -100,7 +121,7 @@ function gravel3d(x: number, z: number, count: number, seed: number) {
 
 /** The worn paths and contact shadows the ground paints from the game. */
 interface GroundState {
-  update(game: Homestead): boolean;
+  update(game: Homestead, stacked: boolean): boolean;
 }
 
 export function startWorld3d(
@@ -109,6 +130,8 @@ export function startWorld3d(
   ground?: GroundState,
   /** Software WebGL draws the clearing's pines lighter, as it does the forest. */
   trees: TreeDetail = "full",
+  sampleExterior?: THREE.Mesh,
+  faceCamera = false,
 ) {
   // Objects the pointer can pick. Each carries the tile it selects, if it is not the ground.
   const pickables = new THREE.Group();
@@ -128,16 +151,23 @@ export function startWorld3d(
     } else store.delete(key);
   }
 
+  let logModel: THREE.Group | undefined;
+
+  let sampleTree: ((tile: Point) => THREE.Group | undefined) | undefined;
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
-    const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
-    if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
+    const meshes = [plotModel3d(plot, x, z, raised, i + 1, !logModel)];
+    const oak = plot.timber === "Tree" ? sampleTree?.(plotTiles[i]) : undefined;
+    if (plot.timber === "Tree" && !oak) meshes.push(pine3d(x, z + 0.22, i, trees));
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     const body = detailed(geometry);
     group.add(body);
+    if (oak) group.add(oak);
+    if (logModel && plot.stock.logs)
+      stackLogs(group, logModel, plotTiles[i], raised, plot.stock.logs);
     // Trees select their own tile wherever the crown hangs.
     if (plot.timber === "Tree") body.userData.tile = { x: x - 0.5, y: z - 0.5 };
     const site = plot.site;
@@ -149,6 +179,8 @@ export function startWorld3d(
   }
 
   function buildCabin(cabin: Cabin, inside: boolean, signature: string): Built {
+    if (sampleExterior && cabin === game.cabins[0] && cabin.complete && !inside)
+      return { signature, object: sampleExterior };
     const group = new THREE.Group();
     const { x, y } = cabin.origin;
     const { width, height } = cabin.size;
@@ -204,8 +236,8 @@ export function startWorld3d(
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
   const figure = new THREE.Group();
   // Face into the clearing so the starting view shows the pack and its hanging pot.
-  figure.rotation.y = -Math.PI * 0.75;
-  const rig = settlerRig();
+  figure.rotation.y = faceCamera ? 0.12 : -Math.PI * 0.75;
+  const rig = settlerRig(!!sampleExterior);
   figure.add(rig.root);
   const footShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2),
@@ -283,7 +315,7 @@ export function startWorld3d(
 
     noticeWork();
     rig.carry(carriedItem());
-    ground?.update(game);
+    ground?.update(game, !!logModel);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
     if (!placed) {
@@ -364,6 +396,40 @@ export function startWorld3d(
   }
 
   return {
+    /** Inspect actual imported meshes through the existing browser test hook. */
+    logs() {
+      const instances: {
+        tile: Point;
+        maps: (string | undefined)[];
+        size: number[];
+        centre: number[];
+      }[] = [];
+      pickables.traverse((node) => {
+        if (!(node instanceof THREE.Mesh) || !node.userData.billet) return;
+        const bounds = new THREE.Box3().setFromObject(node);
+        const material = node.material;
+        instances.push({
+          tile: node.userData.tile,
+          maps: [material.map, material.normalMap, material.roughnessMap].map((t) => t?.colorSpace),
+          size: bounds.getSize(new THREE.Vector3()).toArray(),
+          centre: bounds.getCenter(new THREE.Vector3()).toArray(),
+        });
+      });
+      return instances;
+    },
+    setSampleTree(tree: NonNullable<typeof sampleTree>) {
+      sampleTree = tree;
+      for (const [i, built] of plots)
+        if (game.plots[i].timber === "Tree" && tree(plotTiles[i])) built.signature = "";
+      sync();
+    },
+    setLogModel(model: THREE.Group) {
+      logModel = model;
+      // Only invalidate plots with visible log stock. Their procedural geometry is owned
+      // by the plot, while imported geometry lives for the lifetime of the template.
+      for (const [i, built] of plots) if (game.plots[i].stock.logs) built.signature = "";
+      sync();
+    },
     plotObject: (index: number) => plots.get(index)?.object,
     cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,
     cabinVertexCount: (index: number) =>

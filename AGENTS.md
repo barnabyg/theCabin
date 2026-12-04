@@ -1,5 +1,9 @@
 ## Agent skills
 
+### Game artwork
+
+Before changing models, materials, lighting, scenery or game illustrations, follow the [naturalistic art direction and review checklist](docs/art-direction.md).
+
 ### Issue tracker
 
 Track issues and specs in GitHub Issues. Read [issue tracker guidance](docs/agents/issue-tracker.md) when working with tickets.
