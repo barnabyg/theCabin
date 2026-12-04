@@ -707,7 +707,8 @@ aside {
     --panel-width: clamp(300px, 32vw, 400px);
   }
   .panel-stack .card {
-    padding: 10px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
   }
   #actions {
     display: grid;
@@ -721,7 +722,7 @@ aside {
   #night:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
+    gap: 2px 4px;
   }
   #night :is(p, h2, details) {
     grid-column: 1 / -1;
