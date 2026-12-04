@@ -996,3 +996,9 @@ aside {
   background: rgba(47, 66, 52, 0.88);
   color: #ffefd0;
 }
+
+.art-loading {
+  font-size: 13px;
+  padding: 4px 8px;
+  background: #314c3c;
+}

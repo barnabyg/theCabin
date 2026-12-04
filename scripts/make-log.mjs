@@ -172,16 +172,36 @@ function png(pixels) {
     const body = Buffer.concat([Buffer.from(tag), data]);
     return Buffer.concat([word(data.length, true), body, word(crc32(body), true)]);
   }
+  // Choose a lossless PNG predictor per row by the sum of absolute signed residuals.
   const rows = [];
-  for (let y = 0; y < size; y++)
-    rows.push(Buffer.alloc(1), pixels.subarray(3 * y * size, 3 * (y + 1) * size));
+  const stride = 3 * size;
+  for (let y = 0; y < size; y++) {
+    const candidates = Array.from({ length: 4 }, (_, filter) => ({
+      filter,
+      score: 0,
+      data: Buffer.alloc(stride),
+    }));
+    for (let x = 0; x < stride; x++) {
+      const i = y * stride + x;
+      const left = x < 3 ? 0 : pixels[i - 3],
+        up = y ? pixels[i - stride] : 0;
+      const predictions = [0, left, up, Math.floor((left + up) / 2)];
+      for (const row of candidates) {
+        const delta = (pixels[i] - predictions[row.filter]) & 255;
+        row.data[x] = delta;
+        row.score += Math.min(delta, 256 - delta);
+      }
+    }
+    const best = candidates.sort((a, b) => a.score - b.score)[0];
+    rows.push(Buffer.from([best.filter]), best.data);
+  }
   return Buffer.concat([
     Buffer.from("89504e470d0a1a0a", "hex"),
     chunk(
       "IHDR",
       Buffer.concat([word(size, true), word(size, true), Buffer.from([8, 2, 0, 0, 0])]),
     ),
-    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IDAT", deflateSync(Buffer.concat(rows), { level: 9 })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

@@ -43,24 +43,62 @@ export function disposeModel(root: THREE.Object3D) {
 
 /** Keep the procedural scene usable while loading or if a request fails.
  * A page restored from the back/forward cache still owns its instances. */
-export function usePageModel(url: string, ready: (model: THREE.Group) => void, failed: () => void) {
+export async function usePageModel(url: string, ready: (model: THREE.Group) => void) {
   let retired = false;
   let template: THREE.Group | undefined;
-  window.addEventListener("pagehide", (event) => {
+  function retire(event: PageTransitionEvent) {
     if (event.persisted) return;
     retired = true;
     if (template) disposeModel(template);
-  });
-  void loadModel(url).then(
-    (model) => {
-      if (retired) return disposeModel(model);
-      template = model;
-      ready(model);
-    },
-    (error) => {
-      if (retired) return;
-      console.warn(`Keeping the original model because ${url} could not load`, error);
-      failed();
-    },
-  );
+  }
+  window.addEventListener("pagehide", retire);
+  try {
+    template = await loadModel(url);
+  } catch (error) {
+    window.removeEventListener("pagehide", retire);
+    throw error;
+  }
+  if (retired) disposeModel(template);
+  else ready(template);
+}
+
+/** Load independently. A retry must never install a second copy of a successful asset. */
+export function loadArtwork(tasks: Record<string, () => Promise<void>>) {
+  const panel = document.createElement("div");
+  panel.className = "art-loading";
+  const message = document.createElement("span");
+  message.setAttribute("role", "status");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.textContent = "Retry artwork";
+  panel.append(message, retry);
+  document.querySelector(".topbar")?.append(panel);
+  const pending = new Set<string>();
+  const failed = new Set<string>();
+  function show() {
+    const parts = [];
+    if (pending.size) parts.push(`Loading ${[...pending].join(", ")}…`);
+    if (failed.size) parts.push(`Using simpler artwork for ${[...failed].join(", ")}.`);
+    message.textContent = parts.join(" ");
+    retry.hidden = !failed.size;
+    panel.hidden = !parts.length;
+  }
+  async function run(name: string) {
+    failed.delete(name);
+    pending.add(name);
+    show();
+    try {
+      await tasks[name]();
+    } catch (error) {
+      failed.add(name);
+      console.warn(`Could not load ${name}`, error);
+    } finally {
+      pending.delete(name);
+      show();
+    }
+  }
+  retry.onclick = () => {
+    for (const name of [...failed]) void run(name);
+  };
+  for (const name of Object.keys(tasks)) void run(name);
 }

@@ -1,7 +1,7 @@
 import { graphicsControl, presets } from "./graphics";
 import { woodland } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
-import { usePageModel } from "./scene3d-assets";
+import { loadArtwork, usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
 import { detailedPreview, preview } from "./art-preview";
 import { previewCabin } from "./preview-cabin";
@@ -99,8 +99,18 @@ export function startScene3d(
   }
   const river = startRiver(scene, anisotropy, plainLook, { invalidate, software, light });
   const trees: TreeDetail = software ? "low" : "full";
-  const atlas = detailedPreview ? new THREE.TextureLoader().load(atlasUrl, invalidate) : undefined;
+  const atlas = detailedPreview ? new THREE.Texture() : undefined;
   if (atlas) {
+    // A neutral timber surface keeps the cabin and rack visible during loading or failure.
+    const fallback = document.createElement("canvas");
+    fallback.width = fallback.height = 1;
+    const brush = fallback.getContext("2d");
+    if (brush) {
+      brush.fillStyle = "#967452";
+      brush.fillRect(0, 0, 1, 1);
+    }
+    atlas.image = fallback;
+    atlas.needsUpdate = true;
     atlas.colorSpace = THREE.SRGBColorSpace;
     atlas.anisotropy = Math.min(4, anisotropy);
   }
@@ -115,28 +125,38 @@ export function startScene3d(
     world.pickables.add(display.rack);
   }
   let logStatus = "procedural";
-  if (detailedPreview) {
-    void woodland(anisotropy).then(
-      (sample) => {
+  if (atlas) {
+    loadArtwork({
+      homestead: async () => {
+        const image = new Image();
+        image.src = atlasUrl;
+        await image.decode();
+        atlas.dispose();
+        atlas.image = image;
+        atlas.needsUpdate = true;
+        invalidate();
+      },
+      woodland: async () => {
+        const sample = await woodland(anisotropy);
         scene.add(sample.ground);
         terrain3d.ground.setWoodland(sample.moss, sample.gravel);
         world.setSampleTree(sample.tree);
         shadowsChanged();
       },
-      (error) => console.warn("Keeping the original woodland", error),
-    );
-    logStatus = "loading";
-    usePageModel(
-      logUrl,
-      (model) => {
-        world.setLogModel(model);
-        logStatus = "loaded";
-        shadowsChanged();
+      logs: async () => {
+        logStatus = "loading";
+        try {
+          await usePageModel(logUrl, (model) => {
+            world.setLogModel(model);
+            logStatus = "loaded";
+            shadowsChanged();
+          });
+        } catch (error) {
+          logStatus = "fallback";
+          throw error;
+        }
       },
-      () => {
-        logStatus = "fallback";
-      },
-    );
+    });
   }
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain, input.places);
@@ -482,6 +502,7 @@ export function startScene3d(
   // A small hook for browser tests.
   Object.assign(window, {
     __cabin3d: {
+      resources: () => ({ ...renderer.info.memory }),
       screenAt,
       /** Client coordinates of a tile's centre, such as "I9". */
       screenOf(code: string) {
