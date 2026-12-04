@@ -160,7 +160,7 @@ test("rotates, tilts and zooms within limits, and Home resets", async ({ page })
   // Software WebGL on CI makes each actionability check wait on slow frames, so
   // dispatch the remaining clicks directly; the buttons disable at their limits.
   while (await zoomIn.isEnabled()) await zoomIn.dispatchEvent("click");
-  expect((await cameraOf(page)).distance).toBe(3);
+  expect((await cameraOf(page)).distance).toBe(0.75);
   while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
   expect((await cameraOf(page)).distance).toBe(55);
 

@@ -1,5 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
-import { action, cameraOf, clickTile, hoverTile, screenOf } from "./controls";
+import {
+  action,
+  cameraOf,
+  clickTile,
+  ghost,
+  hoverTile,
+  screenAt,
+  screenOf,
+  setCamera,
+} from "./controls";
 
 // Screen distance between the centres of two neighbouring tiles.
 async function tileSpan(page: Page, a: string, b: string) {
@@ -79,4 +88,76 @@ test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
   await clickTile(page, "Q10");
   await expect(page.locator("#plan-menu")).toBeHidden();
   await expect(page.locator("#inspect")).toContainText("Blueprint");
+});
+
+test("inspection holds the pointer through optical zoom and returns to the opening view", async ({
+  page,
+}) => {
+  await page.goto("/?rules=quick");
+  const home = await cameraOf(page);
+  // Bare ground off centre, with the side panels still open.
+  const before = await screenOf(page, "Q10");
+  const span = await tileSpan(page, "Q10", "P10");
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.wheel(0, -3000);
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  const after = await screenOf(page, "Q10");
+  const magnification = (await tileSpan(page, "Q10", "P10")) / span;
+  expect(magnification).toBeGreaterThan(15);
+  // Browser wheel coordinates are integer CSS pixels. Check within one original pixel.
+  expect(Math.abs(after.x - before.x) / magnification).toBeLessThan(1);
+  expect(Math.abs(after.y - before.y) / magnification).toBeLessThan(1);
+  await page.mouse.click(before.x, before.y);
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "Q10");
+  await page.keyboard.press("Home");
+  expect(await cameraOf(page)).toEqual(home);
+  expect(await tileSpan(page, "Q10", "P10")).toBeCloseTo(span, 0);
+});
+
+for (const distance of [0.75, 55]) {
+  test(`picking, pinned labels and placement survive resize at distance ${distance}`, async ({
+    page,
+  }) => {
+    await page.goto("/?rules=quick");
+    const label = page.locator('.map-label[data-text="TRAPLINE"]');
+    for (const [width, pitch] of [
+      [1440, 0.2],
+      [1152, 1.5],
+    ]) {
+      await page.setViewportSize({ width, height: 820 });
+      await setCamera(page, { x: 8.5, z: 6.5, yaw: 0.15, pitch, distance });
+      const at = await screenOf(page, "N12");
+      await expect
+        .poll(async () => {
+          const box = await label.boundingBox();
+          return box
+            ? Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y)
+            : Infinity;
+        })
+        .toBeLessThan(1);
+      await clickTile(page, "N12");
+      await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "N12");
+    }
+    await action(page, /^Build menu/);
+    await setCamera(page, { x: 11.5, z: 4.5, yaw: 0.4, pitch: 1.1, distance });
+    await hoverTile(page, "Q10");
+    await expect.poll(() => ghost(page)).toBe("P9 Cabin south allowed");
+    await clickTile(page, "Q10");
+    await expect(page.locator("#inspect")).toContainText("Blueprint");
+  });
+}
+
+test("wheel inspection keeps a raised surface under the pointer at the lowest tilt", async ({
+  page,
+}) => {
+  await page.goto("/?rules=quick");
+  await setCamera(page, { x: 6.5, z: 5.5, pitch: 0.2, distance: 9 });
+  const torso = await screenAt(page, 6.5, 0.55, 5.5);
+  await page.mouse.move(torso.x, torso.y);
+  await page.mouse.wheel(0, -3000);
+  await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+  await page.mouse.click(torso.x, torso.y);
+  await page.mouse.move(torso.x + 1, torso.y);
+  await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "L11");
+  await expect(page.locator("#plan-tip")).toContainText("Settler is here");
 });

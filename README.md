@@ -6,6 +6,8 @@ Choose **Find town road** above the map to see U11 on the eastern edge of the cl
 
 ## Controls
 
+To inspect an object, wheel in over its surface. The lens magnifies the last part of the zoom so the camera stays back from the object. The + and − controls zoom around the centre of the uncovered map. Drag to pan across a close-up, or press **Home** to glide back to the opening view.
+
 | Input                                  | Action                                                           |
 | -------------------------------------- | ---------------------------------------------------------------- |
 | Arrow keys                             | Walk the settler one tile                                        |

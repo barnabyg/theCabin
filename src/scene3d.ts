@@ -195,7 +195,7 @@ export function startScene3d(
     buttons.zoomOut.disabled = !rig.canZoomOut;
     invalidate();
   }
-  function zoom(factor: number, toward?: { x: number; z: number }) {
+  function zoom(factor: number, toward?: THREE.Vector3) {
     rig.zoom(factor, toward);
     moved();
   }
@@ -253,15 +253,18 @@ export function startScene3d(
     for (; object; object = object.parent) if (!object.visible) return false;
     return true;
   }
+  function visibleHit() {
+    hits.length = 0;
+    raycaster.intersectObject(world.pickables, true, hits);
+    // The raycaster also hits hidden parts, such as the settler's stowed log and axe.
+    return hits.find(({ object }) => shown(object));
+  }
   // The object under the pointer selects its tile (a tree its own, the settler where it
   // stands, anything else the tile it covers). During placement only the ground counts.
   function tileAt(clientX: number, clientY: number): Point | undefined {
     aim(clientX, clientY);
     if (!game.planning) {
-      hits.length = 0;
-      raycaster.intersectObject(world.pickables, true, hits);
-      // The raycaster also hits hidden parts, such as the settler's stowed log and axe.
-      const hit = hits.find(({ object }) => shown(object));
+      const hit = visibleHit();
       if (hit) {
         if (hit.object.userData.settler) return { ...game.position };
         const own = hit.object.userData.tile as Point | undefined;
@@ -341,8 +344,12 @@ export function startScene3d(
     (event) => {
       event.preventDefault();
       const delta = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
-      const point = groundAt(event.clientX, event.clientY);
-      zoom(Math.exp(delta * 0.0015), point && { x: point.x, z: point.z });
+      aim(event.clientX, event.clientY);
+      const surface = game.planning ? undefined : visibleHit()?.point;
+      zoom(
+        Math.exp(delta * 0.0015),
+        surface ?? raycaster.ray.intersectPlane(ground, groundPoint) ?? undefined,
+      );
     },
     { passive: false },
   );
