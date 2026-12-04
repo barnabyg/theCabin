@@ -231,6 +231,7 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
 
   const uniforms = {
     ...groundLook,
+    softOcclusion: { value: false },
     grassMap: { value: grassTexture(anisotropy) },
     earthMap: { value: earthTexture(anisotropy) },
     speckMap: { value: speckTexture(anisotropy) },
@@ -261,6 +262,7 @@ uniform sampler2D grassMap, earthMap, speckMap, noiseMap, groundMap;
 uniform sampler2D mossMap, gravelMap;
 #endif
 uniform vec4 groundRect;
+uniform bool softOcclusion;
 uniform vec3 grassTint, dryColor, speckColor;
 uniform float dryness, speckAmount, snow, wet, cold;`,
       )
@@ -277,7 +279,8 @@ grass = mix(grass, g2, smoothstep(0.38, 0.62, n1.r));
 #endif
 grass *= mix(0.78, 1.2, n1.g) * mix(0.9, 1.1, n2.r) * grassTint;
 grass = mix(grass, dryColor * mix(0.75, 1.15, n2.g), dryness * smoothstep(0.35, 0.75, n1.b));
-vec4 site = texture2D(groundMap, (p - groundRect.xy) / groundRect.zw);
+vec2 siteUV=(p-groundRect.xy)/groundRect.zw;
+vec4 site = texture2D(groundMap, siteUV);
 float worn = smoothstep(0.2, 0.75, site.r * mix(0.7, 1.25, n2.a));
 vec3 ground = grass;
 if (worn > 0.0) ground = mix(grass, texture2D(earthMap, p / 1.5).rgb * mix(0.85, 1.12, n2.b), worn);
@@ -314,6 +317,19 @@ ground *= 1.0 - wet * 0.32 * (1.0 - cover);
 ground = mix(ground, ground * vec3(0.86, 0.94, 1.12), cold);
 ground *= 1.0 - 0.62 * site.g;
 diffuseColor.rgb *= ground;`,
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        `
+#include <aomap_fragment>
+// Broaden the footprint only in indirect light. Direct sun and hearth light
+// still reach the edge of a wall, even when it obscures part of the sky.
+if(softOcclusion){
+  vec2 d=vec2(0.14)/groundRect.zw;
+  float nearby=texture2D(groundMap,siteUV+d).g+texture2D(groundMap,siteUV-d).g
+    +texture2D(groundMap,siteUV+vec2(d.x,-d.y)).g+texture2D(groundMap,siteUV+vec2(-d.x,d.y)).g;
+  reflectedLight.indirectDiffuse*=1.0-0.11*nearby;
+}`,
       );
   };
   // Static instead of per-plot materials keep the ground one shader for every plane.
@@ -583,7 +599,8 @@ diffuseColor.rgb *= ground;`,
     original: slot.value,
   }));
   return {
-    setQuality(size: number, density: number) {
+    setQuality(size: number, density: number, softOcclusion: boolean) {
+      uniforms.softOcclusion.value = softOcclusion;
       tufts.count = Math.round(tuftSpots.length * density);
       for (const { slot, original } of surfaces) {
         if (slot.value.image.width === size) continue;

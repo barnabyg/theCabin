@@ -1,3 +1,4 @@
+import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
 import woodlandUrl from "./art/woodland.jpg";
 import { blobTexture } from "./scene3d-ground";
@@ -122,8 +123,8 @@ function tuft(broad: boolean, random: () => number) {
   return geometry;
 }
 
-function granite(seed: number) {
-  const geometry = new THREE.IcosahedronGeometry(1, 2);
+function granite(seed: number, detail = 2) {
+  const geometry = new THREE.IcosahedronGeometry(1, detail);
   const p = geometry.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
@@ -173,6 +174,7 @@ function scatter(
   mesh.name = name;
   mesh.receiveShadow = true;
   group.add(mesh);
+  return mesh;
 }
 
 // Extend the litter into shingle over the existing sloped bed. Feather both ends
@@ -210,7 +212,7 @@ function shingle(map: THREE.Texture) {
   return mesh;
 }
 
-function undergrowth(art: ReturnType<typeof surfaces>) {
+function undergrowth(art: ReturnType<typeof surfaces>, distance: DistanceDetail) {
   const group = new THREE.Group(),
     random = seeded(21507);
   group.add(shingle(art.gravel));
@@ -291,7 +293,12 @@ function undergrowth(art: ReturnType<typeof surfaces>) {
     stone(x, z, 0.012 + 0.09 * random() ** 4);
   }
   for (const [i, spots] of stones.entries())
-    scatter(group, "Granite", granite(i * 5), art.rock, spots);
+    distance.split(
+      group,
+      scatter(group, "Granite", granite(i * 5), art.rock, spots),
+      granite(i * 5, 0),
+      art.rock,
+    );
   scatter(
     group,
     "Stone contact",
@@ -308,12 +315,12 @@ function undergrowth(art: ReturnType<typeof surfaces>) {
   return group;
 }
 
-export async function woodland(anisotropy: number) {
+export async function woodland(anisotropy: number, distance: DistanceDetail) {
   const image = new Image();
   image.src = woodlandUrl;
   await image.decode();
   const art = surfaces(image, Math.min(8, anisotropy));
-  const ground = undergrowth(art);
+  const ground = undergrowth(art, distance);
   // Cache only the handful of sample trees. Reattach on plot rebuild and drop
   // from the visible scene when the player fells one.
   const trees = new Map<string, THREE.Group>();
@@ -322,7 +329,7 @@ export async function woodland(anisotropy: number) {
     const key = `${tile.x}/${tile.y}`;
     let model = trees.get(key);
     if (!model) {
-      model = oak(tile, art.bark, art.leaves);
+      model = oak(tile, art.bark, art.leaves, distance);
       trees.set(key, model);
     }
     return model;

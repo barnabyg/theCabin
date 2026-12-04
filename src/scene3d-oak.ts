@@ -1,3 +1,4 @@
+import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTexture, seeded } from "./scene3d-common";
@@ -78,9 +79,9 @@ export function oakLeaves(anisotropy: number) {
 }
 
 // Sweep irregular, tapering rings along a centreline. The bark grain follows each limb.
-function limb(points: THREE.Vector3[], radius: number, tip: number, sides: number) {
+function limb(points: THREE.Vector3[], radius: number, tip: number, sides: number, coarse = false) {
   const path = new THREE.CatmullRomCurve3(points);
-  const steps = 2 * (points.length - 1);
+  const steps = (coarse ? 1 : 2) * (points.length - 1);
   const tube = new THREE.TubeGeometry(path, steps, 1, sides, false);
   const p = tube.attributes.position,
     uv = tube.attributes.uv;
@@ -106,14 +107,25 @@ function limb(points: THREE.Vector3[], radius: number, tip: number, sides: numbe
   return tube;
 }
 
-export function oak(tile: Point, bark: THREE.Material, leaves: THREE.Material) {
+export function oak(
+  tile: Point,
+  bark: THREE.Material,
+  leaves: THREE.Material,
+  distance: DistanceDetail,
+) {
   const random = seeded(301 + tile.x * 911 + tile.y * 57);
   const root = new THREE.Group();
   root.name = "Woodland oak";
   root.position.set(tile.x + 0.5, 0, tile.y + 0.5);
   const height = 2.75 + random() * 1.05;
   const radius = 0.093 + random() * 0.052;
-  const wood: THREE.BufferGeometry[] = [];
+  const wood: THREE.BufferGeometry[] = [],
+    coarse: THREE.BufferGeometry[] = [];
+  // Both sweeps follow the same joints. The leaf cards and crown outline never move.
+  function branch(points: THREE.Vector3[], radius: number, tip: number, sides: number) {
+    coarse.push(limb(points, radius, tip, Math.max(3, Math.ceil(sides / 2)), true));
+    return limb(points, radius, tip, sides);
+  }
   const sprays: { matrix: THREE.Matrix4; colour: THREE.Color }[] = [];
   const radial = (angle: number, r: number, y: number) =>
     new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
@@ -126,11 +138,11 @@ export function oak(tile: Point, bark: THREE.Material, leaves: THREE.Material) {
         0.042 * Math.sin(i * 1.37),
       ),
   );
-  wood.push(limb(spine, radius, 0.012, 19));
+  wood.push(branch(spine, radius, 0.012, 19));
   for (let i = 0; i < 9; i++) {
     const a = (i * tau) / 9 + random() * 0.32;
     wood.push(
-      limb(
+      branch(
         [
           radial(a, 0.03, 0.24),
           radial(a, 0.17, 0.055),
@@ -180,19 +192,24 @@ export function oak(tile: Point, bark: THREE.Material, leaves: THREE.Material) {
           ),
       );
     }
-    wood.push(limb(joints, radius * (0.48 - 0.23 * t), 0.007, 9));
+    wood.push(branch(joints, radius * (0.48 - 0.23 * t), 0.007, 9));
     for (let j = 1; j <= 4; j++) {
       const side = a + (j % 2 ? 1 : -1) * (0.46 + random() * 0.97);
       const mid = joints[j].clone().add(radial(side, 0.15, 0.08 + random() * 0.15));
       const end = mid
         .clone()
         .add(radial(side + 0.14, 0.13 + random() * 0.16, 0.08 + random() * 0.13));
-      wood.push(limb([joints[j], mid, end], 0.021, 0.003, 6));
+      wood.push(branch([joints[j], mid, end], 0.021, 0.003, 6));
       for (let k = 0; k < 5; k++)
         spray(k < 2 ? mid : end, side + (k - 2) * 1.37, 0.28 + random() * 0.26);
     }
   }
-  const trunk = new THREE.Mesh(mergeGeometries(wood), bark);
+  const near = mergeGeometries(wood),
+    far = mergeGeometries(coarse);
+  const trunk = new THREE.Mesh(near, bark);
+  distance.track(root.position.clone().setY(height / 2), (distant) => {
+    trunk.geometry = distant ? far : near;
+  });
   const crown = new THREE.InstancedMesh(
     new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
     leaves,

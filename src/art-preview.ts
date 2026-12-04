@@ -28,7 +28,9 @@ export function previewCampaign() {
   game.plot({ x: 9, y: 5 }).stock.logs = 6;
   game.position = { x: 8, y: 5 };
   game.selected = { ...game.position };
-  game.daylight = query.get("time") === "dusk" ? 20 : 420;
+  const time = query.get("time");
+  if (time === "noon") game.daylight = Math.round(game.daylight / 2);
+  else if (time !== "sunrise") game.daylight = time === "dusk" ? 20 : 420;
   game.message = "Art preview · Walk south to N12 to collect the fur. Reload to reset.";
   return campaign;
 }

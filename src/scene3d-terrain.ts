@@ -1,3 +1,4 @@
+import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
 import { geometryOf, plane, seeded } from "./scene3d-common";
 import { startGround } from "./scene3d-ground";
@@ -17,7 +18,8 @@ export function buildTerrain(
   scene: THREE.Scene,
   anisotropy: number,
   look: SceneLook,
-  detail: "full" | "low" = "full",
+  detail: "full" | "low",
+  distance: DistanceDetail,
 ) {
   const random = seeded(7);
   const ground = startGround(scene, anisotropy, detail === "full");
@@ -71,6 +73,7 @@ export function buildTerrain(
     material: THREE.Material | THREE.Material[];
     list: Tree[];
     crown?: boolean;
+    far?: THREE.BufferGeometry;
   }[] = [];
   for (let v = 0; v < 3; v++) {
     // Undo the variant's own size so every instance scales from one height.
@@ -78,6 +81,10 @@ export function buildTerrain(
     kinds.push({
       geometry,
       material: modelMaterials(geometry),
+      far:
+        detail === "full"
+          ? geometryOf([pine3d(0, 0, v * 5, "low")]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93)
+          : undefined,
       list: trees.filter((t, i) => !t.broad && i % 3 === v),
     });
     const { wood, crown } = broadleaf(v + 3, detail);
@@ -98,7 +105,7 @@ export function buildTerrain(
     size = new THREE.Vector3(),
     tint = new THREE.Color();
   const crowns: THREE.InstancedMesh[] = [];
-  for (const { geometry, material, list, crown } of kinds) {
+  for (const { geometry, material, list, crown, far } of kinds) {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     const tone = seeded(list.length + 3);
     for (const [i, tree] of list.entries()) {
@@ -111,6 +118,7 @@ export function buildTerrain(
     }
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
+    if (far) distance.split(scene, mesh, far, modelMaterials(far));
     if (crown) crowns.push(mesh);
   }
 
