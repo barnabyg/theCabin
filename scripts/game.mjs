@@ -8,7 +8,7 @@ const options = {
   entryPoints: { main: "src/main.ts", styles: "src/style.css" },
   bundle: true,
   outdir,
-  loader: { ".mp3": "file" },
+  loader: { ".mp3": "file", ".glb": "file", ".jpg": "file" },
   assetNames: "art/[name]-[hash]",
   target: "es2022",
   minify: true,

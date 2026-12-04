@@ -1002,11 +1002,18 @@ function pelt(mesh: Mesh, x: number, z: number, floor: number) {
 }
 
 /** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
-export function plotModel3d(plot: Plot, x: number, z: number, floor: number, seed: number) {
+export function plotModel3d(
+  plot: Plot,
+  x: number,
+  z: number,
+  floor: number,
+  seed: number,
+  drawLogs = true,
+) {
   const mesh = new Mesh();
   if (plot.timber === "Stump" || plot.timber === "Felled") stump3d(mesh, x, z, seed);
   if (plot.timber === "Felled") felledStem3d(mesh, x, z, seed * 29);
-  logPile3d(mesh, x, z, floor, plot.stock.logs, seed * 13);
+  if (drawLogs) logPile3d(mesh, x, z, floor, plot.stock.logs, seed * 13);
   firewood3d(mesh, x, z, floor, plot.stock.firewood, seed * 17);
   if (plot.rawStone) {
     const size = plot.rawStone > 2 ? 0.41 : 0.31;

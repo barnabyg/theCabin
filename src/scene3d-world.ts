@@ -22,7 +22,33 @@ import {
 import { Mesh } from "./mesh";
 import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
-// Every object from game state, built from the game's own Mesh models.
+// Stack up to six billets, with upper tiers resting in the grooves of the tier below.
+function stackLogs(
+  group: THREE.Group,
+  model: THREE.Group,
+  tile: Point,
+  floor: number,
+  count: number,
+) {
+  for (let i = 0; i < Math.min(6, count); i++) {
+    const tier = i < 3 ? 0 : i < 5 ? 1 : 2;
+    const column = i - [0, 3, 5][tier];
+    const log = model.clone();
+    log.position.set(
+      tile.x + 0.53 + 0.12 * (column + tier / 2),
+      floor + 0.104 * tier,
+      tile.y + 0.67 + 0.013 * Math.sin(i * 11),
+    );
+    log.rotation.y = (i % 2) * Math.PI;
+    log.traverse((node) => {
+      if (node instanceof THREE.Mesh) {
+        node.userData.tile = tile;
+        node.userData.billet = true;
+      }
+    });
+    group.add(log);
+  }
+}
 
 // --- Objects from game state -------------------------------------------------------------
 interface Built {
@@ -128,16 +154,20 @@ export function startWorld3d(
     } else store.delete(key);
   }
 
+  let logModel: THREE.Group | undefined;
+
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
-    const meshes = [plotModel3d(plot, x, z, raised, i + 1)];
+    const meshes = [plotModel3d(plot, x, z, raised, i + 1, !logModel)];
     if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     const body = detailed(geometry);
     group.add(body);
+    if (logModel && plot.stock.logs)
+      stackLogs(group, logModel, plotTiles[i], raised, plot.stock.logs);
     // Trees select their own tile wherever the crown hangs.
     if (plot.timber === "Tree") body.userData.tile = { x: x - 0.5, y: z - 0.5 };
     const site = plot.site;
@@ -364,6 +394,34 @@ export function startWorld3d(
   }
 
   return {
+    /** Inspect actual imported meshes through the existing browser test hook. */
+    logs() {
+      const instances: {
+        tile: Point;
+        maps: (string | undefined)[];
+        size: number[];
+        centre: number[];
+      }[] = [];
+      pickables.traverse((node) => {
+        if (!(node instanceof THREE.Mesh) || !node.userData.billet) return;
+        const bounds = new THREE.Box3().setFromObject(node);
+        const material = node.material;
+        instances.push({
+          tile: node.userData.tile,
+          maps: [material.map, material.normalMap, material.roughnessMap].map((t) => t?.colorSpace),
+          size: bounds.getSize(new THREE.Vector3()).toArray(),
+          centre: bounds.getCenter(new THREE.Vector3()).toArray(),
+        });
+      });
+      return instances;
+    },
+    setLogModel(model: THREE.Group) {
+      logModel = model;
+      // Only invalidate plots with visible log stock. Their procedural geometry is owned
+      // by the plot, while imported geometry lives for the lifetime of the template.
+      for (const [i, built] of plots) if (game.plots[i].stock.logs) built.signature = "";
+      sync();
+    },
     plotObject: (index: number) => plots.get(index)?.object,
     cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,
     cabinVertexCount: (index: number) =>

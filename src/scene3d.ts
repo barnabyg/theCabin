@@ -1,3 +1,5 @@
+import logUrl from "./art/log.glb";
+import { usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
 import { cameraButtons } from "./camera-buttons";
 import { currentLight } from "./daylight";
@@ -80,6 +82,21 @@ export function startScene3d(
   const light = startLight(scene, plainLook);
   const trees: TreeDetail = software ? "low" : "full";
   const world = startWorld3d(scene, game, terrain3d.ground, trees);
+  let logStatus = "procedural";
+  if (new URLSearchParams(location.search).get("prototype") === "art") {
+    logStatus = "loading";
+    usePageModel(
+      logUrl,
+      (model) => {
+        world.setLogModel(model);
+        logStatus = "loaded";
+        invalidate();
+      },
+      () => {
+        logStatus = "fallback";
+      },
+    );
+  }
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain, input.places);
   // Smoke alone redraws slowly, and slower still without a GPU.
@@ -407,6 +424,7 @@ export function startScene3d(
         moved();
       },
       objects: world.objects,
+      logs: () => ({ status: logStatus, instances: world.logs() }),
       cabinVertexCount: world.cabinVertexCount,
       river: river.hook,
       ghost: ghost.describe,
