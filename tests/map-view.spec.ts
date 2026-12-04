@@ -63,7 +63,7 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
 }) => {
   const j6 = await screenOf(page, "J6");
   await page.mouse.move(j6.x, j6.y);
-  await expect(page.locator("#plan-tip")).toHaveText("3 min walk");
+  await expect(page.locator("#plan-tip")).toHaveText("J6 · 3 min walk");
   await expect(page.locator("#plan-tip")).toHaveAttribute("data-tile", "J6");
   await page.mouse.click(j6.x, j6.y);
   await expect(page.locator("#tile-title")).toHaveText("Clearing");

@@ -336,14 +336,15 @@ function showPointerTip() {
     const blocked = obstructions(game, game.preview, planSize(game.planKind, game.planFacing));
     planTip.dataset.tile = coordinate(game.preview);
     planTip.dataset.blocked = blocked.join(" / ");
-    planTip.textContent =
+    const status =
       blockedSummary(blocked) || (placeButton?.disabled ? "Not available now" : "Click to place");
+    planTip.textContent = `Origin ${planTip.dataset.tile} · ${status}`;
     planTip.classList.toggle("blocked", !!placeButton?.disabled);
   } else if (hoveredPoint) {
     const [text, blocked] = walkTip(hoveredPoint);
     planTip.dataset.tile = coordinate(hoveredPoint);
     planTip.dataset.blocked = "";
-    planTip.textContent = text;
+    planTip.textContent = `${planTip.dataset.tile} · ${text}`;
     planTip.classList.toggle("blocked", blocked);
   }
   const bounds = element("terrain").getBoundingClientRect();
