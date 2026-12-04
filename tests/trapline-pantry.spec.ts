@@ -14,7 +14,10 @@ test("withdraw a ration and collect a fur at a trapline pantry", async ({ page }
   await action(page, /^Withdraw 1 portion/);
   await expect(page.getByRole("button", { name: /^Collect 1 fur/ })).toBeDisabled();
   await action(page, /^Set down food/);
+  const marker = page.locator('.map-label[data-text="TRAPLINE"]');
+  await expect(marker).toHaveClass(/fur-ready/);
   await action(page, /^Collect 1 fur/);
+  await expect(marker).not.toHaveClass(/fur-ready/);
   await expect(page.locator("#inspect")).toContainText("Stored · 0 portions");
   await expect(page.locator("#load")).toHaveText("1 fur (1/2)");
 });

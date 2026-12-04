@@ -988,12 +988,17 @@ function foodBasket(mesh: Mesh, x: number, z: number, floor: number) {
   }
 }
 
-function furSack(mesh: Mesh, x: number, z: number, floor: number) {
-  mesh.round(0xa68857, x, z, floor, 0.056, 0.079, 0.045, 9);
-  mesh.round(0xc1a471, x, z, floor + 0.045, 0.079, 0.026, 0.075, 9);
-  mesh.round(0x685338, x, z, floor + 0.118, 0.029, 0.028, 0.011, 9);
-  mesh.round(0xcab287, x, z, floor + 0.129, 0.024, 0.041, 0.019, 9);
-  mesh.round(0x776043, x, z, floor + 0.148, 0.032, 0.032, 0.001, 9);
+function pelt(mesh: Mesh, x: number, z: number, floor: number) {
+  // Spread hide with four feet, a darker ridge and a pale tail tip.
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1])
+      mesh.round(0xb76432, x + side * 0.085, z + end * 0.075, floor, 0.042, 0.023, 0.045, 7);
+  }
+  mesh.round(0xe3a45c, x, z, floor, 0.095, 0.066, 0.038, 10);
+  mesh.round(0xa34c25, x, z, floor + 0.037, 0.067, 0.034, 0.027, 9);
+  mesh.round(0x593020, x, z, floor + 0.063, 0.034, 0.009, 0.009, 8);
+  mesh.round(0xb76432, x, z + 0.112, floor, 0.042, 0.029, 0.037, 8);
+  mesh.round(0xffdfac, x, z + 0.154, floor, 0.029, 0.006, 0.025, 7);
 }
 
 /** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
@@ -1011,7 +1016,7 @@ export function plotModel3d(plot: Plot, x: number, z: number, floor: number, see
   if (plot.stock.wateringCan) wateringCan(mesh, x + 0.2, z + 0.3, floor);
   if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
   if (plot.stock.food) foodBasket(mesh, x - 0.075, z + 0.31, floor);
-  if (plot.stock.fur) furSack(mesh, x + 0.16, z + 0.33, floor);
+  if (plot.stock.fur) pelt(mesh, x + 0.16, z + 0.33, floor);
   return siteModel3d(plot.site, x, z, seed, mesh);
 }
 
@@ -1828,7 +1833,7 @@ export function settlerRig() {
         log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
     }),
     food: part((m) => foodBasket(m, 0, 0.14, 0.07)),
-    fur: part((m) => furSack(m, 0, 0.11, 0.07)),
+    fur: part((m) => pelt(m, 0, 0.11, 0.07)),
     wateringCan: part((m) => wateringCan(m, 0, 0.12, 0.08)),
     water: part((m) => waterPail(m, 0, 0.12, 0.08)),
   };

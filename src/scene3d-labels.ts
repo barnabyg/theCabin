@@ -24,7 +24,10 @@ function floatLines(labour: Labour) {
   return lines;
 }
 
-export function startLabels(terrain: HTMLElement, places: { text: string; tile: Point }[] = []) {
+export function startLabels(
+  terrain: HTMLElement,
+  places: { text: string; tile: Point; furReady?: () => boolean }[] = [],
+) {
   const layer = document.createElement("div");
   layer.className = "scene-labels";
   layer.setAttribute("aria-hidden", "true");
@@ -55,11 +58,16 @@ export function startLabels(terrain: HTMLElement, places: { text: string; tile: 
   }
 
   pin(label("map-label site", "RIVER"), 14, 0, 8.65);
-  for (const { text, tile } of places)
-    pin(label("map-label site", text), tile.x + 0.5, 0, tile.y + 0.5);
+  const markers = places.map(({ text, tile, furReady }) => {
+    const element = label("map-label site", text);
+    pin(element, tile.x + 0.5, 0, tile.y + 0.5);
+    return { element, furReady };
+  });
 
   /** Show each unfinished site's progress over it. */
   function sync(game: Homestead) {
+    for (const { element, furReady } of markers)
+      element.classList.toggle("fur-ready", !!furReady?.());
     const wanted = siteProgress(game);
     for (const element of layer.querySelectorAll<HTMLElement>(".site-progress"))
       if (!wanted.has(element.dataset.site ?? "")) unpin(element);
