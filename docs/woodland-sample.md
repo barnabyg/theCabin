@@ -60,3 +60,42 @@ $env:CABIN_LANDSCAPE_REVIEW = '1'
 try { npm.cmd test -- woodland.spec.ts --workers=1 }
 finally { Remove-Item Env:CABIN_LANDSCAPE_REVIEW }
 ```
+
+## River and landscape review
+
+From the repository root run `npm.cmd run play` and open
+[the campaign](http://127.0.0.1:43187/). Walk to L12, try stepping south and
+fill the drinking pail. The bank remains the walking limit and the full pail
+holds four drinks. Rotate across both banks and zoom down to the water.
+Gravel should continue across the grass edge without gaps, with stones visible
+through the shallows and darker pools towards the current. High adds woodland
+reflections and fine wavelets. Medium retains the broader flow and sky.
+Enable reduced motion while watching the water. Ripples should stop until
+motion is allowed again. Winter ice should stay still.
+
+The bed and land share the same bank samples and gravel scale. The deep line
+moves across the channel. Reflections approximate the surroundings and do
+not mirror individual moving objects. Scenery stones cannot be collected.
+
+With Playwright Chromium installed, regenerate twelve views and two timing
+samples from the repository root. Images go to `.playwright/land-*.jpg`.
+
+```powershell
+$env:CABIN_LANDSCAPE_REVIEW = '1'
+try { npm.cmd test -- map-river.spec.ts --workers=1 -g 'review terrain' --reporter=list }
+finally { Remove-Item Env:CABIN_LANDSCAPE_REVIEW }
+```
+
+Review of the clearing, close ground, opposing bank views and channel showed
+continuous shorelines in daylight and at dusk. Gravel repetition is visible
+along long stretches, especially on the straight playable edge. The selected
+plot remains legible. The distant south meadow is deliberately sparse.
+
+Software Chromium clearing orbit, four warmups then 17 redraws including
+pixel readback, rounded to 0.1 ms. Lighting differs between captures, so these
+are scene samples. Hardware frame-rate targets still need a device check.
+
+| View          |   Median |      p95 | Draw calls | Triangles |
+| ------------- | -------: | -------: | ---------: | --------: |
+| High daylight | 110.8 ms | 116.9 ms |        464 |   294,248 |
+| Medium dusk   |  60.0 ms |  62.3 ms |        241 |   158,347 |

@@ -1,11 +1,12 @@
-import { land, plotIndex, plotTiles } from "./map-grid";
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
-import { laidLogs, stackedLogs } from "./log-layout";
-import { plans } from "./outbuilding";
 import { pileSpot } from "./cabin-layout";
+import { laidLogs, stackedLogs } from "./log-layout";
+import { land, plotIndex, plotTiles } from "./map-grid";
+import { plans } from "./outbuilding";
 import { canvasTexture, seeded } from "./scene3d-common";
 import type { LookParams } from "./scene3d-look";
+import { EAST, GRAVEL_SPAN, section, WEST } from "./scene3d-river-shape";
 import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world";
 
 // The ground at the scale of a tile of about 2 m: grass and packed earth textures blended
@@ -14,6 +15,28 @@ import { COLS, type Homestead, LAND_ROWS, type Point, walkRoute } from "./world"
 
 /** World units the ground map covers, and its resolution in pixels per unit. */
 const area = { x: -42, z: -47, width: 100, depth: 56, scale: 16 };
+
+// Sample the same meander as the bed. Two bytes per edge keep the blend
+// aligned at close zoom without requiring float texture filtering.
+function banks() {
+  const width = 1024,
+    data = new Uint8Array(width * 4);
+  for (let i = 0; i < width; i++) {
+    const s = section(WEST + ((EAST - WEST) * (i + 0.5)) / width);
+    for (const [offset, z] of [
+      [0, s.north],
+      [2, s.south],
+    ]) {
+      const value = Math.round(z * 2048);
+      data[i * 4 + offset] = value >> 8;
+      data[i * 4 + offset + 1] = value & 255;
+    }
+  }
+  const map = new THREE.DataTexture(data, width, 1);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
 /** Periodic value noise in four independent channels, as raw data. */
 function noiseTexture(size: number) {
@@ -231,6 +254,7 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
 
   const uniforms = {
     ...groundLook,
+    banks: { value: banks() },
     softOcclusion: { value: false },
     grassMap: { value: grassTexture(anisotropy) },
     earthMap: { value: earthTexture(anisotropy) },
@@ -259,7 +283,7 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
 varying vec2 vGround;
 uniform sampler2D grassMap, earthMap, speckMap, noiseMap, groundMap;
 #ifdef WOODLAND
-uniform sampler2D mossMap, gravelMap;
+uniform sampler2D mossMap, gravelMap,banks;
 #endif
 uniform vec4 groundRect;
 uniform bool softOcclusion;
@@ -294,14 +318,17 @@ if (speckAmount > 0.0) {
 vec2 q=p+0.085*(n2.rg-0.5);
 vec3 moss=mix(texture2D(mossMap,q/0.92).rgb,
   texture2D(mossMap,mat2(0.8,-0.6,0.6,0.8)*q/1.26).rgb,smoothstep(0.34,0.66,n1.r));
-vec3 gravel=texture2D(gravelMap,q/0.83).rgb;
+vec3 gravel=texture2D(gravelMap,p/${GRAVEL_SPAN}).rgb;
 float canopy=smoothstep(0.02,0.65,site.b+0.35*(n1.b-0.5));
 float patches=smoothstep(0.37,0.69,n1.g+0.35*(n2.r-0.5));
 float litter=(0.13+0.46*patches+0.36*canopy)*(1.0-worn);
 ground=mix(ground,moss*grassTint,clamp(litter,0.0,0.94));
 float grit=smoothstep(0.52,0.72,n2.b+0.17*n1.r);
 ground=mix(ground,gravel,grit*(0.12+0.38*worn));
-float bank=smoothstep(6.46,7.02,p.y+0.25*(n2.a-0.5))* (1.0-smoothstep(19.0,27.0,abs(p.x-8.0)));
+vec4 edges=texture2D(banks,vec2((p.x-(${WEST.toFixed(1)}))/${(EAST - WEST).toFixed(1)},0.5));
+vec2 decodeEdge=vec2(256.0,1.0)*(255.0/2048.0);
+float shore=min(abs(p.y-dot(edges.rg,decodeEdge)),abs(p.y-dot(edges.ba,decodeEdge)));
+float bank=1.0-smoothstep(0.045,0.44+0.31*n2.a,shore);
 ground=mix(ground,gravel,bank);
 #endif
 float cover = 0.0;

@@ -107,7 +107,8 @@ void main() {
   // Fade the ripples with distance so the far river doesn't shimmer; calmer at the edges.
   float s = strength * mix(0.55, 1.15, speed) / (1.0 + dist * 0.035);
   // Fine wavelets for close views, gone before they would alias.
-  vec2 c = texture2D(ripples, p * 1.7 - vec2(time * 0.3 * speed, time * 0.04)).xy * 2.0 - 1.0;
+  vec2 c=vec2(0.0);
+  if(reflectWoodland)c=texture2D(ripples,p*1.7-vec2(time*0.3*speed,time*0.04)).xy*2.0-1.0;
   vec2 n = (a * vec2(1.4, 0.8) + b * 0.55 + c * 0.6 * (1.0 - smoothstep(3.0, 18.0, dist))) * s;
   vec3 N = normalize(vec3(n.x, 1.0, n.y));
   float cosi = clamp(dot(N, V), 0.0, 1.0);
@@ -146,7 +147,11 @@ void main() {
   float glint = pow(max(dot(R, sunDir), 0.0), mix(500.0, 40.0, ice));
   color += sunColor * glint * mix(5.0, 0.5, ice);
   // Clear in the shallows so the bed shows, near-opaque over the deep middle.
-  float alpha = mix(0.0, 0.93, smoothstep(0.0, 0.5, vDepth));
+  // Longer sight lines through water absorb more light. Small changes in
+  // apparent depth travel with the current and break up the shallow bars.
+  float path=vDepth/max(0.42,cosi);
+  float rippleDepth=path*(1.0+0.12*a.x+0.08*b.y);
+  float alpha=0.94*(1.0-exp(-4.7*max(0.0,rippleDepth)));
   alpha = max(alpha, fresnel * smoothstep(0.0, 0.06, vDepth));
   alpha = max(alpha, rough * 0.3 * smoothstep(0.0, 0.05, vDepth));
   // A thin broken line of foam where the water laps the stones.
