@@ -9,7 +9,7 @@ test.describe("a saved First winter homestead", () => {
       setDay(home, 6, 656);
       finishedCabin(home);
       save.market.coins = 1;
-      plotAt(home, "G6").site = {
+      plotAt(home, "L11").site = {
         kind: "Garden",
         crop: { variety: "turnip", days: 5, watered: false, moist: 0 },
       };
@@ -24,10 +24,10 @@ test.describe("a saved First winter homestead", () => {
     await expect(page.locator("#inspect")).toContainText(
       "Turnip · 5/45 growing days · Dry · Needs 1 water to grow",
     );
-    await walkTo(page, "K4");
+    await walkTo(page, "P9");
     await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
     await expect(page.locator("#inspect")).toContainText("Delivered · 40 logs, 20 stone");
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await action(page, /^Walk to town/);
     await expect(page.locator("#town")).toContainText("24 food portions in stock");
     await expect(page.locator("#town")).toContainText("4 turnip seeds in stock");
@@ -44,7 +44,7 @@ test.describe("campaign dates and crop progress", () => {
       const home = saved.market.homestead;
       home.spring.day = day;
       Object.assign(home, { daylight, clock: "sunset" });
-      plotAt(home, "G6").site = {
+      plotAt(home, "L11").site = {
         kind: "Garden",
         crop: { variety: "turnip", days: 23, watered: false, moist: 3 },
       };
@@ -59,7 +59,7 @@ test.describe("campaign dates and crop progress", () => {
       "Autumn · Day 36 · Winter begins 1 December, in 16 days · Rain tonight",
     );
     await expect(page.locator("#clock")).toHaveText("4h 40m");
-    await walkTo(page, "G6");
+    await walkTo(page, "L11");
     await expect(page.locator("#inspect")).toContainText("Turnip · 23/45 growing days");
     // The resumed campaign saves on the current calendar.
     await action(page, /^Save First winter/);

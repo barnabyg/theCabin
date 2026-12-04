@@ -7,9 +7,9 @@ for (const portions of [1, 2])
     await rewriteHomestead(page, (home) => {
       home.plots[85].site = { kind: "Pantry", complete: true, delivered: 2, stored: portions };
     });
-    await walkTo(page, "F6");
+    await walkTo(page, "K11");
     await action(page, /^Withdraw 1 portion/);
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await action(page, /^Walk to town/);
     await action(page, /^Sell 1 food/);
     await expect(page.locator("#purse")).toHaveText("6 coins");
@@ -28,7 +28,7 @@ test("sowing needs enough daylight", async ({ page }) => {
 test("town trading continues after the first day", async ({ page }) => {
   await page.goto("/");
   await action(page, /^Rest until tomorrow/);
-  await walkTo(page, "P6");
+  await walkTo(page, "U11");
   await action(page, /^Walk to town/);
   await action(page, /^Buy 1 turnip seed/);
   await expect(page.locator("#seeds")).toContainText("1 turnip");

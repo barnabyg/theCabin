@@ -19,19 +19,19 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "E5");
+  await pointDoorAt(page, "J10");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
   await action(page, /^Return to clearing/);
-  await action(page, /^Mark storage area/); // G6, where the settler starts
+  await action(page, /^Mark storage area/); // L11, where the settler starts
   await action(page, /^Build menu/);
-  await selectTile(page, "G6");
-  await expect(page.locator("#plan-menu")).toHaveAttribute("data-blocked", /G6 · Storage area/);
+  await selectTile(page, "L11");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-blocked", /L11 · Storage area/);
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
-  await pointDoorAt(page, "E5");
+  await pointDoorAt(page, "J10");
   await expect(page.locator("#plan-menu")).toContainText("go to the storage area");
   await action(page, /^Reserve and clear$/);
   await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
-  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^D4 → /);
+  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^I9 → /);
   await page.clock.runFor(8 * 320);
   await action(page, /^Pause clearing/);
   // Fell, limb and buck, clear the stump, pick up one log and drag it toward storage.
@@ -48,10 +48,10 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs, 2 stone");
   // Clearing the stump alone takes five hours.
   await expect(page.locator("#clock")).toHaveText("3h 02m");
-  await selectTile(page, "C4");
+  await selectTile(page, "H9");
   await expect(page.locator("#inspect")).toContainText("Tree");
   for (const material of ["logs", "stone"]) {
-    await selectTile(page, "G6");
+    await selectTile(page, "L11");
     const walk = page.getByRole("button", { name: /^Walk here/ });
     if (await walk.count()) await walk.click();
     await action(page, new RegExp(`^Repeat haul · ${material} to the cabin`));
@@ -67,7 +67,7 @@ test("save a loaded clearing trip and resume after an overnight rest", async ({ 
   await page.goto("/?rules=quick");
   await action(page, /^Mark storage area/);
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "E5");
+  await pointDoorAt(page, "J10");
   await action(page, /^Reserve and clear/);
   await page.clock.runFor(8 * 320);
   await action(page, /^Save First winter/);
@@ -88,9 +88,9 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "E5");
+  await pointDoorAt(page, "J10");
   const menu = page.locator("#plan-menu");
-  await expect(menu).toHaveAttribute("data-blocked", /D4 · Tree/);
+  await expect(menu).toHaveAttribute("data-blocked", /I9 · Tree/);
   await expect(menu).toContainText("the nearest open ground");
   await action(page, /^Reserve and clear$/);
   // The proposed storage tile is where the clearing order sends its loads.
@@ -119,7 +119,7 @@ test("reserve the wooded site over its tree and rock, propose storage and restar
   await expect(page.locator("#inspect")).toContainText("Sills set");
 });
 
-/** Start First winter with storage at G6 and only `daylight` minutes left on day one. */
+/** Start First winter with storage at L11 and only `daylight` minutes left on day one. */
 async function shortDay(page: Page, daylight: number) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
@@ -129,7 +129,7 @@ async function shortDay(page: Page, daylight: number) {
     save.daylight = daylight;
   });
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "E5");
+  await pointDoorAt(page, "J10");
   await action(page, /^Reserve and clear$/);
   await page.clock.runFor(3200);
   await action(page, /^Resume clearing/);
@@ -148,10 +148,10 @@ test("a clearing order bucks until dusk, keeps the work through a save and finis
   await expect(page.locator("#haul")).toContainText("Paused");
   await action(page, /^Save First winter/);
   await page.reload();
-  await selectTile(page, "D4");
+  await selectTile(page, "I9");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
   await expect(page.locator("#inspect")).toContainText("Limb and buck 2 logs · 0:20/1:30 h worked");
-  await expect(objectsAt(page, "D4")).resolves.toContain("D4 felled");
+  await expect(objectsAt(page, "I9")).resolves.toContain("I9 felled");
   await action(page, /^Resume clearing/);
   await page.clock.runFor(35000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
@@ -177,21 +177,21 @@ test("a clearing order pauses with a reason when the next felling does not fit b
 test("reserve and clear gathers the gravel bar's stone into storage", async ({ page }) => {
   await pausedClock(page);
   await page.goto("/?rules=quick");
-  await action(page, /^Mark storage area/); // G6, where the settler starts
-  // Leave one stone on each bar tile under the footprint at L6, through the save.
+  await action(page, /^Mark storage area/); // L11, where the settler starts
+  // Leave one stone on each bar tile under the footprint at Q11, through the save.
   await rewriteHomestead(page, (save) => {
-    for (const code of ["L7", "M7", "N7"]) plotAt(save, code).looseStone = 1;
+    for (const code of ["Q12", "R12", "S12"]) plotAt(save, code).looseStone = 1;
   });
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "M7");
+  await pointDoorAt(page, "R12");
   await expect(page.locator("#plan-menu")).toContainText("Blocked · 3 × Gravel bar");
   await expect(page.getByRole("button", { name: "Reserve footprint" })).toBeDisabled();
   await action(page, /^Reserve and clear$/);
-  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", "L6 → G6");
+  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", "Q11 → L11");
   await page.clock.runFor(30000);
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#inspect")).toContainText("On the ground · 3 stone");
-  for (const code of ["L7", "M7", "N7"])
+  for (const code of ["Q12", "R12", "S12"])
     expect((await objectsAt(page, code)).join(" ")).not.toContain("gravel");
   await expect(page.locator("#cabin-guide")).not.toContainText("Fell and buck the trees");
 });

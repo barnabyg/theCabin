@@ -52,7 +52,7 @@ function outbuildingProgress(site: Outbuilding, index: number): Progress | undef
   };
 }
 
-/** Each unfinished site's label, keyed by its coordinate such as "K4". */
+/** Each unfinished site's label, keyed by its coordinate such as "P9". */
 export function siteProgress(game: Homestead) {
   const wanted = new Map<string, Progress>();
   for (const cabin of game.cabins) {

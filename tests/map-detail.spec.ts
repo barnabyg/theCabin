@@ -57,7 +57,7 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   expect(start.tufts).toBeGreaterThan(200);
   const poses = await watchPoses(page);
 
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await expect.poll(poses).toContain("walk");
   await expect.poll(async () => (await detail(page)).pose).toBe("idle");
   // The walk wears a path across the tiles it crossed.
@@ -69,10 +69,10 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   await action(page, /^Pick up logs/);
   await expect.poll(async () => (await detail(page)).pose).toBe("drag");
   // The settler still wears the tool pack while dragging a log.
-  expect((await objects(page)).filter((o) => o.startsWith("D4 "))).toEqual([
-    "D4 settler",
-    "D4 stump, 1 logs",
-    "D4 worn tool pack",
+  expect((await objects(page)).filter((o) => o.startsWith("I9 "))).toEqual([
+    "I9 settler",
+    "I9 stump, 1 logs",
+    "I9 worn tool pack",
   ]);
 });
 
@@ -81,7 +81,7 @@ test.describe("a saved cabin", () => {
     await startFromSave(
       page,
       (home) => {
-        standAt(home, "K4");
+        standAt(home, "P9");
         home.cabins = [cabinRecord(2, { delivered: { logs: 4, stone: 0 } })];
       },
       "/?rules=quick",
@@ -91,7 +91,7 @@ test.describe("a saved cabin", () => {
     await page.goto("/?rules=quick");
     await expect
       .poll(() => objects(page))
-      .toContain("K4 cabin south stage 2, cutaway, logs piled 1");
+      .toContain("P9 cabin south stage 2, cutaway, logs piled 1");
     const shown = await detail(page);
     // The cabin's six tiles and the trees and rocks keep their ground clear of tufts.
     expect(shown.hiddenTufts).toBeGreaterThan(30);

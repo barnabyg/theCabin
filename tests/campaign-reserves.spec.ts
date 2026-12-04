@@ -9,23 +9,23 @@ test("compare two pantry meals with a shorter and then a longer covered fuel res
     finishedPantry(market.homestead);
     finishedWoodpile(market.homestead);
   });
-  await walkTo(page, "P6");
+  await walkTo(page, "U11");
   await action(page, /^Walk to town/);
   await action(page, /^Buy 1 food portion/);
   await action(page, /^Buy 1 food portion/);
   await action(page, /^Walk home/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await action(page, /^Store harvest/);
   await expect(page.locator("#inspect")).toContainText("2 portions · 2 winter meals");
   const reserves = page.locator("#night");
   await expect(reserves).toContainText("2 meals");
-  await walkTo(page, "B5");
+  await walkTo(page, "G10");
   await fellTree(page);
   await action(page, /^Split 2 logs/);
   for (let trip = 0; trip < 2; trip++) {
-    await walkTo(page, "B5");
+    await walkTo(page, "G10");
     await action(page, /^Pick up firewood/);
-    await walkTo(page, "H6");
+    await walkTo(page, "M11");
     await action(page, /^Store firewood/);
     if (trip === 0) {
       await action(page, /^Withdraw 1 firewood/);

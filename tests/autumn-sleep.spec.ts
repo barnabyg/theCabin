@@ -6,14 +6,14 @@ test("an exposed autumn night costs one hour and a heated tent restores a full d
   page,
 }) => {
   await openWinter(page, ({ market: { homestead } }) => {
-    Object.assign(plotAt(homestead, "G6").stock, { firewood: 2, food: 1, water: 1 });
+    Object.assign(plotAt(homestead, "L11").stock, { firewood: 2, food: 1, water: 1 });
   });
   await action(page, /^Pitch tent/);
   await action(page, /^Build campfire/);
   await action(page, /^Add firewood/);
   await action(page, /^Add firewood/);
   await action(page, /^Light campfire/);
-  await walkTo(page, "H6");
+  await walkTo(page, "M11");
   await rest(page);
   await expect(page.locator("#night")).toContainText("slept outside");
   await expect(page.locator("#clock")).toHaveText("10h 05m");
@@ -21,7 +21,7 @@ test("an exposed autumn night costs one hour and a heated tent restores a full d
   await page.reload();
   await expect(page.locator("#night")).toContainText("slept outside");
   await expect(page.locator("#clock")).toHaveText("10h 05m");
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await expect(page.locator("#inspect")).toContainText("1 firewood · Lit");
   await rest(page);
   await expect(page.locator("#night")).toContainText("woke rested");

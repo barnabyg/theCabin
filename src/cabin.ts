@@ -290,7 +290,7 @@ export function obstructions(game: Homestead, origin: Point, size = footprint, o
 
 /**
  * What blocks a footprint, without tile names, as "Blocked · 2 × Tree, Raw rock", or "" when
- * it is clear. `blocked` comes from `obstructions`, as "D4 · Tree".
+ * it is clear. `blocked` comes from `obstructions`, as "I9 · Tree".
  */
 export function blockedSummary(blocked: string[]) {
   if (!blocked.length) return "";

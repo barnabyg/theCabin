@@ -17,9 +17,9 @@ for (const muted of [false, true]) {
     await openWinter(page, ({ market }) => {
       const home = market.homestead;
       finishedCabin(home, day.winter - 1 + 22, true);
-      finishedPantry(home, "F6", 21, 21);
-      Object.assign(plotAt(home, "K4").stock, { food: day.winter - 1, water: day.winter - 1 });
-      standAt(home, "K4");
+      finishedPantry(home, "K11", 21, 21);
+      Object.assign(plotAt(home, "P9").stock, { food: day.winter - 1, water: day.winter - 1 });
+      standAt(home, "P9");
     });
     const sounds = page.getByRole("button", { name: "Game sounds" });
     await expect(sounds).toHaveAttribute("aria-pressed", "true");

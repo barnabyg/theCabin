@@ -21,14 +21,14 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
   const bought = [2, 2, 2, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1];
   let meals = 0;
   for (const [trip, portions] of bought.entries()) {
-    await walkTo(page, "I7");
+    await walkTo(page, "N12");
     await spendDaylight(page, /^Collect 1 fur/, 15);
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await spendDaylight(page, /^Walk to town/, 60);
     await action(page, /^Sell 1 fur · 3 coins/);
     for (let food = 0; food < portions; food++) await action(page, /^Buy 1 food portion · 2 coins/);
     await spendDaylight(page, /^Walk home/, 60);
-    await walkTo(page, "F6");
+    await walkTo(page, "K11");
     await action(page, /^Store harvest/);
     meals += portions;
     await expect(page.locator("#night")).toContainText(`${meals} meal`);
@@ -37,7 +37,7 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
   }
   await expect(page.locator("#purse")).toHaveText("1 coin");
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
-  await walkTo(page, "P6");
+  await walkTo(page, "U11");
   await action(page, /^Walk to town/);
   await expect(page.locator("#town")).toContainText("3 food portions in stock");
   await action(page, /^Walk home/);
@@ -47,10 +47,10 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
     const home = market.homestead;
     setDay(home, day.winter - 1);
     finishedCabin(home, 23, true);
-    Object.assign(plotAt(home, "K4").stock, { food: 1, water: 1 });
-    const pantry = plotAt(home, "F6").site;
+    Object.assign(plotAt(home, "P9").stock, { food: 1, water: 1 });
+    const pantry = plotAt(home, "K11").site;
     if (pantry) pantry.water = 21;
-    standAt(home, "K4");
+    standAt(home, "P9");
   });
   await expect(page.locator("#night")).toContainText("21 meals · 21 drinks");
   await winterToThaw(page, 21);

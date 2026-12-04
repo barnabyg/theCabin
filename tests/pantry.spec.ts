@@ -25,19 +25,19 @@ async function deliver(
 
 /** Work a realistic site until dusk ends the day, or finish it. */
 async function build(page: Page, kind: "well" | "pantry", until: "dusk" | "done") {
-  await walkTo(page, kind === "well" ? "H6" : "F6");
+  await walkTo(page, kind === "well" ? "M11" : "K11");
   const spell = until === "dusk" ? "Work until dusk" : "Finish";
   await action(page, new RegExp(`^Build ${kind} · ${spell}`));
 }
 
 test("build a realistic pantry, store food and reopen it", async ({ page }) => {
   await page.goto("/");
-  await plan(page, "Pantry", "F6");
+  await plan(page, "Pantry", "K11");
   await expect(page.locator("#inspect")).toContainText("Outstanding · 6 logs");
-  for (const tree of ["C6", "D4", "C4"]) {
+  for (const tree of ["H11", "I9", "H9"]) {
     await walkTo(page, tree);
     await fellTree(page);
-    for (let i = 0; i < 2; i++) await deliver(page, "logs", tree, "F6", /^Deliver to pantry/);
+    for (let i = 0; i < 2; i++) await deliver(page, "logs", tree, "K11", /^Deliver to pantry/);
     await action(page, /^Rest until tomorrow/);
   }
   for (let i = 0; i < 4; i++) {
@@ -49,11 +49,11 @@ test("build a realistic pantry, store food and reopen it", async ({ page }) => {
     await build(page, "pantry", "dusk");
     await action(page, /^Rest until tomorrow/);
   }
-  await walkTo(page, "P6");
+  await walkTo(page, "U11");
   await action(page, /^Walk to town/);
   await action(page, /^Buy 1 food/);
   await action(page, /^Walk home/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await action(page, /^Store harvest/);
   await action(page, /^Save First winter/);
   await page.reload();
@@ -62,14 +62,14 @@ test("build a realistic pantry, store food and reopen it", async ({ page }) => {
 
 test("food in the pack is unavailable for pantry withdrawal", async ({ page }) => {
   await page.goto("/?rules=quick");
-  await plan(page, "Pantry", "F6");
-  await walkTo(page, "C6");
+  await plan(page, "Pantry", "K11");
+  await walkTo(page, "H11");
   await fellTree(page);
-  for (let i = 0; i < 2; i++) await deliver(page, "logs", "C6", "F6", /^Deliver to pantry/);
+  for (let i = 0; i < 2; i++) await deliver(page, "logs", "H11", "K11", /^Deliver to pantry/);
   await action(page, /^Finish pantry/);
-  await walkTo(page, "G6");
+  await walkTo(page, "L11");
   await action(page, /^Pick up food/);
-  await walkTo(page, "F6");
+  await walkTo(page, "K11");
   await expect(page.getByRole("button", { name: /^Withdraw 1 portion/ })).toBeDisabled();
   await action(page, /^Store harvest/);
   await expect(page.getByRole("button", { name: /^Withdraw 1 portion/ })).toBeEnabled();

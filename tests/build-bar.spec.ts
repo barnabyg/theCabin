@@ -24,7 +24,7 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
 
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
-  await walkTo(page, "D4");
+  await walkTo(page, "I9");
   await fellTree(page);
   await action(page, /^Pick up logs/);
   await action(page, /^Build menu/);
@@ -45,7 +45,7 @@ test("choosing a card enters placement and choosing it again leaves", async ({ p
   await card(page, "Well").click();
   await expect(card(page, "Well")).toHaveAttribute("aria-pressed", "true");
   await expect(card(page, "Cabin")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "G6");
+  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "L11");
   await expect(page.locator("#plan-menu")).toContainText("Well · 1 tile");
   await expect(page.locator("#placement-controls")).toBeVisible();
 

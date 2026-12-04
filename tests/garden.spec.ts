@@ -11,24 +11,24 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
   try {
     const page = context.pages()[0];
     await page.goto("/?rules=quick");
-    await walkTo(page, "P6");
+    await walkTo(page, "U11");
     await action(page, /^Walk to town/);
     await action(page, /^Buy 1 turnip seed/);
     await action(page, /^Walk home/);
-    await walkTo(page, "G6");
+    await walkTo(page, "L11");
     await action(page, /^Build menu/);
     await chooseBuilding(page, "Garden");
-    await selectTile(page, "D4");
+    await selectTile(page, "I9");
     await expect(page.getByRole("button", { name: "Prepare garden" })).toBeDisabled();
-    await selectTile(page, "G6");
+    await selectTile(page, "L11");
     await expect(page.locator("#inspect")).toContainText("Garden");
     await action(page, /^Sow turnip/);
     await expect(page.locator("#seeds")).toContainText("0 turnip");
-    await walkTo(page, "G7");
+    await walkTo(page, "L12");
     await action(page, /^Fill watering can at stream/);
-    await selectTile(page, "G6");
+    await selectTile(page, "L11");
     await expect(page.getByRole("button", { name: /^Walk here/ })).toHaveText("Walk here · 2 min");
-    await walkTo(page, "G6");
+    await walkTo(page, "L11");
     await action(page, /^Water crop/);
     await action(page, /^Rest until tomorrow/);
     await action(page, /^Save First winter/);
@@ -39,7 +39,7 @@ test("carry stream water, resume a growing turnip bed and gather its yield once"
     await expect(resumed.locator("#calendar")).toContainText("Day 2");
     await expect(resumed.locator("#inspect")).toContainText("Turnip · 1/45 growing days");
     await rewriteHomestead(resumed, (home) => {
-      const crop = plotAt(home, "G6").site?.crop as { days: number };
+      const crop = plotAt(home, "L11").site?.crop as { days: number };
       crop.days = 44;
     });
     await action(resumed, /^Rest until tomorrow/);

@@ -1,5 +1,5 @@
 import type { Campaign } from "./campaign";
-import { plotTiles } from "./map-grid";
+import { clearing, plotTiles } from "./map-grid";
 import { element } from "./ui";
 import { winterLesson } from "./winter-tutorial";
 import { coordinate, distance, type Homestead } from "./world";
@@ -26,7 +26,15 @@ function fuelHint(game: Homestead, camp: string) {
     : plot.timber === "Felled"
       ? "Limb and buck the felled tree to make logs"
       : "Fell tree to bring the trunk down";
-  return `Right-click ${coordinate(source)} to walk there, or use the arrow keys. ${job}.`;
+  const dx = source.x - game.position.x;
+  const dy = source.y - game.position.y;
+  if (!dx && !dy) return `${job}.`;
+  const directions = [
+    dy && `${dy < 0 ? "↑" : "↓"} ${Math.abs(dy)}`,
+    dx && `${dx < 0 ? "←" : "→"} ${Math.abs(dx)}`,
+  ].filter(Boolean);
+  const area = clearing(source) ? "in the clearing" : "outside the clearing";
+  return `Right-click ${coordinate(source)} (${area}), or use the arrow keys from here (${directions.join(", ")}). ${job}.`;
 }
 
 function campLesson(game: Homestead) {

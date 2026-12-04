@@ -393,7 +393,7 @@ export function startScene3d(
   Object.assign(window, {
     __cabin3d: {
       screenAt,
-      /** Client coordinates of a tile's centre, such as "D4". */
+      /** Client coordinates of a tile's centre, such as "I9". */
       screenOf(code: string) {
         const tile = tilesByName.get(code.toUpperCase());
         if (!tile) throw Error("Unknown tile");

@@ -1,17 +1,18 @@
 import type { Page } from "@playwright/test";
+import { forestDepth, plotIndex } from "../src/map-grid";
 export const action = (page: Page, name: RegExp) => page.getByRole("button", { name }).click();
 // Building cards toggle, so choose one only when it is not already placing.
 export async function chooseBuilding(page: Page, kind: string) {
   const card = page.locator("#build-bar").getByRole("button", { name: kind, exact: true });
   if ((await card.getAttribute("aria-pressed")) !== "true") await card.click();
 }
-/** A tile's button, such as "D4". It is visually hidden and takes no pointer input. */
+/** A tile's button, such as "I9". It is visually hidden and takes no pointer input. */
 export const tile = (page: Page, code: string) =>
   page.getByRole("button", { name: code, exact: true });
 /** Choose a tile the keyboard way: focus its hidden button and press Enter. */
 /**
  * In placement, point the cabin's door at a tile the keyboard way, by focusing it. A south door
- * at L5 puts the cabin on the open ground at K4; at E5, on the wooded ground at D4.
+ * at Q10 puts the cabin on the open ground at P9; at J10, on the wooded ground at I9.
  */
 export const pointDoorAt = (page: Page, code: string) => tile(page, code).focus();
 export async function selectTile(page: Page, code: string) {
@@ -37,7 +38,7 @@ export async function finishDeliveredCabin(page: Page) {
 
 export async function reserveOpen(page: Page) {
   await action(page, /^Build menu/);
-  await pointDoorAt(page, "L5");
+  await pointDoorAt(page, "Q10");
   await action(page, /^Reserve footprint/);
 }
 
@@ -85,12 +86,12 @@ export const cameraOf = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.camera());
 export const setCamera = (page: Page, framing: Partial<Framing>) =>
   page.evaluate((f) => (window as unknown as Scene).__cabin3d.setCamera(f), framing);
-/** What the scene shows, such as "G6 settler" or "K4 cabin south stage 1". */
+/** What the scene shows, such as "L11 settler" or "P9 cabin south stage 1". */
 export const objects = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.objects());
 export const cabinVertexCount = (page: Page, index = 0) =>
   page.evaluate((i) => (window as unknown as Scene).__cabin3d.cabinVertexCount(i), index);
-/** The placement ghost, such as "K4 Cabin south allowed", or "" when none shows. */
+/** The placement ghost, such as "P9 Cabin south allowed", or "" when none shows. */
 export const ghost = (page: Page) =>
   page.evaluate(() => (window as unknown as Scene).__cabin3d.ghost());
 export const hearth = (page: Page) =>
@@ -175,25 +176,20 @@ export interface CampaignSave {
 }
 export const saveKey = "the-cabin.first-winter";
 
-/** A tile code such as "K4" as a point. */
+/** A tile code such as "P9" as a point. */
 export const at = (code: string): Point => ({
-  x: code.charCodeAt(0) - 65,
-  y: Number(code.slice(1)) - 1,
+  x: code.charCodeAt(0) - "A".charCodeAt(0) - forestDepth,
+  y: Number(code.slice(1)) - 1 - forestDepth,
 });
-/** Where a tile's record sits in a saved homestead's plots, which run row by row. */
-export const plotIndex = (code: string) => {
-  const { x, y } = at(code);
-  return y * 16 + x;
-};
-export const plotAt = (home: Home, code: string) => home.plots[plotIndex(code)];
+export const plotAt = (home: Home, code: string) => home.plots[plotIndex(at(code))];
 /** Put the settler on a tile. */
 export function standAt(home: Home, code: string) {
   home.position = at(code);
   home.selected = at(code);
 }
-/** A cabin record at K4 facing south with its first stage's materials delivered. */
+/** A cabin record at P9 facing south with its first stage's materials delivered. */
 export const cabinRecord = (stage: number, fields: Record<string, unknown> = {}) => ({
-  origin: at("K4"),
+  origin: at("P9"),
   facing: "south",
   delivered: { logs: 4, stone: 2 },
   stage,

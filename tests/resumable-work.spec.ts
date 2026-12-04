@@ -1,12 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
 import { action, cabinRecord, standAt, startFromSave } from "./controls";
 
-// A cabin at K4 with every material delivered, as a save records it. Saves made before
+// A cabin at P9 with every material delivered, as a save records it. Saves made before
 // resumable work have no `progress`, so this record leaves it out unless asked.
 const withProgress = (stage: number, progress?: number) =>
   cabinRecord(stage, progress === undefined ? {} : { progress });
 
-const label = (page: Page) => page.locator('.scene-labels .site-progress[data-site="K4"]');
+const label = (page: Page) => page.locator('.scene-labels .site-progress[data-site="P9"]');
 
 test("stage work runs to dusk, keeps its hours overnight and through a save, then finishes", async ({
   page,
@@ -14,7 +14,7 @@ test("stage work runs to dusk, keeps its hours overnight and through a save, the
   await startFromSave(
     page,
     (home) => {
-      standAt(home, "K4");
+      standAt(home, "P9");
       Object.assign(home, {
         cabins: [withProgress(0)],
         daylight: 7,
@@ -60,7 +60,7 @@ test("stage work runs to dusk, keeps its hours overnight and through a save, the
 
 test(`a First winter save keeps partial stage work`, async ({ page }) => {
   await startFromSave(page, (home) => {
-    standAt(home, "K4");
+    standAt(home, "P9");
     home.cabins = [withProgress(1, 5)];
   });
   await expect(label(page)).toHaveAttribute("data-text", "Stage 2/5 · 0:05/0:12 h");

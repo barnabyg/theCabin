@@ -34,7 +34,7 @@ export function pileSpot(cabin: Cabin, material: keyof typeof pileSpots): Vertex
   return placeOnCabin(cabin, [cabin.origin.x + dx, 0, cabin.origin.y + dz]);
 }
 
-/** Where a cabin's unused materials lie, such as "K4 · 2 logs at L5", for tests and tools. */
+/** Where a cabin's unused materials lie, such as "P9 · 2 logs at Q10", for tests and tools. */
 export function pileLabel(cabin: Cabin) {
   const parts = buildingMaterials
     .filter((material) => cabin.unused(material))

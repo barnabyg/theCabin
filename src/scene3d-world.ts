@@ -68,7 +68,7 @@ function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
   return `${coordinate({ x, y })} ${parts.join(", ")}`;
 }
 
-/** What the camp shows, as "G6 tent, campfire 2 lit", or "" while the tent is packed. */
+/** What the camp shows, as "L11 tent, campfire 2 lit", or "" while the tent is packed. */
 function campSignature(game: Homestead) {
   const { pitched, campfire } = game.tent;
   if (!pitched) return "";
@@ -343,7 +343,7 @@ export function startWorld3d(
     if (tile) focus.position.set(tile.x, focus.position.y, tile.y);
   }
 
-  /** Each plot and cabin the scene shows, as "A1 tree" or "K4 cabin south stage 2". */
+  /** Each plot and cabin the scene shows, as "F6 tree" or "P9 cabin south stage 2". */
   function objects() {
     const list: string[] = [];
     for (const [i, { signature }] of plots) list.push(`${coordinate(plotTiles[i])} ${signature}`);
