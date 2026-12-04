@@ -239,7 +239,11 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
     groundRect: { value: new THREE.Vector4(area.x, area.z, area.width, area.depth) },
   };
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  let woodlandMaps:
+    | { mossMap: { value: THREE.Texture }; gravelMap: { value: THREE.Texture } }
+    | undefined;
   material.onBeforeCompile = (shader) => {
+    if (woodlandMaps) Object.assign(shader.uniforms, woodlandMaps);
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
@@ -253,6 +257,9 @@ export function startGround(scene: THREE.Scene, anisotropy: number, full: boolea
         `#include <common>
 varying vec2 vGround;
 uniform sampler2D grassMap, earthMap, speckMap, noiseMap, groundMap;
+#ifdef WOODLAND
+uniform sampler2D mossMap, gravelMap;
+#endif
 uniform vec4 groundRect;
 uniform vec3 grassTint, dryColor, speckColor;
 uniform float dryness, speckAmount, snow, wet, cold;`,
@@ -278,6 +285,24 @@ if (speckAmount > 0.0) {
   float speck = texture2D(speckMap, p / 1.3).a * speckAmount * (1.0 - worn) * smoothstep(0.3, 0.6, n1.a);
   ground = mix(ground, speckColor * mix(0.8, 1.15, n2.r), speck);
 }
+#ifdef WOODLAND
+// Blend the forest floor before dynamic snow, wear shadows and lighting. Two
+// directions and scales break up repeating leaves. Keep the working yard worn.
+vec2 edge = smoothstep(vec2(3.0,-0.7), vec2(4.6,1.0), p)
+          * (1.0 - smoothstep(vec2(12.4,7.1), vec2(14.0,7.4), p));
+if (edge.x * edge.y > 0.0) {
+  vec2 q = p + 0.07 * (n2.rg - 0.5);
+  vec3 moss = mix(texture2D(mossMap,q / 0.92).rgb,
+      texture2D(mossMap,mat2(0.8,-0.6,0.6,0.8)*q / 1.26).rgb, smoothstep(0.34,0.66,n1.g));
+  float yard = 1.0 - smoothstep(0.8,1.9,length((p-vec2(8.5,4.6))*vec2(0.94,0.81))+0.39*(n2.b-0.5));
+  vec3 gravel = texture2D(gravelMap,p / 0.83).rgb;
+  vec3 litter = mix(grass,moss,0.53+0.44*smoothstep(0.2,0.72,n1.r));
+  vec3 soil = mix(texture2D(earthMap,q/1.35).rgb,gravel,0.27);
+  litter = mix(litter,soil,max(worn,0.83*yard));
+  litter = mix(litter,gravel,smoothstep(6.60,6.98,p.y+0.21*(n2.a-0.5)));
+  ground = mix(ground,litter,edge.x*edge.y);
+}
+#endif
 float cover = 0.0;
 if (snow > 0.0) {
   // Thin snow lies in the hollows of the noise first; full snow covers all but paths.
@@ -293,7 +318,7 @@ diffuseColor.rgb *= ground;`,
   };
   // Static instead of per-plot materials keep the ground one shader for every plane.
   if (full) material.defines = { FULL_DETAIL: "" };
-  material.customProgramCacheKey = () => `cabin-ground-${full}`;
+  material.customProgramCacheKey = () => `cabin-ground-${full}-${!!woodlandMaps}`;
 
   // --- Grass tufts ---------------------------------------------------------------
   const random = seeded(31);
@@ -543,6 +568,11 @@ diffuseColor.rgb *= ground;`,
 
   return {
     material,
+    setWoodland(moss: THREE.Texture, gravel: THREE.Texture) {
+      woodlandMaps = { mossMap: { value: moss }, gravelMap: { value: gravel } };
+      material.defines = { ...material.defines, WOODLAND: "" };
+      material.needsUpdate = true;
+    },
     setForest,
     update,
     setLook,

@@ -156,16 +156,19 @@ export function startWorld3d(
 
   let logModel: THREE.Group | undefined;
 
+  let sampleTree: ((tile: Point) => THREE.Group | undefined) | undefined;
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
     const meshes = [plotModel3d(plot, x, z, raised, i + 1, !logModel)];
-    if (plot.timber === "Tree") meshes.push(pine3d(x, z + 0.22, i, trees));
+    const oak = plot.timber === "Tree" ? sampleTree?.(plotTiles[i]) : undefined;
+    if (plot.timber === "Tree" && !oak) meshes.push(pine3d(x, z + 0.22, i, trees));
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     const body = detailed(geometry);
     group.add(body);
+    if (oak) group.add(oak);
     if (logModel && plot.stock.logs)
       stackLogs(group, logModel, plotTiles[i], raised, plot.stock.logs);
     // Trees select their own tile wherever the crown hangs.
@@ -414,6 +417,12 @@ export function startWorld3d(
         });
       });
       return instances;
+    },
+    setSampleTree(tree: NonNullable<typeof sampleTree>) {
+      sampleTree = tree;
+      for (const [i, built] of plots)
+        if (game.plots[i].timber === "Tree" && tree(plotTiles[i])) built.signature = "";
+      sync();
     },
     setLogModel(model: THREE.Group) {
       logModel = model;

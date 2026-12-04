@@ -1,3 +1,4 @@
+import { woodland } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
 import { usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
@@ -89,6 +90,15 @@ export function startScene3d(
   const world = startWorld3d(scene, game, terrain3d.ground, trees);
   let logStatus = "procedural";
   if (new URLSearchParams(location.search).get("prototype") === "art") {
+    void woodland(anisotropy).then(
+      (sample) => {
+        scene.add(sample.ground);
+        terrain3d.ground.setWoodland(sample.moss, sample.gravel);
+        world.setSampleTree(sample.tree);
+        invalidate();
+      },
+      (error) => console.warn("Keeping the original woodland", error),
+    );
     logStatus = "loading";
     usePageModel(
       logUrl,
@@ -437,6 +447,20 @@ export function startScene3d(
       },
       contactAt: terrain3d.ground.contactAt,
       objects: world.objects,
+      woodland: () => {
+        const oaks: string[] = [];
+        world.pickables.traverse((node) => {
+          if (node.name === "Woodland oak")
+            oaks.push(
+              coordinate({ x: Math.floor(node.position.x), y: Math.floor(node.position.z) }),
+            );
+        });
+        return {
+          oaks: oaks.sort(),
+          bank: !!scene.getObjectByName("Shingle"),
+          grass: scene.getObjectByName("Grass") instanceof THREE.InstancedMesh,
+        };
+      },
       logs: () => ({ status: logStatus, instances: world.logs() }),
       cabinVertexCount: world.cabinVertexCount,
       river: river.hook,

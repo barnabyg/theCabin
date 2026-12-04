@@ -1,3 +1,4 @@
+import { preview, previewCampaign } from "./art-preview";
 import {
   autumnRainDay,
   Campaign,
@@ -31,6 +32,7 @@ function restart() {
 }
 
 export function openCampaign() {
+  if (preview) return { campaign: previewCampaign(), haul: undefined };
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(campaignKey);
@@ -219,6 +221,12 @@ export function renderCampaign(
   } else {
     heading(box, "Spring thaw");
     paragraph(box, "The stream runs clear again. You kept the homestead through the winter.");
+  }
+  if (preview) {
+    paragraph(box, "Art preview · Changes last until reload. Your ordinary campaign is untouched.");
+    button(box, "Reset art preview", () => location.reload());
+    button(box, "Return to ordinary campaign", () => location.assign(location.pathname));
+    return;
   }
   button(box, "Save First winter", () => {
     try {
