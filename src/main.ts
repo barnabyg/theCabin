@@ -86,7 +86,7 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
   claimed: (event) => game.planning && game.planKind === "Cabin" && event.key.toLowerCase() === "r",
   places: [
     { text: `TOWN ROAD · ${coordinate(road)}`, tile: road },
-    { text: "TRAPLINE", tile: trapline },
+    { text: "TRAPLINE", tile: trapline, furReady: () => !trader.trapChecked },
   ],
 });
 const mapCamera = scene3d.camera;
@@ -442,7 +442,7 @@ async function moveTo(p: Point) {
 }
 function siteName(p: Point) {
   if (!distance(p, road)) return "Town road";
-  if (!distance(p, trapline)) return "Trapline";
+  if (!distance(p, trapline)) return trader.trapChecked ? "Trapline" : "Trapline · Fur available";
   return clearing(p) ? "Clearing" : "Forest floor";
 }
 element("build").onclick = () => {

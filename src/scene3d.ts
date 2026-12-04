@@ -31,7 +31,7 @@ export interface Scene3dInput {
   /** Keys the game has already claimed, such as R to rotate a plan. */
   claimed(event: KeyboardEvent): boolean;
   /** Named places with nothing built on them, such as the town road, labelled on the map. */
-  places?: { text: string; tile: Point }[];
+  places?: { text: string; tile: Point; furReady?: () => boolean }[];
 }
 
 const dragThreshold = 5;
