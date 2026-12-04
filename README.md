@@ -1,5 +1,7 @@
 # The Cabin
 
+Try the [playable graphics prototype](docs/art-preview.md) to compare the proposed artwork with the existing models in an isolated clearing. Your ordinary campaign is preserved.
+
 A single-player homesteading game set near a fictional river town in the Illinois Country around 1750. The homestead is a 3D scene with a free camera, which opens looking north over the clearing with the river at your back.
 
 Choose **Find town road** above the map to see U11 on the eastern edge of the clearing. In Field Notes, choose **Walk here** to reach the road, then **Walk to town** to visit the merchant. The road takes 30 minutes each way, or 60 with a load. Choose **Walk home** at the merchant to return to U11.

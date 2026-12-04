@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { previewSettler } from "./preview-settler";
 import { type Cabin, footprint } from "./cabin";
 import { Mesh, type Vertex } from "./mesh";
 import { cabinPlace, pileSpot } from "./cabin-layout";
@@ -1733,7 +1734,8 @@ const figureMaterial = new THREE.MeshLambertMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
 });
-export function settlerRig() {
+export function settlerRig(detailedFigure: boolean) {
+  const preview = detailedFigure ? previewSettler() : undefined;
   const part = (build: (mesh: Mesh) => void) => {
     const mesh = new Mesh();
     build(mesh);
@@ -1745,15 +1747,16 @@ export function settlerRig() {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const hipY = 0.16;
+  const hipY = preview?.hip ?? 0.16;
   const legs = [-0.042, 0.042].map((dx) => {
     const pivot = new THREE.Group();
-    pivot.position.set(dx, hipY, 0);
+    pivot.position.set(preview ? Math.sign(dx) * 0.033 : dx, hipY, 0);
     pivot.add(
-      part((m) => {
-        m.box(0x4a4236, -0.032, -0.032, -hipY + 0.035, 0.064, 0.064, hipY - 0.035);
-        m.box(0x2e261e, -0.036, -0.04, -hipY, 0.072, 0.1, 0.045);
-      }),
+      preview?.leg() ??
+        part((m) => {
+          m.box(0x4a4236, -0.032, -0.032, -hipY + 0.035, 0.064, 0.064, hipY - 0.035);
+          m.box(0x2e261e, -0.036, -0.04, -hipY, 0.072, 0.1, 0.045);
+        }),
     );
     body.add(pivot);
     return pivot;
@@ -1761,45 +1764,49 @@ export function settlerRig() {
   const torso = new THREE.Group();
   torso.position.y = hipY;
   body.add(torso);
-  const toolPack = part(toolPack3d);
+  const toolPack = preview?.pack() ?? part(toolPack3d);
   toolPack.name = "worn tool pack";
-  toolPack.position.set(0, 0.025, -0.145);
+  toolPack.position.set(0, preview ? 0.043 : 0.025, preview ? -0.072 : -0.145);
   torso.add(toolPack);
   torso.add(
-    part((m) => {
-      m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
-      m.round(0x3b3027, 0, 0, 0.0, 0.103, 0.104, 0.03, 8);
-      m.box(0x5b4a38, -0.07, 0.085, 0.04, 0.02, 0.015, 0.16);
-      m.box(0x5b4a38, 0.05, 0.085, 0.04, 0.02, 0.015, 0.16);
-      m.box(0xc59c5e, -0.019, 0.095, 0.005, 0.038, 0.013, 0.022);
-      m.round(0x536e68, 0, 0, 0.181, 0.116, 0.071, 0.034, 8);
-      m.face(0x607e75, [
-        [-0.058, 0.194, 0.096],
-        [0.045, 0.194, 0.103],
-        [0.016, 0.123, 0.116],
-      ]);
-      m.round(0xd6a36f, 0, 0, 0.2, 0.05, 0.045, 0.035, 7);
-    }),
+    preview?.torso() ??
+      part((m) => {
+        m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
+        m.round(0x3b3027, 0, 0, 0.0, 0.103, 0.104, 0.03, 8);
+        m.box(0x5b4a38, -0.07, 0.085, 0.04, 0.02, 0.015, 0.16);
+        m.box(0x5b4a38, 0.05, 0.085, 0.04, 0.02, 0.015, 0.16);
+        m.box(0xc59c5e, -0.019, 0.095, 0.005, 0.038, 0.013, 0.022);
+        m.round(0x536e68, 0, 0, 0.181, 0.116, 0.071, 0.034, 8);
+        m.face(0x607e75, [
+          [-0.058, 0.194, 0.096],
+          [0.045, 0.194, 0.103],
+          [0.016, 0.123, 0.116],
+        ]);
+        m.round(0xd6a36f, 0, 0, 0.2, 0.05, 0.045, 0.035, 7);
+      }),
   );
-  const head = part((m) => {
-    m.round(0xe0ae7c, 0, 0, 0.235, 0.075, 0.07, 0.1, 8);
-    m.round(0x6b4a2e, 0, 0.012, 0.225, 0.07, 0.066, 0.04, 8);
-    for (const dx of [-0.025, 0.025]) m.box(0x2a2018, dx - 0.007, 0.066, 0.3, 0.014, 0.01, 0.012);
-    m.round(0xd09a68, 0, 0.066, 0.269, 0.016, 0.01, 0.028, 6);
-    m.round(0x684e34, 0, 0, 0.32, 0.15, 0.15, 0.018, 12);
-    m.round(0x7d5e3c, 0, 0, 0.338, 0.085, 0.07, 0.07, 10);
-    m.round(0x3f3025, 0, 0, 0.338, 0.086, 0.084, 0.015, 10);
-  });
+  const head =
+    preview?.head() ??
+    part((m) => {
+      m.round(0xe0ae7c, 0, 0, 0.235, 0.075, 0.07, 0.1, 8);
+      m.round(0x6b4a2e, 0, 0.012, 0.225, 0.07, 0.066, 0.04, 8);
+      for (const dx of [-0.025, 0.025]) m.box(0x2a2018, dx - 0.007, 0.066, 0.3, 0.014, 0.01, 0.012);
+      m.round(0xd09a68, 0, 0.066, 0.269, 0.016, 0.01, 0.028, 6);
+      m.round(0x684e34, 0, 0, 0.32, 0.15, 0.15, 0.018, 12);
+      m.round(0x7d5e3c, 0, 0, 0.338, 0.085, 0.07, 0.07, 10);
+      m.round(0x3f3025, 0, 0, 0.338, 0.086, 0.084, 0.015, 10);
+    });
   torso.add(head);
   const arms = [-1, 1].map((side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * 0.125, 0.18, 0);
+    pivot.position.set(side * (preview ? 0.066 : 0.125), preview?.shoulder ?? 0.18, 0);
     pivot.add(
-      part((m) => {
-        m.box(0xa84a2c, -0.025, -0.025, -0.15, 0.05, 0.05, 0.155);
-        m.box(0xc38155, -0.029, -0.029, -0.148, 0.058, 0.058, 0.032);
-        m.round(0xe0ae7c, 0, 0, -0.19, 0.026, 0.03, 0.04, 6);
-      }),
+      preview?.arm(side) ??
+        part((m) => {
+          m.box(0xa84a2c, -0.025, -0.025, -0.15, 0.05, 0.05, 0.155);
+          m.box(0xc38155, -0.029, -0.029, -0.148, 0.058, 0.058, 0.032);
+          m.round(0xe0ae7c, 0, 0, -0.19, 0.026, 0.03, 0.04, 6);
+        }),
     );
     torso.add(pivot);
     return pivot;
@@ -1814,14 +1821,14 @@ export function settlerRig() {
       [0, -0.27, -0.01],
     ]);
   });
-  axe.position.set(0, -0.16, 0.02);
+  axe.position.set(0, preview ? -0.194 : -0.16, 0.02);
   axe.rotation.x = -Math.PI / 2;
   arms[1].add(axe);
   // A log is a 5-6 m stem section, about three times the settler's height. Both hands hold its
   // near end behind the hips and the far end trails on the ground.
   const dragLength = 1.05,
     dragRadius = 0.035,
-    handHeight = 0.19;
+    handHeight = preview ? 0.298 : 0.19;
   const dragged = part((m) =>
     log3d(m, 0, -dragLength, -dragRadius, dragLength, dragRadius, false, 3),
   );
@@ -1841,6 +1848,7 @@ export function settlerRig() {
   };
   for (const item of Object.values(carried)) {
     item.visible = false;
+    if (preview && item !== dragged) item.position.y -= 0.044;
     // The dragged log hangs from the hands but rests on the ground, so the body, not the
     // leaning torso, holds it.
     (item === dragged ? body : torso).add(item);
@@ -1859,13 +1867,16 @@ export function settlerRig() {
     body.position.z = 0;
     axe.visible = false;
     if (name === "carry") {
-      arms[0].rotation.set(-1.15, 0, 0.25);
-      arms[1].rotation.set(-1.15, 0, -0.25);
+      const reach = preview ? -0.72 : -1.15;
+      const grip = preview ? 0.09 : 0.25;
+      arms[0].rotation.set(reach, 0, grip);
+      arms[1].rotation.set(reach, 0, -grip);
     } else if (name === "drag") {
       // Lean into the haul with both hands gripping the log's end behind the hips.
       torso.rotation.x = 0.2;
-      arms[0].rotation.set(0.55, 0, -0.15);
-      arms[1].rotation.set(0.55, 0, 0.15);
+      const grip = preview ? 0.22 : -0.15;
+      arms[0].rotation.set(0.55, 0, grip);
+      arms[1].rotation.set(0.55, 0, -grip);
     } else if (name === "chop") {
       // Two swings: raise over the shoulder, then strike down and forward.
       axe.visible = true;

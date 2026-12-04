@@ -1,4 +1,5 @@
 import { plotTiles } from "./map-grid";
+import { stackedLogs } from "./log-layout";
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
@@ -30,16 +31,10 @@ function stackLogs(
   floor: number,
   count: number,
 ) {
-  for (let i = 0; i < Math.min(6, count); i++) {
-    const tier = i < 3 ? 0 : i < 5 ? 1 : 2;
-    const column = i - [0, 3, 5][tier];
+  for (const billet of stackedLogs(tile.x + 0.5, tile.y + 0.5, count)) {
     const log = model.clone();
-    log.position.set(
-      tile.x + 0.53 + 0.12 * (column + tier / 2),
-      floor + 0.104 * tier,
-      tile.y + 0.67 + 0.013 * Math.sin(i * 11),
-    );
-    log.rotation.y = (i % 2) * Math.PI;
+    log.position.set(billet.x, floor + billet.height, billet.z);
+    log.rotation.y = billet.reverse ? Math.PI : 0;
     log.traverse((node) => {
       if (node instanceof THREE.Mesh) {
         node.userData.tile = tile;
@@ -126,7 +121,7 @@ function gravel3d(x: number, z: number, count: number, seed: number) {
 
 /** The worn paths and contact shadows the ground paints from the game. */
 interface GroundState {
-  update(game: Homestead): boolean;
+  update(game: Homestead, stacked: boolean): boolean;
 }
 
 export function startWorld3d(
@@ -135,6 +130,8 @@ export function startWorld3d(
   ground?: GroundState,
   /** Software WebGL draws the clearing's pines lighter, as it does the forest. */
   trees: TreeDetail = "full",
+  sampleExterior?: THREE.Mesh,
+  faceCamera = false,
 ) {
   // Objects the pointer can pick. Each carries the tile it selects, if it is not the ground.
   const pickables = new THREE.Group();
@@ -182,6 +179,8 @@ export function startWorld3d(
   }
 
   function buildCabin(cabin: Cabin, inside: boolean, signature: string): Built {
+    if (sampleExterior && cabin === game.cabins[0] && cabin.complete && !inside)
+      return { signature, object: sampleExterior };
     const group = new THREE.Group();
     const { x, y } = cabin.origin;
     const { width, height } = cabin.size;
@@ -237,8 +236,8 @@ export function startWorld3d(
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
   const figure = new THREE.Group();
   // Face into the clearing so the starting view shows the pack and its hanging pot.
-  figure.rotation.y = -Math.PI * 0.75;
-  const rig = settlerRig();
+  figure.rotation.y = faceCamera ? 0.12 : -Math.PI * 0.75;
+  const rig = settlerRig(!!sampleExterior);
   figure.add(rig.root);
   const footShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2),
@@ -316,7 +315,7 @@ export function startWorld3d(
 
     noticeWork();
     rig.carry(carriedItem());
-    ground?.update(game);
+    ground?.update(game, !!logModel);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
     if (!placed) {
