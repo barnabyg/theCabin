@@ -226,6 +226,10 @@ export function oak(
     sprays.length,
   );
   crown.name = "Oak leaves";
+  // A spray is mostly transparent. Picking its rectangular plane would hide
+  // neighbouring plots behind gaps in the crown. Keep the woody branches,
+  // trunk and roots selectable, even when the oak loses its leaves.
+  crown.raycast = () => {};
   sprays.forEach(({ matrix, colour }, i) => {
     crown.setMatrixAt(i, matrix);
     crown.setColorAt(i, colour);
