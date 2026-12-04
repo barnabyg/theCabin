@@ -28,6 +28,9 @@ test("an existing homestead accepts live graphics changes and remembers them sep
   await select.selectOption("Medium");
   const medium = await detail(page);
   expect(medium).toMatchObject({ surface: 128, rainCount: 900, shadowSize: 0 });
+  await select.press("ArrowDown");
+  await expect(select).toHaveValue("High");
+  await expect(tile(page, "I9")).toHaveAttribute("aria-pressed", "true");
   await select.selectOption("Ultra");
   const ultra = await detail(page);
   expect(ultra).toMatchObject({ surface: 512, rainCount: 3500 });
