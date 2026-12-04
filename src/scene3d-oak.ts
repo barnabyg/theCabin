@@ -79,7 +79,13 @@ export function oakLeaves(anisotropy: number) {
 }
 
 // Sweep irregular, tapering rings along a centreline. The bark grain follows each limb.
-function limb(points: THREE.Vector3[], radius: number, tip: number, sides: number, coarse = false) {
+export function limb(
+  points: THREE.Vector3[],
+  radius: number,
+  tip: number,
+  sides: number,
+  coarse = false,
+) {
   const path = new THREE.CatmullRomCurve3(points);
   const steps = (coarse ? 1 : 2) * (points.length - 1);
   const tube = new THREE.TubeGeometry(path, steps, 1, sides, false);
@@ -107,18 +113,22 @@ function limb(points: THREE.Vector3[], radius: number, tip: number, sides: numbe
   return tube;
 }
 
+export function oakProfile(tile: Point) {
+  const random = seeded(301 + tile.x * 911 + tile.y * 57);
+  return { height: 2.75 + random() * 1.05, radius: 0.093 + random() * 0.052, random };
+}
 export function oak(
   tile: Point,
   bark: THREE.Material,
   leaves: THREE.Material,
   distance: DistanceDetail,
+  scale: number,
 ) {
-  const random = seeded(301 + tile.x * 911 + tile.y * 57);
+  const { random, height, radius } = oakProfile(tile);
   const root = new THREE.Group();
   root.name = "Woodland oak";
   root.position.set(tile.x + 0.5, 0, tile.y + 0.5);
-  const height = 2.75 + random() * 1.05;
-  const radius = 0.093 + random() * 0.052;
+  root.scale.setScalar(scale);
   const wood: THREE.BufferGeometry[] = [],
     coarse: THREE.BufferGeometry[] = [];
   // Both sweeps follow the same joints. The leaf cards and crown outline never move.
@@ -207,7 +217,7 @@ export function oak(
   const near = mergeGeometries(wood),
     far = mergeGeometries(coarse);
   const trunk = new THREE.Mesh(near, bark);
-  distance.track(root.position.clone().setY(height / 2), (distant) => {
+  distance.track(root.position.clone().setY((scale * height) / 2), (distant) => {
     trunk.geometry = distant ? far : near;
   });
   const crown = new THREE.InstancedMesh(
@@ -215,6 +225,7 @@ export function oak(
     leaves,
     sprays.length,
   );
+  crown.name = "Oak leaves";
   sprays.forEach(({ matrix, colour }, i) => {
     crown.setMatrixAt(i, matrix);
     crown.setColorAt(i, colour);

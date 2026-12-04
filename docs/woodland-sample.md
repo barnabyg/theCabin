@@ -33,3 +33,30 @@ contact map now also records canopy cover, so removing a tree changes the
 litter blend. A seeded scatter of low field stones shares grass exclusion
 rules and disappears under deep snow. These decorative stones provide no
 resources. The original comparison view retains the procedural ground.
+
+## Harvesting a tree
+
+From the repository root run `npm.cmd run play`. Open
+[quick rules](http://127.0.0.1:43187/?rules=quick), walk to P6 and fell its oak.
+Save and reload, then limb and buck it. Save and reload again before clearing
+the stump. Step aside to inspect the cut face. The forked stem should give way
+to two logs and a rooted stump. Clearing removes the stump and leaves the logs.
+Compare the pine at I9 and inspect P6 in a winter game. Oaks lose their leaves
+while pines retain needles. The game has no tree regrowth rule.
+
+The [timber generator](../src/scene3d-timber.ts) derives species and size from
+plot coordinates, including when restoring an older save midway through work.
+It reuses the woodland bark atlas and draws growth rings procedurally. Cut faces
+follow the last ring of the tapered branch mesh. Production oaks are smaller
+than the preview specimens to keep adjacent plots visible. The non-playable
+background forest uses shared, simplified meshes and seasonal foliage.
+The illustrated species do not change resource yields or work times.
+
+With Playwright Chromium installed, reproduce the saved-stage and winter views
+under `.playwright/` from the repository root.
+
+```powershell
+$env:CABIN_LANDSCAPE_REVIEW = '1'
+try { npm.cmd test -- woodland.spec.ts --workers=1 }
+finally { Remove-Item Env:CABIN_LANDSCAPE_REVIEW }
+```

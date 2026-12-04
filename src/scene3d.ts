@@ -1,6 +1,7 @@
 import { DistanceDetail } from "./scene3d-distance";
 import { graphicsControl, presets } from "./graphics";
-import { woodland, sampleWoodland } from "./scene3d-woodland";
+import { timberModels } from "./scene3d-timber";
+import { woodland, undergrowth } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
 import { loadArtwork, usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
@@ -130,11 +131,8 @@ export function startScene3d(
   async function loadWoodland() {
     const art = await woodland(anisotropy);
     terrain3d.ground.setWoodland(art.moss, art.gravel);
-    if (detailedPreview) {
-      const sample = sampleWoodland(art, detail);
-      scene.add(sample.ground);
-      world.setSampleTree(sample.tree);
-    }
+    if (detailedPreview) scene.add(undergrowth(art, detail));
+    world.setTimber(timberModels(art, detail, detailedPreview), look);
     shadowsChanged();
   }
   if (!preview) loadArtwork({ woodland: loadWoodland });
@@ -539,6 +537,20 @@ export function startScene3d(
       },
       contactAt: terrain3d.ground.contactAt,
       objects: world.objects,
+      timber: (code: string) => {
+        const tile = tilesByName.get(code);
+        if (!tile) return null;
+        const root = world
+          .plotObject(plotTiles.indexOf(tile))
+          ?.children.find((node) => node.userData.species);
+        return root
+          ? {
+              species: root.userData.species,
+              stage: root.userData.stage,
+              leaves: root.getObjectByName("Oak leaves")?.visible,
+            }
+          : null;
+      },
       woodland: () => {
         const oaks: string[] = [];
         world.pickables.traverse((node) => {

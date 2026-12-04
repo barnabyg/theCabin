@@ -3,9 +3,8 @@ import * as THREE from "three";
 import woodlandUrl from "./art/woodland.jpg";
 import { blobTexture } from "./scene3d-ground";
 import { canvasTexture, seeded } from "./scene3d-common";
-import { oak, oakLeaves } from "./scene3d-oak";
+import { oakLeaves } from "./scene3d-oak";
 import { bedHeight, section, wobble } from "./scene3d-river-shape";
-import type { Point } from "./world";
 
 const tau = 2 * Math.PI;
 const up = new THREE.Vector3(0, 1, 0);
@@ -321,20 +320,4 @@ export async function woodland(anisotropy: number) {
   await image.decode();
   return surfaces(image, Math.min(8, anisotropy));
 }
-export function sampleWoodland(art: ReturnType<typeof surfaces>, distance: DistanceDetail) {
-  const ground = undergrowth(art, distance);
-  // Cache only the handful of sample trees. Reattach on plot rebuild and drop
-  // from the visible scene when the player fells one.
-  const trees = new Map<string, THREE.Group>();
-  function tree(tile: Point) {
-    if (tile.x < 5 || tile.x > 12 || tile.y < 1 || tile.y > 5) return;
-    const key = `${tile.x}/${tile.y}`;
-    let model = trees.get(key);
-    if (!model) {
-      model = oak(tile, art.bark, art.leaves, distance);
-      trees.set(key, model);
-    }
-    return model;
-  }
-  return { ground, tree };
-}
+export { undergrowth };

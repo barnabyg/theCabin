@@ -484,10 +484,11 @@ if(softOcclusion){
   const tileWear = new Float32Array(plotTiles.length);
   const blocked = new Uint8Array(plotTiles.length);
   /** Repaint wear and contact shadows, and thin the tufts, when the clearing changes. */
-  function update(game: Homestead, stacked = false) {
+  function update(game: Homestead, stacked = false, oakAt?: (tile: Point) => boolean) {
     const moved = walked(game);
     const state = JSON.stringify([
       stacked,
+      !!oakAt,
       game.plots.map((p) => [
         p.timber,
         p.rawStone,
@@ -535,12 +536,14 @@ if(softOcclusion){
     for (const [i, plot] of game.plots.entries()) {
       const x = plotTiles[i].x + 0.5,
         z = plotTiles[i].y + 0.5;
+      const trunkZ = oakAt?.(plotTiles[i]) ? z : z + 0.22;
+      const stumpZ = oakAt ? trunkZ : z;
       if (plot.timber === "Tree") {
-        shadow(ctx, x, z + 0.22, 0.5, 0.55);
+        shadow(ctx, x, trunkZ, 0.5, 0.55);
         shadow(ctx, x, z, 1.45, 0.92, "0,0,255");
       }
-      if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, z, 0.32, 0.5);
-      if (plot.timber === "Felled") shadow(ctx, x + 0.55, z - 0.07, 0.3, 0.4);
+      if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, stumpZ, 0.32, 0.5);
+      if (plot.timber === "Felled") shadow(ctx, x + 0.55, stumpZ - 0.07, 0.3, 0.4);
       if (plot.rawStone) shadow(ctx, x, z, plot.rawStone > 2 ? 0.5 : 0.4, 0.6);
       if (plot.stock.logs && stacked) {
         for (const log of stackedLogs(x, z, plot.stock.logs))

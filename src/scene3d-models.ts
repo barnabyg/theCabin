@@ -99,6 +99,7 @@ detailMaterial.onBeforeCompile = wearLook;
  * colour, and dressed for the season like the rest of the model.
  */
 export const needleMaterial = new THREE.MeshLambertMaterial({
+  color: 0xb6c19a,
   vertexColors: true,
   side: THREE.DoubleSide,
   map: foliageAtlas(),
@@ -537,12 +538,18 @@ const unit = (v: Vertex): Vertex => {
  * of sprays so the crown never looks hollow, ending in a leader. `low` keeps the outline
  * with fewer whorls of solid sprays and no cards.
  */
-export function pine3d(x: number, z: number, variation: number, detail: TreeDetail = "full") {
+export function pine3d(
+  x: number,
+  z: number,
+  variation: number,
+  detail: TreeDetail = "full",
+  drawTrunk = true,
+) {
   const mesh = new Mesh();
   const full = detail === "full";
   const size = 0.93 + (variation % 5) * 0.045;
   const random = rng(variation + 1);
-  trunk(mesh, x, z, 0.07, 1.1 * size, variation, 0x6f4f37, detail);
+  if (drawTrunk) trunk(mesh, x, z, 0.07, 1.1 * size, variation, 0x6f4f37, detail);
   const greens = pineGreens[variation % pineGreens.length];
   const green = (index: number, f: number) =>
     shade(greens[Math.max(0, Math.min(4, index))], f + random() * 0.14);
@@ -770,7 +777,12 @@ export function broadleaf(seed: number, detail: TreeDetail = "full") {
   const middle: Vertex = [0, height * 0.85, 0];
   // Each leaf mass is the crown's shaded inner volume, with leaf cards bursting from it.
   const mass = (centre: Vertex, width: number, h: number, r: () => number, depth: number) => {
-    if (!full) return leafMass(crown, centre, width, h, r, depth);
+    if (!full) {
+      // Break up the distant outline with a few sprays around a smaller solid core.
+      leafMass(crown, centre, width * 0.74, h * 0.74, r, depth + 1);
+      leafCards(crown, centre, width, 5, r, middle);
+      return;
+    }
     leafMass(crown, centre, width * 0.62, h * 0.62, r, depth + 2);
     leafCards(crown, centre, width, 11, r, middle);
   };
@@ -1021,10 +1033,12 @@ export function plotModel3d(
   floor: number,
   seed: number,
   drawLogs = true,
+  drawTimber = true,
 ) {
   const mesh = new Mesh();
-  if (plot.timber === "Stump" || plot.timber === "Felled") stump3d(mesh, x, z, seed);
-  if (plot.timber === "Felled") felledStem3d(mesh, x, z, seed * 29);
+  if (drawTimber && (plot.timber === "Stump" || plot.timber === "Felled"))
+    stump3d(mesh, x, z, seed);
+  if (drawTimber && plot.timber === "Felled") felledStem3d(mesh, x, z, seed * 29);
   if (drawLogs) logPile3d(mesh, x, z, floor, plot.stock.logs, seed * 13);
   firewood3d(mesh, x, z, floor, plot.stock.firewood, seed * 17);
   if (plot.rawStone) {
