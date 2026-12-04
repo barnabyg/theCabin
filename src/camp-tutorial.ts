@@ -1,5 +1,6 @@
 import type { Campaign } from "./campaign";
 import { clearing, plotTiles } from "./map-grid";
+import { drinkingWaterSource } from "./rations";
 import { element } from "./ui";
 import { winterLesson } from "./winter-tutorial";
 import { coordinate, distance, type Homestead } from "./world";
@@ -37,7 +38,8 @@ function fuelHint(game: Homestead, camp: string) {
   return `Right-click ${coordinate(source)} (${area}), or use the arrow keys from here (${directions.join(", ")}). ${job}.`;
 }
 
-function campLesson(game: Homestead) {
+function campLesson(campaign: Campaign) {
+  const { game } = campaign.market;
   const { tent } = game;
   if (!tent.pitched)
     return ["1 of 5 · Pitch your tent", "On open ground, choose Pitch tent in Field Notes."];
@@ -51,9 +53,24 @@ function campLesson(game: Homestead) {
       "4 of 5 · Light the campfire",
       `At the tent on ${camp}, ${fire.fuel ? "choose Light campfire" : "choose Add firewood, then Light campfire"}. One piece lasts an autumn night.`,
     ];
+  const { drinks, meals } = campaign.overnightRations(tent);
+  if (!drinks) {
+    const source = plotTiles
+      .filter((tile) => drinkingWaterSource(game, tile))
+      .sort((a, b) => distance(game.position, a) - distance(game.position, b))[0];
+    return [
+      "5 of 5 · Fetch drinking water",
+      `Free your hands and go to ${source ? coordinate(source) : "a stream bank"}. Choose Fill drinking pail. Carry it back to ${camp} and set it down at the tent for tonight.`,
+    ];
+  }
+  if (!meals)
+    return [
+      "5 of 5 · Gather food",
+      `Choose Forage for food on open ground. Bring a meal to the tent on ${camp} for tonight.`,
+    ];
   return [
-    "5 of 5 · Sleep by the fire",
-    `Rest at the tent on ${camp}. Check camp readiness for food and water, then choose Rest until tomorrow.`,
+    "5 of 5 · Camp is ready",
+    `You have food, water and warmth. Use spare daylight to gather more firewood. Leave time to return to ${camp} before dusk. When you’re done for the day, choose Rest until tomorrow.`,
   ];
 }
 
@@ -64,7 +81,7 @@ export function renderCampTutorial(campaign: Campaign) {
   const { game } = campaign.market;
   const camping =
     !campaign.campLearned && campaign.season === "Autumn" && !game.cabins.some((c) => c.complete);
-  const [step, hint] = camping ? campLesson(game) : winterLesson(campaign);
+  const [step, hint] = camping ? campLesson(campaign) : winterLesson(campaign);
   element("tutorial-step").textContent = camping ? `Camp · ${step}` : step;
   element("tutorial-hint").textContent = hint;
 }
