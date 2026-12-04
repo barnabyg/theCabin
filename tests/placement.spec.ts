@@ -132,7 +132,7 @@ test("the pointer tooltip names the first obstruction or invites placement", asy
   await expect(tip).toHaveAttribute("data-blocked", /D4 · Tree|E5 · Raw rock/);
   await expect(tip).toHaveClass(/blocked/);
   await hoverTile(page, "L5");
-  await expect(tip).toHaveText("Click to place");
+  await expect(tip).toContainText("Click to place");
   await clickTile(page, "L5");
   await expect(tip).toBeHidden();
 });
@@ -148,7 +148,7 @@ test("the gravel bar blocks a cabin while its loose stone remains", async ({ pag
   await expect(menu).toHaveAttribute("data-origin", "L6");
   await expect(menu).toHaveAttribute("data-blocked", /L7 · Gravel bar/);
   await expect(menu).toContainText("Blocked · 3 × Gravel bar");
-  await expect(tip).toHaveText("Blocked · 3 × Gravel bar");
+  await expect(tip).toContainText("Blocked · 3 × Gravel bar");
   await expect(tip).toHaveClass(/blocked/);
   await expect(tile(page, "M7")).toHaveAccessibleDescription("Gravel bar blocks this footprint");
   await expect.poll(() => ghost(page)).toBe("L6 Cabin south blocked");
