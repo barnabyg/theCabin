@@ -13,7 +13,7 @@ const top = 9,
 
 export function startWeather(scene: THREE.Scene, software: boolean) {
   const random = seeded(53);
-  const count = software ? 900 : 3500;
+  const count = 3500;
   const positions = new Float32Array(count * 6),
     heads = new Float32Array(count * 2);
   for (let i = 0; i < count; i++) {
@@ -62,5 +62,13 @@ transformed.x += head * 0.05;`,
   function setLook(look: SceneLook) {
     rain.visible = lookParams(look).rain;
   }
-  return { animate, setLook, look: () => ({ rain: rain.visible }) };
+  return {
+    setCount(count: number) {
+      geometry.setDrawRange(0, count * 2);
+    },
+    count: () => geometry.drawRange.count / 2,
+    animate,
+    setLook,
+    look: () => ({ rain: rain.visible }),
+  };
 }

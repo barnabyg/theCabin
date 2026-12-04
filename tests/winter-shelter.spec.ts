@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { action, at, chooseBuilding, plotAt, pointDoorAt, standAt } from "./controls";
+import { action, at, chooseBuilding, pausedClock, plotAt, pointDoorAt, standAt } from "./controls";
 import {
   day,
   finishedCabin,
@@ -83,7 +83,8 @@ for (const site of ["open ground", "wooded ground"]) {
     await expect(page.locator("#load")).toHaveText("Empty (0/2)");
     await expect(page.locator("#purse")).toHaveText("4 coins");
     if (site === "wooded ground") {
-      await page.clock.install();
+      // Hold the order between explicit ticks so it cannot finish during the Pause click.
+      await pausedClock(page);
       await action(page, /^Reserve and clear$/);
       // Clearing the trees and rock is a work order of many hours.
       await expect(page.locator("#haul")).toBeVisible();

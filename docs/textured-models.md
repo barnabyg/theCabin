@@ -24,3 +24,41 @@ Edit the trunk profile, bark, cut ends and surface maps in the generator and com
 ## Adding static models
 
 Export a self-contained glTF 2.0 binary with embedded textures and no external decoder requirements. Use one unit per tile, Y up and Z south in the exported file. Import the GLB as a URL so the build emits a content-hashed asset. Keep a procedural fallback in the scene until the model loads. The page model helper owns the template until final page exit, including late arrivals and browser back/forward cache restores. Clone static placements, attach tile metadata to pickable meshes where needed, and invalidate the scene after asynchronous changes. Remove placements without disposing their shared geometry or maps. For manually managed templates, call the model disposal helper once all placements are retired.
+
+## Loading and recovery
+
+From the repository root, run `npm.cmd run play` and open
+[the detailed clearing](http://127.0.0.1:43187/?prototype=art). In browser developer
+tools block requests matching `*log-*.glb`, then reload. The header reports the
+fallback and the original logs remain selectable. Unblock the request and choose
+**Retry artwork**. The detailed logs should appear without losing the current
+view. The same control retries failed woodland and homestead images. While the
+homestead atlas is unavailable the cabin and rack share a plain timber surface.
+Ordinary campaigns still skip all three downloads.
+
+## Transfer and memory review
+
+The generator now chooses a lossless PNG predictor per row. The log GLB shrank
+from 2,300,136 to 2,085,516 bytes (9.3%). Placements clone a single template and
+share its geometry, materials and textures. Successful assets stay installed on
+retry. Serve content-hashed art with a long cache lifetime.
+
+One local Windows Chromium software-rendered run at 1440 × 980, Medium, measured
+3,500,905 transferred bytes across the three assets cold and zero on a cached
+second visit. The loading notice cleared after 3.26 s and 3.29 s respectively.
+Loopback timing includes browser startup work on the scene and test polling.
+This sample demonstrates transfer savings, with no measurable latency benefit.
+Across four cycles of Overview, Cabin, Woodland and Logs, renderer counts stayed
+at 235 geometries and 21 textures. After forced collection the JavaScript heap
+went from 8.65 to 8.76 MB. These counts do not measure total GPU memory.
+
+To repeat from the repository root with dependencies and Playwright Chromium
+installed, run the following. The review serves the built files with cacheable
+art on a temporary loopback port and writes four views under `.playwright/`.
+
+```powershell
+npm.cmd run build
+$env:CABIN_LOAD_REVIEW = '1'
+try { npm.cmd test -- art-loading.spec.ts -g measure --workers=1 }
+finally { Remove-Item Env:CABIN_LOAD_REVIEW }
+```

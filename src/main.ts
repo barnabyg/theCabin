@@ -878,6 +878,8 @@ const directions: Record<string, Point> = {
   ArrowRight: { x: 1, y: 0 },
 };
 window.addEventListener("keydown", async (event) => {
+  // Native selects use the arrow keys to change options without walking the settler.
+  if (event.target instanceof HTMLSelectElement) return;
   if (game.planning && event.key === "Escape") {
     leavePlacement();
     return;
