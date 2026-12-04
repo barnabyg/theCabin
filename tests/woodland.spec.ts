@@ -33,9 +33,7 @@ test("the woodland preview repeats the same grove and its trees select their own
   await expect(tile(page, code)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("ordinary play skips the atlas and an unavailable preview keeps the original trees", async ({
-  page,
-}) => {
+test("an unavailable atlas leaves ordinary play and the preview usable", async ({ page }) => {
   let requested = 0;
   await page.route(/\/art\/woodland-[^/]+\.jpg$/, (route) => {
     requested++;
@@ -44,9 +42,34 @@ test("ordinary play skips the atlas and an unavailable preview keeps the origina
   const original = { oaks: [], bank: false, grass: false };
   await page.goto("/");
   await expect.poll(() => woodland(page)).toEqual(original);
-  expect(requested).toBe(0);
+  await expect(page.getByRole("button", { name: "Retry artwork" })).toBeVisible();
+  expect(requested).toBe(1);
   await page.goto("/?prototype=art");
-  await expect.poll(() => requested).toBe(1);
+  await expect.poll(() => requested).toBe(2);
   await expect.poll(() => woodland(page)).toEqual(original);
   expect((await objects(page)).some((s) => s.includes(" tree"))).toBe(true);
+});
+
+test("ground cover repeats after reload and does not intercept a plot click", async ({ page }) => {
+  await page.goto("/");
+  const cover = () =>
+    page.evaluate(() => {
+      const { woodlandGround, stones, firstStone } = (
+        window as unknown as {
+          __cabin3d: {
+            detail(): { woodlandGround: boolean; stones: number; firstStone: number[] };
+          };
+        }
+      ).__cabin3d.detail();
+      return { woodlandGround, stones, firstStone };
+    });
+  await expect.poll(async () => (await cover()).woodlandGround).toBe(true);
+  const before = await cover();
+  expect(before.stones).toBeGreaterThan(50);
+  expect(before.firstStone).toHaveLength(16);
+  await page.reload();
+  await expect.poll(cover).toEqual(before);
+  const point = await screenAt(page, 10.5, 0, 3.5);
+  await page.mouse.click(point.x, point.y);
+  await expect(tile(page, "P9")).toHaveAttribute("aria-pressed", "true");
 });

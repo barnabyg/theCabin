@@ -1,6 +1,6 @@
 import { DistanceDetail } from "./scene3d-distance";
 import { graphicsControl, presets } from "./graphics";
-import { woodland } from "./scene3d-woodland";
+import { woodland, sampleWoodland } from "./scene3d-woodland";
 import logUrl from "./art/log.glb";
 import { loadArtwork, usePageModel } from "./scene3d-assets";
 import * as THREE from "three";
@@ -127,8 +127,20 @@ export function startScene3d(
     world.pickables.add(display.rack);
   }
   let logStatus = "procedural";
+  async function loadWoodland() {
+    const art = await woodland(anisotropy);
+    terrain3d.ground.setWoodland(art.moss, art.gravel);
+    if (detailedPreview) {
+      const sample = sampleWoodland(art, detail);
+      scene.add(sample.ground);
+      world.setSampleTree(sample.tree);
+    }
+    shadowsChanged();
+  }
+  if (!preview) loadArtwork({ woodland: loadWoodland });
   if (atlas) {
     loadArtwork({
+      woodland: loadWoodland,
       homestead: async () => {
         const image = new Image();
         image.src = atlasUrl;
@@ -137,13 +149,6 @@ export function startScene3d(
         atlas.image = image;
         atlas.needsUpdate = true;
         invalidate();
-      },
-      woodland: async () => {
-        const sample = await woodland(anisotropy, detail);
-        scene.add(sample.ground);
-        terrain3d.ground.setWoodland(sample.moss, sample.gravel);
-        world.setSampleTree(sample.tree);
-        shadowsChanged();
       },
       logs: async () => {
         logStatus = "loading";

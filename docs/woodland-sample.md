@@ -16,4 +16,20 @@ The editable [oak generator](../src/scene3d-oak.ts) sweeps bark along tapered li
 
 Coordinates use tiles, Y up and positive Z south. Oak origins sit at plot centres. The specimen trees replace standing trees in the sample area and retain their plot selection and felling state. Ground plants and outcrops are scenery. They confer no extra resources or collision rules.
 
-This is a leafy daylight sample. Seasonal canopy changes, replacement felling effects, distant forests, moving foliage and the water renderer remain outside this demonstration. The ordinary game skips the atlas. If its request fails the preview keeps the original woodland.
+This is a leafy daylight sample. Seasonal canopy changes, replacement felling effects, distant forests, moving foliage and the water renderer remain outside this demonstration. Ordinary campaigns use the same moss and gravel surfaces. If the atlas request fails, procedural ground stays playable and Retry artwork restores the maps.
+
+## Playable ground
+
+From the repository root run `npm.cmd run play` and open
+[the campaign](http://127.0.0.1:43187/). Zoom into the ground between I9 and
+the river. Turn the camera and check that moss, litter and gravel continue
+across tile edges. Walk repeatedly between two plots to expose soil, then
+reserve an open cabin footprint. Small stones and grass should give way to
+the site without blocking selection. Reload the same save to compare the
+seeded scatter. Foot traffic remains session-local as before.
+
+The ground shader uses continuous world coordinates. The existing wear and
+contact map now also records canopy cover, so removing a tree changes the
+litter blend. A seeded scatter of low field stones shares grass exclusion
+rules and disappears under deep snow. These decorative stones provide no
+resources. The original comparison view retains the procedural ground.

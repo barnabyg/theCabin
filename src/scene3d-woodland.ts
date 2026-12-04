@@ -315,11 +315,13 @@ function undergrowth(art: ReturnType<typeof surfaces>, distance: DistanceDetail)
   return group;
 }
 
-export async function woodland(anisotropy: number, distance: DistanceDetail) {
+export async function woodland(anisotropy: number) {
   const image = new Image();
   image.src = woodlandUrl;
   await image.decode();
-  const art = surfaces(image, Math.min(8, anisotropy));
+  return surfaces(image, Math.min(8, anisotropy));
+}
+export function sampleWoodland(art: ReturnType<typeof surfaces>, distance: DistanceDetail) {
   const ground = undergrowth(art, distance);
   // Cache only the handful of sample trees. Reattach on plot rebuild and drop
   // from the visible scene when the player fells one.
@@ -334,5 +336,5 @@ export async function woodland(anisotropy: number, distance: DistanceDetail) {
     }
     return model;
   }
-  return { ground, tree, moss: art.moss, gravel: art.gravel };
+  return { ground, tree };
 }

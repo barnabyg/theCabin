@@ -34,7 +34,7 @@ fallback and the original logs remain selectable. Unblock the request and choose
 **Retry artwork**. The detailed logs should appear without losing the current
 view. The same control retries failed woodland and homestead images. While the
 homestead atlas is unavailable the cabin and rack share a plain timber surface.
-Ordinary campaigns still skip all three downloads.
+Ordinary campaigns use the woodland atlas and skip the homestead atlas and log GLB.
 
 ## Transfer and memory review
 
