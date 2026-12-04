@@ -9,6 +9,8 @@ import { coordinate } from "./world";
 
 type Lesson = [title: string, hint: string];
 
+const furHint = `For seed money, collect a fur (an animal pelt) at the trapline at ${coordinate(trapline)} once a day. Carry it to ${coordinate(road)}, choose Walk to town, then Sell 1 fur.`;
+
 // Interrupt construction for ripe or dry beds. While crops grow, keep building.
 function gardenLesson(campaign: Campaign): Lesson | undefined {
   const { game, spring, coins, seedStock, inTown } = campaign.market;
@@ -57,10 +59,7 @@ function gardenLesson(campaign: Campaign): Lesson | undefined {
         ];
   if (!seedStock) return;
   if (coins < marketRules.seedPrice)
-    return [
-      "Garden · Earn seed money",
-      `Sell a fur in town for seed money. The trapline at ${coordinate(trapline)} supplies one fur a day. Sow by ${deadline}.`,
-    ];
+    return ["Garden · Earn seed money", `${furHint} Sow by ${deadline}.`];
   const travel = inTown
     ? ""
     : `Choose Find town road, walk to ${coordinate(road)} and choose Walk to town. `;
@@ -131,7 +130,7 @@ export function winterLesson(campaign: Campaign): Lesson {
       extra =
         spring.day <= campaign.lastTurnipSowingDay &&
         (spring.seeds.turnip || campaign.market.seedStock)
-          ? ` Aim for ${beds} turnip beds by ${shortDate(campaign.lastTurnipSowingDay)}. Sell furs for more seed.`
+          ? ` Aim for ${beds} turnip beds by ${shortDate(campaign.lastTurnipSowingDay)}. ${furHint}`
           : " Buy food in town to cover any shortfall.";
     }
     if (!plan)

@@ -39,6 +39,9 @@ test("sow early, build while the bed grows and return when it needs attention", 
   await action(page, /^Water crop/);
   await expect(step).toContainText("Reserve a site");
   await expect(hint).toContainText("3 turnip beds");
+  await expect(hint).toContainText(
+    /animal pelt.*trapline.*N12.*once a day.*U11.*Walk to town.*Sell 1 fur/,
+  );
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Cabin");
   await selectTile(page, "Q10");
