@@ -24,6 +24,7 @@ import { CameraRig, type Framing } from "./scene3d-rig";
 import { startRiver } from "./scene3d-river";
 import { buildTerrain } from "./scene3d-terrain";
 import { timberModels } from "./scene3d-timber";
+import { startTracks } from "./scene3d-tracks";
 import { startWeather } from "./scene3d-weather";
 import { undergrowth, woodland } from "./scene3d-woodland";
 import { startWorld3d } from "./scene3d-world";
@@ -179,10 +180,14 @@ export function startScene3d(
     labels,
     terrain,
     invalidate,
+    light.dusk,
     software ? 250 : 80,
     trees,
   );
   const weather = startWeather(scene, software);
+  const tracks = startTracks(scene, invalidate);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  reduced.addEventListener("change", invalidate);
 
   // --- Rendering on demand ---------------------------------------------------------------
   let frame = 0;
@@ -215,13 +220,19 @@ export function startScene3d(
     let moving = applyHeld(dt);
     if (rig.step(dt)) moving = true;
     const walking = world.animate(elapsed);
+    const position = world.figure();
+    tracks.update(position.x, position.z, now);
+    if (light.animate(elapsed, reduced.matches)) {
+      light.sun.shadow.needsUpdate = true;
+      moving = true;
+    }
     if (river.animate(dt)) moving = true;
     const working = effects.animate();
     if (walking || working) moving = true;
     // Include the last frame when a pose settles or a falling tree disappears.
     if (castersMoved || walking || working) light.sun.shadow.needsUpdate = true;
     castersMoved = walking || working;
-    if (weather.animate(dt)) moving = true;
+    if (!reduced.matches && weather.animate(dt)) moving = true;
     // Without a GPU each frame costs tens of milliseconds, so while things move draw at
     // most ten frames a second; the last frame of a movement is always drawn.
     if (!(software && moving && now - drawn < 100)) {
@@ -472,7 +483,7 @@ export function startScene3d(
     world.sync();
     // Lets tests and tools read where unused materials lie.
     terrain.dataset.piles = game.cabins.map(pileLabel).filter(Boolean).join("; ");
-    light.set(currentLight());
+    light.follow(currentLight(), reduced.matches);
     labels.sync(game);
     effects.sync();
     shadowsChanged();
@@ -585,7 +596,13 @@ export function startScene3d(
       ghost: ghost.describe,
       hearth: effects.hearthGlow,
       /** The season and weather the scene shows, and how the ground, light and sky took it. */
-      look: () => ({ ...look, ...weather.look(), ground: terrain3d.look(), light: light.look() }),
+      look: () => ({
+        ...look,
+        ...weather.look(),
+        ...tracks.look(),
+        ground: terrain3d.look(),
+        light: light.look(),
+      }),
       /** Surface detail and what the settler is doing. */
       detail: () => ({
         ...terrain3d.detail(),

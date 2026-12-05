@@ -122,6 +122,39 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     (stars.material as THREE.PointsMaterial).opacity = Math.min(1, (light.dusk - 0.4) * 1.7);
     return true;
   }
+  let target: Light | undefined,
+    from = current,
+    elapsed = 1;
+  function follow(next: Light, still: boolean) {
+    if (!target || still) {
+      elapsed = 1;
+      set(next);
+    } else if (
+      next.progress !== target.progress ||
+      next.dusk !== target.dusk ||
+      next.glow !== target.glow
+    ) {
+      from = current;
+      elapsed = 0;
+    }
+    target = next;
+  }
+  function animate(dt: number, still: boolean) {
+    if (!target || elapsed >= 1) return false;
+    elapsed = still ? 1 : Math.min(1, elapsed + dt / 0.85);
+    const t = THREE.MathUtils.smoothstep(elapsed, 0, 1);
+    // Move the sun back east under cover of darkness before brightening the morning.
+    const overnight = target.progress < from.progress && from.dusk > 0.9;
+    const progress = overnight ? Math.min(1, t * 3) : t;
+    const brightness = overnight ? Math.max(0, (t - 1 / 3) * 1.5) : t;
+    set({
+      ...target,
+      progress: THREE.MathUtils.lerp(from.progress, target.progress, progress),
+      glow: THREE.MathUtils.lerp(from.glow, target.glow, brightness),
+      dusk: THREE.MathUtils.lerp(from.dusk, target.dusk, brightness),
+    });
+    return true;
+  }
   /** Change the sky, sun and fog for the season and weather. */
   function setLook(next: SceneLook) {
     params = lookParams(next);
@@ -129,7 +162,9 @@ export function startLight(scene: THREE.Scene, look: SceneLook) {
     set(current);
   }
   return {
-    set,
+    follow,
+    animate,
+    dusk: () => current.dusk,
     setLook,
     setEnvironment(enabled: boolean) {
       if (enabled) panorama ??= clearingEnvironment();

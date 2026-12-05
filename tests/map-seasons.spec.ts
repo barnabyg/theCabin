@@ -86,6 +86,17 @@ test("each campaign season and weather dresses the scene differently", async ({ 
   expect(thaw.ground.tufts).toBe(true);
 });
 
+test("the clearing dries after the rain night", async ({ page }, info) => {
+  await openOnDay(page, 36);
+  await expect.poll(async () => (await look(page)).rain).toBe(true);
+  const wet = (await look(page)).ground.wet;
+  if (process.env.CABIN_TRACK_REVIEW)
+    await page.locator("canvas.scene-3d").screenshot({ path: info.outputPath("rain.jpg") });
+  await action(page, /^Rest until tomorrow/);
+  await expect.poll(async () => (await look(page)).rain).toBe(false);
+  expect((await look(page)).ground.wet).toBeLessThan(wet);
+});
+
 test("resting carries the 3D scene into the next season", async ({ page }) => {
   await openOnDay(page, 51);
   expect((await look(page)).season).toBe("Autumn");
