@@ -103,7 +103,8 @@ export const needleMaterial = new THREE.MeshLambertMaterial({
   color: 0xb6c19a,
   vertexColors: true,
   side: THREE.DoubleSide,
-  map: foliageAtlas(),
+  // Geometry checks run without a browser canvas.
+  map: typeof document === "undefined" ? null : foliageAtlas(),
   alphaTest: 0.42,
   alphaToCoverage: true,
 });
@@ -126,15 +127,54 @@ export function detailed(
 }
 
 // --- Timber -----------------------------------------------------------------------------------
-function endCap(mesh: Mesh, ring: Vertex[], centre: Vertex, out: Vertex) {
-  mesh.face(0x6a4b32, ring);
-  const disc = (t: number, lift: number) => ring.map((p) => add(lerp(centre, p, t), out, lift));
-  mesh.face(0xcf9f66, disc(0.82, 0.002));
-  mesh.face(0xb98a55, disc(0.55, 0.004));
-  mesh.face(0xcb9a60, disc(0.32, 0.006));
-  mesh.face(0x8f653c, disc(0.1, 0.008));
+// Partition the end into flush bands. Offset the pith so the growth rings narrow
+// on one side. A partial arc gives the same grain on a quarter of a stem.
+function growthRings(mesh: Mesh, rim: Vertex[], pith: Vertex, closed: boolean) {
+  let outer = rim;
+  for (const [fraction, color] of [
+    [0.89, 0x59402f],
+    [0.74, 0xe0b77e],
+    [0.69, 0xad7745],
+    [0.47, 0xd6a365],
+    [0.42, 0xb07d4c],
+    [0.17, 0xc8955e],
+    [0, 0x986538],
+  ]) {
+    const inner = rim.map((p) => lerp(pith, p, fraction));
+    for (let i = 0; i < rim.length - (closed ? 0 : 1); i++) {
+      const j = (i + 1) % rim.length;
+      mesh.face(
+        color,
+        fraction ? [outer[i], outer[j], inner[j], inner[i]] : [outer[i], outer[j], pith],
+      );
+    }
+    outer = inner;
+  }
+}
+function endCap(mesh: Mesh, ring: Vertex[], centre: Vertex) {
+  growthRings(mesh, ring, lerp(centre, ring[0], 0.12), true);
 }
 
+// Long tapering fissures share edges with the surrounding surface. There are
+// no decals hovering above the wood or coplanar faces fighting at a distance.
+function grain(
+  mesh: Mesh,
+  a: Vertex,
+  b: Vertex,
+  c: Vertex,
+  d: Vertex,
+  color: number,
+  random: () => number,
+  split = false,
+) {
+  const t = 0.22 + random() * 0.52;
+  const root = lerp(a, b, t),
+    lip = lerp(a, b, t + (split ? 0.045 : 0.12));
+  const tip = lerp(d, c, t + (random() - 0.5) * 0.24);
+  mesh.face(color, [a, root, tip, d]);
+  mesh.face(shade(color, split ? 0.78 : 0.59), [root, lip, tip]);
+  mesh.face(shade(color, 1.09), [lip, b, c, tip]);
+}
 /** A round log with bark and ringed ends, lying along x or z from (x, z). */
 export function log3d(
   mesh: Mesh,
@@ -165,22 +205,25 @@ export function log3d(
     end = ring(length, 0.93);
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
-    mesh.face(shade(bark, 0.74 + 0.42 * random()), [start[i], start[j], end[j], end[i]]);
+    const color = shade(bark, 0.74 + 0.42 * random());
+    if (ends === "plain") mesh.face(color, [start[i], start[j], end[j], end[i]]);
+    else if (i % 2) grain(mesh, start[i], start[j], end[j], end[i], color, random);
+    else grain(mesh, end[j], end[i], start[i], start[j], color, random);
   }
   if (ends === "plain") {
     mesh.face(0xcf9f66, start);
     mesh.face(0xcf9f66, end);
     return;
   }
-  const axis: Vertex = alongX ? [1, 0, 0] : [0, 0, 1];
+
   const centre = (offset: number): Vertex =>
     alongX ? [x + offset, base + radius, z] : [x, base + radius, z + offset];
-  if (ends[0]) endCap(mesh, start, centre(0), [-axis[0], 0, -axis[2]]);
-  if (ends[1]) endCap(mesh, end, centre(length), axis);
+  if (ends[0]) endCap(mesh, start, centre(0));
+  if (ends[1]) endCap(mesh, end, centre(length));
 }
 
 /**
- * Logs laid in pairs, four on the ground and two more stacked in the grooves above. A larger pile,
+ * Logs laid in a three-two-one stack. A larger pile,
  * such as 30 logs for a realistic cabin stage, draws as these six, so it stays cheap; labels give
  * the count.
  */
@@ -208,41 +251,63 @@ export function logPile3d(
     );
 }
 
-/** Split firewood: quarter rounds with pale split faces and a bark back. */
-function firewood3d(mesh: Mesh, x: number, z: number, floor: number, count: number, seed: number) {
+// Alternate bark and exposed split faces. Local coordinates are tiles, Y up.
+function billet(
+  mesh: Mesh,
+  x: number,
+  z: number,
+  base: number,
+  length: number,
+  r: number,
+  seed: number,
+  across = false,
+) {
   const random = rng(seed);
-  for (let j = 0; j < Math.min(6, count); j++) {
-    const cx = x - 0.3 + (j % 3) * 0.078,
-      base = floor + Math.floor(j / 3) * 0.062,
-      z0 = z + 0.12 + (random() - 0.5) * 0.03,
-      length = 0.24 + random() * 0.04;
-    const r = 0.06;
-    const turn = j % 2 ? Math.PI : 0;
-    const section: [number, number][] = [[0, 0]];
-    for (let k = 0; k <= 4; k++) {
-      const a = turn + Math.PI * 0.25 + (k * Math.PI * 0.5) / 4;
-      section.push([Math.cos(a) * r, Math.sin(a) * r]);
-    }
-    const at = (p: [number, number], dz: number): Vertex => [
-      cx + p[0],
-      base + (turn ? r : 0) + p[1],
-      z0 + dz,
-    ];
-    const front = section.map((p) => at(p, 0)),
-      back = section.map((p) => at(p, length));
-    for (let k = 0; k < section.length; k++) {
-      const l = (k + 1) % section.length;
-      const split = k === 0 || l === 0;
-      mesh.face(
-        split ? shade(0xd8ab72, 0.92 + random() * 0.12) : shade(0x6b4c33, 0.8 + random() * 0.3),
-        [front[k], front[l], back[l], back[k]],
-      );
-    }
-    mesh.face(0xc49563, front);
-    mesh.face(0xc49563, back);
+  const sign = Math.floor(seed / 2) % 2 ? 1 : -1;
+  const height = (v: number) => base + (seed % 2 ? r - v : v);
+  const section = (offset: number, scale: number) => {
+    const point = (u: number, v: number): Vertex =>
+      across
+        ? [x + offset, height(v), z + sign * (u - r / 2)]
+        : [x + sign * (u - r / 2), height(v), z + offset];
+    const arc = Array.from({ length: 6 }, (_, i) => {
+      const angle = (i * Math.PI) / 10;
+      return point(scale * r * Math.cos(angle), scale * r * Math.sin(angle));
+    });
+    const centre = point(0, 0);
+    growthRings(mesh, arc, centre, false);
+    return [centre, ...arc];
+  };
+  const front = section(0, 1),
+    back = section(length, 0.97);
+  for (let i = 0; i < front.length; i++) {
+    const j = (i + 1) % front.length,
+      split = i === 0 || j === 0;
+    grain(
+      mesh,
+      front[i],
+      front[j],
+      back[j],
+      back[i],
+      shade(split ? 0xdab27b : 0x634631, 0.9 + random() * 0.18),
+      random,
+      split,
+    );
   }
 }
-
+function firewood3d(mesh: Mesh, x: number, z: number, floor: number, count: number, seed: number) {
+  const random = rng(seed);
+  for (let i = 0; i < Math.min(6, count); i++)
+    billet(
+      mesh,
+      x - 0.3 + (i % 3) * 0.074,
+      z + 0.12 + (random() - 0.5) * 0.03,
+      floor + Math.floor(i / 3) * 0.064,
+      0.24 + random() * 0.04,
+      0.068,
+      seed + i,
+    );
+}
 // --- Camp -------------------------------------------------------------------------------------
 /**
  * A canvas ridge tent on the back half of the tile at centre (x, z): two pitched sheets over a
@@ -392,6 +457,26 @@ const icosahedron = (() => {
   return triangles;
 })();
 
+// Clip a convex face on both sides of a mineral seam. Interpolating at the
+// same plane on every facet keeps the pale vein continuous around the rock.
+function cutStone(face: Vertex[], distance: (v: Vertex) => number) {
+  const low: Vertex[] = [],
+    high: Vertex[] = [];
+  for (const [i, a] of face.entries()) {
+    const b = face[(i + 1) % face.length],
+      da = distance(a),
+      db = distance(b);
+    if (da <= 0) low.push(a);
+    if (da >= 0) high.push(a);
+    if (da * db < 0) {
+      const edge = lerp(a, b, da / (da - db));
+      low.push(edge);
+      high.push(edge);
+    }
+  }
+  return [low, high];
+}
+
 /** An irregular boulder with weathered faces and the odd patch of lichen. */
 export function rock3d(
   mesh: Mesh,
@@ -426,13 +511,19 @@ export function rock3d(
     const ly = Math.max(-0.25, v[1] * b) * height;
     return [x + lx * cos - lz * sin, base + ly + 0.25 * height * 0.6, z + lx * sin + lz * cos];
   };
+  const seam = ([px, py, pz]: Vertex) =>
+    (py - base) / height - 0.43 + (0.52 * ((px - x) * cos + (pz - z) * sin)) / width;
   for (const triangle of icosahedron) {
     const vs = triangle.map(place);
     const up = triangle.reduce((sum, v) => sum + v[1], 0) / 3;
     let c = shade(color, 0.82 + random() * 0.3 + up * 0.08);
     if (up > 0.35 && random() < 0.22) c = blend(c, 0x7b8a4e, 0.55);
     else if (random() < 0.08) c = blend(c, 0xb9b8a6, 0.5);
-    mesh.face(c, vs);
+    const [below, rest] = cutStone(vs, seam);
+    const [vein, above] = cutStone(rest, (v) => seam(v) - 0.065);
+    if (below.length >= 3) mesh.face(c, below);
+    if (vein.length >= 3) mesh.face(blend(c, 0xd4cdb7, 0.57), vein);
+    if (above.length >= 3) mesh.face(c, above);
   }
 }
 
@@ -442,7 +533,7 @@ function stonePile3d(mesh: Mesh, x: number, z: number, floor: number, count: num
     [-0.14, 0.05, 0.19, 0],
     [0.13, 0.09, 0.15, 0],
     [0.04, -0.16, 0.12, 0],
-    [-0.02, 0.02, 0.12, 0.07],
+    [-0.11, 0.04, 0.12, 0.078],
   ]
     .slice(0, count)
     .entries())
@@ -877,7 +968,7 @@ function stump3d(mesh: Mesh, x: number, z: number, seed: number) {
       ]);
     }
   const top = rings[2];
-  endCap(mesh, top, slant([x, height, z]), [0, 1, 0]);
+  endCap(mesh, top, slant([x, height, z]));
   // Roots reach out into the ground.
   for (let r = 0; r < 4; r++) {
     const a = (r * Math.PI) / 2 + random() * 0.8;
@@ -1047,7 +1138,8 @@ export function plotModel3d(
     const size = plot.rawStone > 2 ? 0.41 : 0.31;
     rock3d(mesh, x, z, floor - 0.02, size * 0.85, size * 0.75, size * 0.7, seed * 19);
   }
-  if (plot.stock.stone) stonePile3d(mesh, x, z, floor, plot.stock.stone, seed * 23);
+  // Keep masonry behind the two wood stacks on mixed storage plots.
+  if (plot.stock.stone) stonePile3d(mesh, x, z - 0.2, floor, plot.stock.stone, seed * 23);
   if (plot.stock.wateringCan) wateringCan(mesh, x + 0.2, z + 0.3, floor);
   if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
   if (plot.stock.food) foodBasket(mesh, x - 0.075, z + 0.31, floor);
@@ -1332,14 +1424,13 @@ export function siteModel3d(
     for (const dx of [-0.34, 0.28])
       for (const dz of [-0.22, 0.16]) mesh.box(0x816347, x + dx, z + dz, 0.05, 0.06, 0.06, 0.45);
     for (let i = 0; i < Math.min(12, site.stored); i++)
-      log3d(
+      billet(
         mesh,
-        x - 0.24 + (i % 4) * 0.135,
-        z - 0.2,
-        0.05 + Math.floor(i / 4) * 0.1,
-        0.4,
-        0.055,
-        false,
+        x - 0.18 + (i % 4) * 0.12,
+        z - 0.2 + 0.014 * Math.sin(i * 7),
+        0.05 + Math.floor(i / 4) * 0.098,
+        0.38,
+        0.106,
         seed + i,
       );
     shingleRoof(mesh, x - 0.43, z - 0.31, 0.86, 0.63, 0.48, 0.15, 0x86634a, seed, 0.07);
@@ -1959,13 +2050,19 @@ export function settlerRig(detailedFigure: boolean) {
   );
   dragged.position.set(0, handHeight, -0.09);
   dragged.rotation.x = -Math.asin((handHeight - dragRadius) / dragLength);
+  // Both hands can hold two pieces. Keep the first centred for a single load.
+  const stone = new THREE.Group(),
+    firewood = new THREE.Group();
+  for (let i = 0; i < 2; i++) {
+    stone.add(part((m) => rock3d(m, 0, 0.11, 0.1, 0.075, 0.054, 0.06, 9 + i)));
+    firewood.add(part((m) => billet(m, -0.12 + i * 0.007, 0.11, 0.1, 0.24, 0.06, i + 11, true)));
+  }
+  stone.children[1].position.y = 0.046;
+  firewood.children[1].position.z = 0.061;
   const carried = {
     logs: dragged,
-    stone: part((m) => rock3d(m, 0, 0.11, 0.1, 0.08, 0.06, 0.07, 9)),
-    firewood: part((m) => {
-      for (let i = 0; i < 3; i++)
-        log3d(m, -0.12, 0.05 + i * 0.03, 0.1 + (i % 2) * 0.05, 0.24, 0.03, true, i + 11);
-    }),
+    stone,
+    firewood,
     food: part((m) => foodBasket(m, 0, 0.14, 0.07)),
     fur: part((m) => pelt(m, 0, 0.11, 0.07)),
     wateringCan: part((m) => wateringCan(m, 0, 0.12, 0.08)),
@@ -2020,7 +2117,9 @@ export function settlerRig(detailedFigure: boolean) {
       arms[1].rotation.set(-bend * 0.9, 0, 0.1);
     }
   }
-  function carry(material: keyof typeof carried | undefined) {
+  function carry(material: keyof typeof carried | undefined, count = 1) {
+    stone.children[1].visible = firewood.children[1].visible = count > 1;
+    firewood.position.z = count > 1 ? -0.03 : 0;
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;
   }
   return { root, pose, carry };

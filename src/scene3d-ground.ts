@@ -577,7 +577,8 @@ if(softOcclusion){
           if (!log.height)
             softRect(log.x - 0.06, log.z - 0.16, 0.12, 0.32, 0.05, "rgba(0,255,0,.9)");
       } else if (plot.stock.logs) logContact(x, z, plot.stock.logs);
-      if (plot.stock.stone || plot.stock.firewood) shadow(ctx, x, z + 0.1, 0.4, 0.45);
+      if (plot.stock.stone) shadow(ctx, x, z - 0.2, 0.31, 0.27);
+      if (plot.stock.firewood) shadow(ctx, x - 0.23, z + 0.25, 0.15, 0.18);
       const site = plot.site;
       if (site) {
         if (site.kind !== "Garden" && !site.complete && plans[site.kind].material === "logs")
