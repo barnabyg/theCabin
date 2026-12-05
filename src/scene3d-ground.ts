@@ -524,6 +524,7 @@ if(softOcclusion){
           p.site.kind,
           "complete" in p.site && p.site.complete,
           "delivered" in p.site && p.site.delivered,
+          "worked" in p.site && !!p.site.worked,
         ],
       ]),
       game.cabins.map((c) => [c.origin, c.facing, c.stage, c.unused("logs")]),
@@ -581,11 +582,17 @@ if(softOcclusion){
       if (plot.stock.firewood) shadow(ctx, x - 0.23, z + 0.25, 0.15, 0.18);
       const site = plot.site;
       if (site) {
-        if (site.kind !== "Garden" && !site.complete && plans[site.kind].material === "logs")
+        if (
+          site.kind !== "Garden" &&
+          !site.complete &&
+          !site.worked &&
+          plans[site.kind].material === "logs"
+        )
           logContact(x - 0.04, z - 0.12, site.delivered);
         blocked[i] = 1;
         shadow(ctx, x, z, 0.62, site.kind === "Garden" ? 0.9 : 0.7, "255,0,0");
-        if (site.kind !== "Garden" && site.complete) shadow(ctx, x, z, 0.55, 0.6);
+        if (site.kind !== "Garden" && (site.complete || site.worked))
+          shadow(ctx, x, z - 0.08, 0.55, 0.6);
       }
       if (
         plot.timber ||

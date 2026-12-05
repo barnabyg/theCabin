@@ -3,12 +3,13 @@ import { type Cabin, footprint } from "./cabin";
 import { cabinPlace, pileSpot } from "./cabin-layout";
 import { laidLogs } from "./log-layout";
 import { Mesh, type Vertex } from "./mesh";
-import { plans } from "./outbuilding";
+import { sitePlan } from "./outbuilding";
 import { previewSettler } from "./preview-settler";
 import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
 import { carriedPelts } from "./scene3d-fur";
 import { basket, gardenBed, supplies, vessel } from "./scene3d-garden";
+import { hoist, lining, provisions, rack } from "./scene3d-shelters";
 import { wind } from "./scene3d-wind";
 import type { Plot } from "./world";
 import { CAPACITY, pailDrinks } from "./world";
@@ -315,77 +316,6 @@ function firewood3d(mesh: Mesh, x: number, z: number, floor: number, count: numb
     );
 }
 // --- Camp -------------------------------------------------------------------------------------
-/**
- * A canvas ridge tent on the back half of the tile at centre (x, z): two pitched sheets over a
- * ridge pole running east to west, a closed west gable and a dark open door at the east end.
- */
-export function tent3d(x: number, z: number) {
-  const mesh = new Mesh();
-  const half = 0.3,
-    north = z - 0.44,
-    south = z - 0.02,
-    ridge = 0.42,
-    mid = (north + south) / 2;
-  const canvas = 0xd9cfb4;
-  // The sheets run east to west, with the ridge along x at the tile's back half.
-  mesh.face(shade(canvas, 0.86), [
-    [x - half, 0, north],
-    [x + half, 0, north],
-    [x + half, ridge, mid],
-    [x - half, ridge, mid],
-  ]);
-  mesh.face(canvas, [
-    [x - half, ridge, mid],
-    [x + half, ridge, mid],
-    [x + half, 0, south],
-    [x - half, 0, south],
-  ]);
-  // Raised lap seams catch the light along both pitches.
-  for (const edge of [north, south]) {
-    for (const panel of [-0.15, 0.15]) {
-      const seam = x + panel;
-      mesh.face(0xb9a57e, [
-        [seam, ridge + 0.003, mid],
-        [seam + 0.012, ridge + 0.003, mid],
-        [seam + 0.012, 0.003, edge],
-        [seam, 0.003, edge],
-      ]);
-    }
-  }
-  for (const end of [-1, 1]) {
-    const peg = x + end * 0.44;
-    mesh.round(0x715138, peg, mid, 0, 0.012, 0.014, 0.055, 5);
-    const pole = x + end * (half + 0.023);
-    mesh.face(0xb39971, [
-      [pole, ridge + 0.02, mid - 0.004],
-      [pole, ridge + 0.02, mid + 0.004],
-      [peg, 0.04, mid + 0.004],
-      [peg, 0.04, mid - 0.004],
-    ]);
-  }
-  // Gable ends: the west one closed, the east one a door flap drawn open.
-  mesh.face(shade(canvas, 0.78), [
-    [x - half, 0, north],
-    [x - half, ridge, mid],
-    [x - half, 0, south],
-  ]);
-  mesh.face(shade(canvas, 0.78), [
-    [x + half, 0, north],
-    [x + half, ridge, mid],
-    [x + half, 0, mid],
-  ]);
-  mesh.face(0x3b3428, [
-    [x + half, 0, mid],
-    [x + half, ridge, mid],
-    [x + half, 0, south],
-  ]);
-  // Poles at each end and a short ridge overhang.
-  for (const end of [-1, 1])
-    mesh.box(0x6e5238, x + end * (half + 0.02) - 0.012, mid - 0.012, 0, 0.024, 0.024, ridge + 0.05);
-  mesh.box(0x6e5238, x - half - 0.04, mid - 0.01, ridge + 0.01, 2 * half + 0.08, 0.02, 0.02);
-  return mesh;
-}
-
 /**
  * A campfire in a ring of stones at the front corner of the tile at centre (x, z), with its
  * unburnt pieces crossed in the ring and, while lit, a low flame.
@@ -1139,62 +1069,130 @@ function stoneRing(
   for (let c = 0; c < courses; c++)
     for (let i = 0; i < n; i++) {
       const a0 = ((i + (c % 2) * 0.5) * 2 * Math.PI) / n,
-        a1 = a0 + (2 * Math.PI) / n - 0.05;
+        a1 = a0 + (2 * Math.PI) / n - 0.012;
       const y0 = c * 0.1,
-        y1 = y0 + 0.095;
+        y1 = y0 + 0.094 + random() * 0.01;
       const ring = (a: number, r: number, y: number): Vertex => [
         x + Math.cos(a) * r,
         y,
         z + Math.sin(a) * r,
       ];
-      const out = radius,
+      const out = radius + (random() - 0.5) * 0.025,
         inner = radius - 0.09;
       const tone = shade(0x8f9284, 0.78 + random() * 0.35);
-      mesh.face(tone, [ring(a0, out, y0), ring(a1, out, y0), ring(a1, out, y1), ring(a0, out, y1)]);
-      mesh.face(shade(tone, 1.08), [
-        ring(a0, out, y1),
-        ring(a1, out, y1),
-        ring(a1, inner, y1),
-        ring(a0, inner, y1),
-      ]);
-      mesh.face(shade(tone, 0.7), [
-        ring(a0, inner, y0),
-        ring(a1, inner, y0),
-        ring(a1, inner, y1),
-        ring(a0, inner, y1),
-      ]);
+
+      // Chip the exposed edges back by a different amount on each block.
+      const bevel = 0.007 + 0.009 * random();
+      const base = [ring(a0, out, y0), ring(a1, out, y0), ring(a1, inner, y0), ring(a0, inner, y0)];
+      const lip = base.map(([px, , pz]): Vertex => [px, y1 - bevel, pz]);
+      const top = [
+        ring(a0 + 0.02, out - bevel, y1),
+        ring(a1 - 0.02, out - bevel, y1),
+        ring(a1 - 0.02, inner + bevel, y1),
+        ring(a0 + 0.02, inner + bevel, y1),
+      ];
+      mesh.face(tone, top);
+      for (let j = 0; j < 4; j++) {
+        const k = (j + 1) % 4;
+        mesh.face(shade(tone, j === 2 ? 0.74 : 0.93), [base[j], base[k], lip[k], lip[j]]);
+        mesh.face(shade(tone, 1.06), [lip[j], lip[k], top[k], top[j]]);
+      }
     }
 }
 
-function plankWalls(
-  mesh: Mesh,
-  x: number,
-  z: number,
-  w: number,
-  d: number,
-  height: number,
-  seed: number,
-) {
-  const random = rng(seed);
-  const board = 0.07;
-  const run = (x0: number, z0: number, length: number, alongX: boolean) => {
-    for (let at = 0; at < length - 0.005; at += board) {
-      const bw = Math.min(board - 0.006, length - at);
-      mesh.box(
-        shade(0xae8558, 0.78 + random() * 0.34),
-        alongX ? x0 + at : x0,
-        alongX ? z0 : z0 + at,
+/** The raised log store has projecting alternating ends, a plank door and strapped hinges. */
+function pantry(mesh: Mesh, x: number, z: number, seed: number, progress: number) {
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1])
+      rock3d(
+        mesh,
+        x + side * 0.25,
+        z + end * 0.21,
         0,
-        alongX ? bw : 0.03,
-        alongX ? 0.03 : bw,
-        height + (random() - 0.5) * 0.02,
+        0.066,
+        0.08,
+        0.065,
+        seed + side * 2 + end,
+        0x838075,
       );
+    log3d(mesh, x + side * 0.25, z - 0.29, 0.048, 0.58, 0.038, false, seed + side);
+  }
+  if (progress < 0.12) return;
+  for (let i = 0; i < 10; i++)
+    mesh.box(i % 2 ? 0x927048 : 0x886443, x - 0.31 + i * 0.062, z - 0.26, 0.1, 0.06, 0.53, 0.027);
+  const rows = Math.min(8, 1 + Math.floor((progress - 0.12) * 13));
+  for (let i = 0; i < rows; i++) {
+    const y = 0.124 + i * 0.058,
+      end = i % 2 ? 0.334 : 0.374;
+    const depth = i % 2 ? 0.325 : 0.281;
+    log3d(mesh, x - end, z - 0.235, y, end * 2, 0.034, true, seed + i);
+    for (const side of [-1, 1]) {
+      log3d(
+        mesh,
+        x + side * 0.28,
+        z - depth,
+        y + 0.024,
+        depth * 2,
+        0.033,
+        false,
+        seed + i + side * 41,
+      );
+      if (i < 7)
+        log3d(
+          mesh,
+          x + (side < 0 ? -end : 0.115),
+          z + 0.235,
+          y,
+          end - 0.115,
+          0.034,
+          true,
+          seed + i + side * 17,
+        );
     }
-  };
-  run(x, z, w, true);
-  run(x, z + d - 0.03, w, true);
-  run(x, z + 0.03, d - 0.06, false);
-  run(x + w - 0.03, z + 0.03, d - 0.06, false);
+  }
+  if (rows < 8) return;
+  log3d(mesh, x - 0.36, z + 0.235, 0.53, 0.72, 0.034, true, seed + 73);
+  for (const side of [-1, 1]) {
+    mesh.box(0x745237, x + side * 0.114 - 0.014, z + 0.217, 0.127, 0.028, 0.069, 0.407);
+    gable(mesh, x - 0.31, z + side * 0.234, 0.62, 0.59, 0.17, seed + side);
+  }
+  if (progress >= 0.93) lining(mesh, x, z - 0.37, 0.39, 0.72, 0.56, 0.21);
+  shingleRoof(
+    mesh,
+    x - 0.39,
+    z - 0.37,
+    0.78,
+    0.72,
+    0.56,
+    0.21,
+    0x886748,
+    seed,
+    0.14,
+    Math.min(1, Math.max(0, (progress - 0.68) / 0.25)),
+  );
+  if (progress < 1) return;
+  mesh.box(0x73604a, x - 0.115, z + 0.27, 0, 0.23, 0.14, 0.064);
+  const random = rng(seed);
+  for (let i = 0; i < 5; i++) {
+    const left = x - 0.1 + i * 0.04;
+    mesh.box(i % 2 ? 0xa17c50 : 0x906a44, left, z + 0.24, 0.13, 0.038, 0.023, 0.399);
+    for (let j = 0; j < 5; j++) {
+      const u = left + 0.004 + 0.028 * random(),
+        y = j % 2 ? 0.131 : 0.528;
+      mesh.face(j % 2 ? 0x735439 : 0xb58a58, [
+        [u, y, z + 0.2635],
+        [u + 0.002, y, z + 0.2635],
+        [u + 0.003, y + (j % 2 ? 1 : -1) * (0.08 + 0.18 * random()), z + 0.2635],
+      ]);
+    }
+  }
+  for (const y of [0.2, 0.45]) {
+    mesh.box(0x403c34, x - 0.124, z + 0.264, y, 0.155, 0.008, 0.018);
+    for (const dx of [-0.114, -0.064, 0.016])
+      mesh.box(0x827762, x + dx, z + 0.272, y + 0.005, 0.007, 0.004, 0.007);
+  }
+  mesh.box(0x453c32, x + 0.049, z + 0.264, 0.325, 0.071, 0.012, 0.013);
+  mesh.box(0x4e483e, x + 0.061, z + 0.273, 0.291, 0.009, 0.014, 0.042);
 }
 
 export function siteModel3d(
@@ -1204,47 +1202,65 @@ export function siteModel3d(
   seed: number,
   mesh = new Mesh(),
 ) {
-  if (site && site.kind !== "Garden" && !site.complete && site.delivered) {
-    if (plans[site.kind].material === "logs")
-      logPile3d(mesh, x - 0.04, z - 0.12, 0, site.delivered, seed);
-    else stonePile3d(mesh, x, z + 0.1, 0, Math.min(3, site.delivered), seed);
+  if (!site) return mesh;
+  if (site.kind === "Garden") {
+    gardenBed(mesh, site, x, z, seed);
+    return mesh;
   }
-  if (site?.kind === "Garden") gardenBed(mesh, site, x, z, seed);
-  if (site?.kind === "Well" && site.complete) {
-    stoneRing(mesh, x, z, 0.33, 3, seed);
-    mesh.round(0x2f4a4b, x, z, 0.2, 0.25, 0.25, 0.005, 12);
-    for (const dx of [-0.29, 0.22]) mesh.box(0x795839, x + dx, z - 0.04, 0.29, 0.07, 0.08, 0.5);
-    log3d(mesh, x - 0.33, z - 0.03, 0.56, 0.73, 0.05, true, seed);
-    mesh.box(0xc6aa76, x + 0.03, z + 0.0, 0.27, 0.012, 0.012, 0.32);
-    mesh.round(0x86613f, x + 0.03, z + 0.01, 0.2, 0.07, 0.085, 0.1, 10, 0);
-    mesh.round(0x504a3e, x + 0.03, z + 0.01, 0.3, 0.085, 0.085, 0.015, 10);
-    mesh.box(0x6c4e34, x + 0.4, z, 0.58, 0.045, 0.05, 0.14);
-    shingleRoof(mesh, x - 0.42, z - 0.3, 0.84, 0.6, 0.78, 0.2, 0x7f5f45, seed, 0.06);
+  const plan = sitePlan(site);
+  const progress = site.complete ? 1 : (site.worked ?? 0) / plan.minutes;
+  if (!site.complete) {
+    // Stake the reserved corners even before the first delivery. Once labour begins
+    // the materials are represented in the work rather than duplicated on the ground.
+    for (const dx of [-0.38, 0.38])
+      for (const dz of [-0.36, 0.36]) {
+        mesh.round(0x88623f, x + dx, z + dz, 0, 0.012, 0.016, 0.119, 6);
+        mesh.round(0xd3b57c, x + dx, z + dz, 0.119, 0.016, 0.013, 0.009, 6);
+      }
+    if (!progress) {
+      if (plan.material === "logs") logPile3d(mesh, x - 0.04, z - 0.12, 0, site.delivered, seed);
+      else stonePile3d(mesh, x, z + 0.1, 0, site.delivered, seed);
+      return mesh;
+    }
   }
-  if (site?.kind === "Covered woodpile" && site.complete) {
-    mesh.box(0x805b40, x - 0.36, z - 0.24, 0, 0.72, 0.48, 0.05);
-    for (const dx of [-0.34, 0.28])
-      for (const dz of [-0.22, 0.16]) mesh.box(0x816347, x + dx, z + dz, 0.05, 0.06, 0.06, 0.45);
-    for (let i = 0; i < Math.min(12, site.stored); i++)
-      billet(
+  // Leave room on the south edge for the settler, dropped supplies and the trapline.
+  const centre = z - 0.08;
+  if (site.kind === "Pantry") {
+    pantry(mesh, x, centre, seed, progress);
+    if (site.complete) provisions(mesh, x, centre, site.stored, site.water ?? 0);
+  } else if (site.kind === "Well") {
+    stoneRing(mesh, x, centre, 0.33, Math.min(3, 1 + Math.floor(progress * 5)), seed);
+    mesh.round(0x243737, x, centre, 0.025, 0.248, 0.248, 0.004, 12);
+    if (progress >= 0.6) hoist(mesh, x, centre, progress >= 0.76);
+    if (progress >= 0.76) vessel(mesh, x + 0.08, centre + 0.051, 0.242, pailDrinks);
+    if (site.complete) lining(mesh, x, centre - 0.3, 0.42, 0.6, 0.8, 0.19);
+    if (progress > 0.8)
+      shingleRoof(
         mesh,
-        x - 0.18 + (i % 4) * 0.12,
-        z - 0.2 + 0.014 * Math.sin(i * 7),
-        0.05 + Math.floor(i / 4) * 0.098,
-        0.38,
-        0.106,
-        seed + i,
+        x - 0.42,
+        centre - 0.3,
+        0.84,
+        0.6,
+        0.8,
+        0.19,
+        0x7f5f45,
+        seed,
+        0.085,
+        progress * 5 - 4,
       );
-    shingleRoof(mesh, x - 0.43, z - 0.31, 0.86, 0.63, 0.48, 0.15, 0x86634a, seed, 0.07);
-  }
-  if (site?.kind === "Pantry" && site.complete) {
-    plankWalls(mesh, x - 0.31, z - 0.29, 0.62, 0.58, 0.43, seed);
-    mesh.box(0x5c4938, x - 0.09, z + 0.29, 0, 0.18, 0.02, 0.34);
-    mesh.box(0x2f2a24, x + 0.05, z + 0.312, 0.17, 0.02, 0.01, 0.02);
-    gable(mesh, x - 0.31, z - 0.29, 0.62, 0.43, 0.24, seed);
-    gable(mesh, x - 0.31, z + 0.29, 0.62, 0.43, 0.24, seed + 1);
-    shingleRoof(mesh, x - 0.38, z - 0.36, 0.76, 0.72, 0.42, 0.26, 0x79604d, seed, 0.07);
-    if (site.stored) mesh.round(0xc5a46c, x - 0.22, z + 0.37, 0, 0.09, 0.06, 0.12, 7);
+  } else {
+    rack(mesh, x, centre, progress);
+    if (site.complete)
+      for (let i = 0; i < Math.min(12, site.stored); i++)
+        billet(
+          mesh,
+          x - 0.18 + (i % 4) * 0.12,
+          centre - 0.2 + 0.014 * Math.sin(i * 7),
+          0.05 + Math.floor(i / 4) * 0.098,
+          0.38,
+          0.106,
+          seed + i,
+        );
   }
   return mesh;
 }
