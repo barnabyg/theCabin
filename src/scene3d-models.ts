@@ -9,6 +9,7 @@ import { foliageAtlas } from "./scene3d-foliage";
 import { carriedPelts } from "./scene3d-fur";
 import { basket, gardenBed, supplies, vessel } from "./scene3d-garden";
 import { hoist, lining, provisions, rack } from "./scene3d-shelters";
+import { snowNoise } from "./scene3d-snow";
 import { wind } from "./scene3d-wind";
 import { cm, settlerParts } from "./settler";
 import { hipHeight, walkingLegs } from "./settler-walk";
@@ -87,16 +88,22 @@ vSnowAt = (modelMatrix * snowAt).xyz;`,
       `#include <common>
 varying vec3 vSnowAt;
 varying float vShedSnow;
-uniform float modelSnow, modelWet, modelCold;`,
+uniform float modelSnow, modelWet, modelCold;
+${snowNoise}`,
     )
     .replace(
       "#include <normal_fragment_maps>",
       `#include <normal_fragment_maps>
 if (modelSnow > 0.0) {
   float facing = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-  float grain = fract(sin(dot(floor(vSnowAt.xz * 18.0 + vSnowAt.y * 7.0), vec2(12.9898, 78.233))) * 43758.5453);
-  float cover = smoothstep(0.25, 0.6, facing * modelSnow + (grain - 0.5) * 0.25 - (1.0 - modelSnow) * 0.4);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover * (1.0 - vShedSnow));
+  // The same sheltered patches hold snow as the roof thaws. Fine crust
+  // breaks their edges without the old square grid on close roof views.
+  vec2 driftUV = vSnowAt.xz + vec2(.34, -.26) * vSnowAt.y;
+  float drift = .72 * snowDrift(driftUV * 3.7) + .28 * snowDrift(driftUV * 22.0);
+  float depth = modelSnow + .55 * (facing - 1.0) - 1.13 * drift;
+  float cover = smoothstep(.03, .16, depth) * smoothstep(.18, .55, facing);
+  vec3 crust = mix(vec3(.35, .46, .57), vec3(.92, .95, .97), smoothstep(.06, .48, depth));
+  diffuseColor.rgb = mix(diffuseColor.rgb, crust, cover * (1.0 - vShedSnow));
 }
 diffuseColor.rgb *= 1.0 - modelWet * 0.28;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
