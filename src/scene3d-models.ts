@@ -8,7 +8,8 @@ import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
 import { laidLogs } from "./log-layout";
 import { plans } from "./outbuilding";
-import { drawnDays } from "./garden";
+import { gardenBed, basket, vessel, supplies } from "./scene3d-garden";
+import { CAPACITY, pailDrinks } from "./world";
 import type { Plot } from "./world";
 
 // Detailed models for the 3D view. They follow the game's footprints and heights so
@@ -63,11 +64,14 @@ function wearLook(shader: THREE.WebGLProgramParametersWithUniforms) {
     .replace(
       "#include <common>",
       `#include <common>
-varying vec3 vSnowAt;`,
+varying vec3 vSnowAt;
+varying float vShedSnow;
+attribute float shedSnow;`,
     )
     .replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
+vShedSnow = shedSnow;
 vec4 snowAt = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 snowAt = instanceMatrix * snowAt;
@@ -79,6 +83,7 @@ vSnowAt = (modelMatrix * snowAt).xyz;`,
       "#include <common>",
       `#include <common>
 varying vec3 vSnowAt;
+varying float vShedSnow;
 uniform float modelSnow, modelWet, modelCold;`,
     )
     .replace(
@@ -88,7 +93,7 @@ if (modelSnow > 0.0) {
   float facing = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
   float grain = fract(sin(dot(floor(vSnowAt.xz * 18.0 + vSnowAt.y * 7.0), vec2(12.9898, 78.233))) * 43758.5453);
   float cover = smoothstep(0.25, 0.6, facing * modelSnow + (grain - 0.5) * 0.25 - (1.0 - modelSnow) * 0.4);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover * (1.0 - vShedSnow));
 }
 diffuseColor.rgb *= 1.0 - modelWet * 0.28;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
@@ -994,117 +999,6 @@ function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
-function wateringCan(mesh: Mesh, x: number, z: number, floor: number) {
-  waterPail(mesh, x, z, floor);
-  mesh.face(0x607773, [
-    [x + 0.05, floor + 0.03, z],
-    [x + 0.16, floor + 0.14, z],
-    [x + 0.14, floor + 0.15, z],
-    [x + 0.05, floor + 0.07, z],
-  ]);
-}
-
-function waterPail(mesh: Mesh, x: number, z: number, floor: number) {
-  const rim = floor + 0.11;
-  for (let i = 0; i < 10; i++) {
-    const edge = (j: number, radius: number, y: number): Vertex => {
-      const angle = (j * Math.PI) / 5;
-      return [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
-    };
-    mesh.face(shade(0x946e49, 0.85 + (i % 3) * 0.12), [
-      edge(i, 0.057, floor),
-      edge(i + 1, 0.057, floor),
-      edge(i + 1, 0.073, rim),
-      edge(i, 0.073, rim),
-    ]);
-  }
-  for (const [lift, radius] of [
-    [0.017, 0.061],
-    [0.086, 0.071],
-  ]) {
-    mesh.round(0x575950, x, z, floor + lift, radius, radius + 0.002, 0.009, 10);
-  }
-  mesh.round(0x427882, x, z, rim - 0.012, 0.07, 0.071, 0.002, 10);
-  mesh.face(0x93bdba, [
-    [x - 0.04, rim - 0.009, z],
-    [x, rim - 0.009, z + 0.009],
-    [x + 0.029, rim - 0.009, z + 0.005],
-    [x, rim - 0.009, z + 0.016],
-  ]);
-  // The bail arches clear of the water.
-  for (let i = 0; i < 8; i++) {
-    const arc = (j: number, r: number): Vertex => [
-      x + Math.cos((j * Math.PI) / 8) * r,
-      rim - 0.014 + Math.sin((j * Math.PI) / 8) * r,
-      z,
-    ];
-    mesh.face(0x555951, [arc(i, 0.074), arc(i + 1, 0.074), arc(i + 1, 0.067), arc(i, 0.067)]);
-  }
-}
-
-function foodBasket(mesh: Mesh, x: number, z: number, floor: number) {
-  // Stagger the light and dark reeds between courses, then bind the lip with a thicker coil.
-  const sides = 16;
-  const rim = 0.139;
-  for (let row = 0; row < 5; row++) {
-    const radius = 0.09 + row * 0.01;
-    const at = (i: number, r: number, height: number): Vertex => {
-      const angle = (i * 2 * Math.PI) / sides;
-      return [x + r * Math.cos(angle), floor + height, z + r * Math.sin(angle)];
-    };
-    const base = row * 0.018;
-    for (let i = 0; i < sides; i++) {
-      mesh.face((row + i) % 2 ? 0xac7540 : 0xd59b59, [
-        at(i, radius, base),
-        at(i + 1, radius, base),
-        at(i + 1, radius + 0.009, base + 0.018),
-        at(i, radius + 0.009, base + 0.018),
-      ]);
-    }
-  }
-  mesh.round(0xe0b16c, x, z, floor + 0.09, rim, rim, 0.01, sides);
-  mesh.round(0x553a29, x, z, floor + 0.1, rim - 0.012, rim - 0.012, 0.001, sides);
-
-  // A ribbed golden squash opposite a pair of purple-topped turnips.
-  const sx = x - 0.053;
-  for (let i = 0; i < 7; i++) {
-    const angle = (i * 2 * Math.PI) / 7;
-    const cx = sx + Math.cos(angle) * 0.024,
-      cz = z + Math.sin(angle) * 0.024;
-    mesh.round(0xe69429, cx, cz, floor + 0.098, 0.03, 0.04, 0.034, 7);
-    mesh.round(0xf3af38, cx, cz, floor + 0.132, 0.04, 0.019, 0.034, 7);
-  }
-  mesh.round(0x62633a, sx, z, floor + 0.148, 0.014, 0.009, 0.038, 6);
-  for (const dz of [-0.043, 0.045]) {
-    const cx = x + 0.054,
-      cz = z + dz;
-    mesh.round(0xf4dfbc, cx, cz, floor + 0.094, 0.024, 0.045, 0.037);
-    mesh.round(0xa34d75, cx, cz, floor + 0.131, 0.045, 0.024, 0.022);
-    for (const direction of [-1, 1]) {
-      mesh.face(direction > 0 ? 0x669c39 : 0x467830, [
-        [cx, floor + 0.152, cz],
-        [cx + direction * 0.013, floor + 0.185, cz - 0.014],
-        [cx + direction * 0.046, floor + 0.21, cz],
-        [cx + direction * 0.016, floor + 0.181, cz + 0.017],
-      ]);
-    }
-  }
-
-  // The arched handle leaves an opening above the vegetables.
-  const handle = (i: number, radius: number): Vertex => {
-    const angle = (i * Math.PI) / 12;
-    return [x + Math.cos(angle) * radius, floor + 0.095 + Math.sin(angle) * radius * 1.15, z];
-  };
-  for (let i = 0; i < 12; i++) {
-    mesh.face(i % 2 ? 0xc18c4e : 0xd09e60, [
-      handle(i, rim),
-      handle(i + 1, rim),
-      handle(i + 1, rim - 0.016),
-      handle(i, rim - 0.016),
-    ]);
-  }
-}
-
 function pelt(mesh: Mesh, x: number, z: number, floor: number) {
   // Spread hide with four feet, a darker ridge and a pale tail tip.
   for (const side of [-1, 1]) {
@@ -1140,9 +1034,7 @@ export function plotModel3d(
   }
   // Keep masonry behind the two wood stacks on mixed storage plots.
   if (plot.stock.stone) stonePile3d(mesh, x, z - 0.2, floor, plot.stock.stone, seed * 23);
-  if (plot.stock.wateringCan) wateringCan(mesh, x + 0.2, z + 0.3, floor);
-  if (plot.stock.water) waterPail(mesh, x - 0.3, z + 0.3, floor);
-  if (plot.stock.food) foodBasket(mesh, x - 0.075, z + 0.31, floor);
+  supplies(mesh, plot.stock, x, z, floor, plot.site?.kind);
   if (plot.stock.fur) pelt(mesh, x + 0.16, z + 0.33, floor);
   return siteModel3d(plot.site, x, z, seed, mesh);
 }
@@ -1247,83 +1139,6 @@ function gable(
 }
 
 // --- Outbuildings and gardens ---------------------------------------------------------------
-function gardenBed(
-  mesh: Mesh,
-  site: Extract<Plot["site"], { kind: "Garden" }>,
-  x: number,
-  z: number,
-  seed: number,
-) {
-  const random = rng(seed);
-  const soil = site.crop?.watered || site.crop?.moist ? 0x4b3524 : 0x6d4f33;
-  // Scale the plant model by its progress towards harvest.
-  const days = site.crop ? drawnDays(site.crop) : 0;
-  // A raised bed of planks around tilled soil.
-  mesh.box(soil, x - 0.4, z - 0.36, 0, 0.8, 0.72, 0.06);
-  for (const [bx, bz, bw, bd] of [
-    [-0.44, -0.4, 0.88, 0.04],
-    [-0.44, 0.36, 0.88, 0.04],
-    [-0.44, -0.36, 0.04, 0.72],
-    [0.4, -0.36, 0.04, 0.72],
-  ])
-    mesh.box(shade(0x9a744c, 0.85 + random() * 0.25), x + bx, z + bz, 0, bw, bd, 0.085);
-  for (const dx of [-0.4, 0.4]) {
-    for (const dz of [-0.36, 0.36]) {
-      mesh.round(0x755338, x + dx, z + dz, 0, 0.031, 0.032, 0.123, 6);
-      mesh.round(0xc39561, x + dx, z + dz, 0.123, 0.032, 0.027, 0.005, 6);
-    }
-  }
-  for (const row of [-0.24, 0, 0.24]) {
-    // A ridged furrow.
-    mesh.face(shade(soil, 1.15), [
-      [x - 0.38, 0.06, z + row - 0.07],
-      [x + 0.38, 0.06, z + row - 0.07],
-      [x + 0.38, 0.095, z + row],
-      [x - 0.38, 0.095, z + row],
-    ]);
-    mesh.face(shade(soil, 0.85), [
-      [x - 0.38, 0.095, z + row],
-      [x + 0.38, 0.095, z + row],
-      [x + 0.38, 0.06, z + row + 0.07],
-      [x - 0.38, 0.06, z + row + 0.07],
-    ]);
-    if (!site.crop) continue;
-    const squash = site.crop.variety === "squash";
-    for (const col of [-0.24, 0, 0.24]) {
-      const size = 0.045 + days * (squash ? 0.012 : 0.017);
-      const cx = x + col + (random() - 0.5) * 0.03,
-        cz = z + row + (random() - 0.5) * 0.03;
-      const leaves = squash ? 5 : 7;
-      for (let leaf = 0; leaf < leaves; leaf++) {
-        const a = (leaf * 2 * Math.PI) / leaves + random() * 0.5,
-          reach = size * (squash ? 1.9 : 1.5) * (0.8 + random() * 0.4);
-        const dx = Math.cos(a) * reach,
-          dz = Math.sin(a) * reach;
-        const lift = squash ? 0.04 + size * 0.4 : 0.06 + size * 1.2;
-        const green = leaf % 2 ? 0x6f9444 : 0x527a39;
-        const root: Vertex = [cx, 0.1, cz];
-        const tip: Vertex = [cx + dx, 0.1 + lift * 0.7, cz + dz];
-        const fold: Vertex = [cx + dx * 0.52, 0.1 + lift * 1.14, cz + dz * 0.52];
-        for (const side of [-1, 1]) {
-          const edge: Vertex = [
-            cx + dx * 0.5 + side * dz * 0.35,
-            0.1 + lift * 0.83,
-            cz + dz * 0.5 - side * dx * 0.35,
-          ];
-          const tone = shade(green, side < 0 ? 0.92 : 1.13);
-          mesh.face(tone, [root, edge, fold]);
-          mesh.face(tone, [fold, edge, tip]);
-        }
-      }
-      if (squash && days >= 2) {
-        const r = 0.02 + days * 0.012;
-        mesh.round(0xd88a2c, cx + 0.05, cz + 0.04, 0.09, r, r * 0.8, r * 1.1, 8, 0);
-        mesh.round(0x68743c, cx + 0.05, cz + 0.04, 0.09 + r * 1.1, r * 0.23, r * 0.13, 0.018, 5);
-      } else if (!squash && days >= 1) mesh.round(0xe6d8c6, cx, cz, 0.085, 0.025, 0.02, 0.03, 6, 0);
-    }
-  }
-}
-
 function stoneRing(
   mesh: Mesh,
   x: number,
@@ -1908,6 +1723,16 @@ function toolPack3d(m: Mesh) {
   m.box(0xa98150, -0.104, -0.07, 0, 0.208, 0.14, 0.19);
   m.box(0xcaa673, -0.113, -0.083, 0.15, 0.226, 0.16, 0.06);
   for (const x of [-0.076, 0.052]) m.box(0x503724, x, -0.086, 0.006, 0.024, 0.166, 0.208);
+  // Brass strap buckles and a stitched flap on the everyday canvas pack.
+  for (const x of [-0.064, 0.064]) {
+    for (const side of [-1, 1]) {
+      m.box(0xb28c53, x + side * 0.014 - 0.002, -0.091, 0.108, 0.004, 0.006, 0.034);
+      m.box(0xb28c53, x - 0.016, -0.091, 0.123 + side * 0.015, 0.032, 0.006, 0.004);
+    }
+    m.box(0xa57d47, x - 0.002, -0.093, 0.114, 0.004, 0.004, 0.025);
+  }
+  for (let i = 0; i < 15; i++)
+    m.box(0xe0c08e, -0.102 + i * 0.014, -0.084, 0.156, 0.008, 0.002, 0.002);
   const wood = 0xa46f40,
     iron = 0x626a70;
   // The axe and pick heads stand above the pack. The spade rides blade up.
@@ -2059,14 +1884,23 @@ export function settlerRig(detailedFigure: boolean) {
   }
   stone.children[1].position.y = 0.046;
   firewood.children[1].position.z = 0.061;
+  // Only one fill level is visible at a time. Switching a load reuses the rig.
+  const food = new THREE.Group(),
+    water = new THREE.Group(),
+    wateringCan = new THREE.Group();
+  for (let i = 1; i <= CAPACITY; i++) {
+    food.add(part((m) => basket(m, 0, 0.14, 0.07, i)));
+    wateringCan.add(part((m) => vessel(m, 0, 0.12, 0.08, i, true)));
+  }
+  for (let i = 1; i <= pailDrinks; i++) water.add(part((m) => vessel(m, 0, 0.12, 0.08, i)));
   const carried = {
     logs: dragged,
     stone,
     firewood,
-    food: part((m) => foodBasket(m, 0, 0.14, 0.07)),
+    food,
     fur: part((m) => pelt(m, 0, 0.11, 0.07)),
-    wateringCan: part((m) => wateringCan(m, 0, 0.12, 0.08)),
-    water: part((m) => waterPail(m, 0, 0.12, 0.08)),
+    wateringCan,
+    water,
   };
   for (const item of Object.values(carried)) {
     item.visible = false;
@@ -2118,6 +1952,12 @@ export function settlerRig(detailedFigure: boolean) {
     }
   }
   function carry(material: keyof typeof carried | undefined, count = 1) {
+    if (material === "food" || material === "water" || material === "wateringCan") {
+      const levels = carried[material].children;
+      levels.forEach((level, i) => {
+        level.visible = i === Math.min(count, levels.length) - 1;
+      });
+    }
     stone.children[1].visible = firewood.children[1].visible = count > 1;
     firewood.position.z = count > 1 ? -0.03 : 0;
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;

@@ -66,7 +66,9 @@ function plotSignature(plot: Plot) {
   const site = plot.site;
   if (site?.kind === "Garden")
     parts.push(
-      site.crop ? `garden ${site.crop.days}d${site.crop.watered ? " watered" : ""}` : "garden",
+      site.crop
+        ? `garden ${site.crop.variety} ${site.crop.days}d${site.crop.watered ? " watered" : site.crop.moist ? " moist" : ""}`
+        : "garden",
     );
   else if (site)
     parts.push(

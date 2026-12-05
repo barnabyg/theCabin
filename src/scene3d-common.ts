@@ -7,14 +7,18 @@ import type { Mesh, Vertex } from "./mesh";
 export function geometryOf(meshes: Mesh[], transform?: (v: Vertex, mesh: number) => Vertex) {
   const positions: number[] = [],
     colors: number[] = [];
+  // Only meshes with exposed produce or water need the optional snow mask.
+  let shed: number[] | undefined;
   const color = new THREE.Color();
   for (const [index, mesh] of meshes.entries())
     for (const face of mesh.raw) {
+      if (face.shedSnow && !shed) shed = new Array(positions.length / 3).fill(0);
       const vs = transform ? face.vertices.map((v) => transform(v, index)) : face.vertices;
       color.setHex(face.color, THREE.SRGBColorSpace);
       for (let i = 1; i + 1 < vs.length; i++)
         for (const v of [vs[0], vs[i], vs[i + 1]]) {
           positions.push(v[0], v[1], v[2]);
+          shed?.push(Math.round((face.shedSnow ?? 0) * 255));
           colors.push(color.r, color.g, color.b);
         }
     }
@@ -55,6 +59,11 @@ export function geometryOf(meshes: Mesh[], transform?: (v: Vertex, mesh: number)
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  if (shed) {
+    const mask = new Uint8Array(positions.length / 3);
+    mask.set(shed);
+    geometry.setAttribute("shedSnow", new THREE.Uint8BufferAttribute(mask, 1, true));
+  }
   geometry.computeVertexNormals();
   if (cardNormals.length) {
     const normals = geometry.getAttribute("normal");
