@@ -86,6 +86,12 @@ test("delivered materials pile on the blueprint, shrink as stages use them and t
   await expect(terrain(page)).toHaveAttribute("data-piles", "P9 · 1 log at Q10, 1 stone at R10");
   await page.clock.runFor(1000);
   await expect(terrain(page)).toHaveAttribute("data-effects", "");
+  const partial = await cabinAtP9(page);
+  await action(page, /^Save First winter/);
+  await page.reload();
+  await expect.poll(() => cabinAtP9(page)).toBe(partial);
+  await expect(terrain(page)).toHaveAttribute("data-piles", "P9 · 1 log at Q10, 1 stone at R10");
+  await selectTile(page, "P9");
   for (const stage of [/^Frame and shingle roof/, /^Daub joints/, /^Build hearth/])
     await action(page, stage);
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");

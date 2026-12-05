@@ -1509,10 +1509,53 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
   };
   const rearZ = z + 0.075,
     frontZ = z + d - 0.075;
+  const firstLog = mesh.raw.length;
   longWall(rearZ, limit.rear, false);
   longWall(frontZ, limit.front, true);
   shortWall(x + 0.075, limit.side, 0);
   shortWall(x + w - 0.075, limit.side, 1);
+  // Follow the taper of the hewn faces with narrow, broken checks. Work in placed
+  // coordinates so an east-facing wall carries its grain around with it.
+  const checks = rng(seed + 71);
+  for (const { vertices, color } of mesh.raw.slice(firstLog)) {
+    if (vertices.length !== 4 || checks() < 0.52) continue;
+    const [a, b, c, d] = vertices;
+    const along = checks() * 0.67;
+    const across = 0.18 + checks() * 0.58;
+    const normal = new THREE.Vector3(...d)
+      .sub(new THREE.Vector3(...a))
+      .cross(new THREE.Vector3(...b).sub(new THREE.Vector3(...a)))
+      .normalize()
+      .toArray();
+    const point = (t: number, u: number): Vertex =>
+      add(lerp(lerp(a, d, t), lerp(b, c, t), u), normal, 0.0015);
+    mesh.raw.push({
+      color: shade(color, 0.48),
+      vertices: [
+        point(along, across),
+        point(along + 0.09, across + 0.12),
+        point(along + 0.31, across - 0.04),
+      ],
+    });
+  }
+  // Seat the jambs against the cut log ends as each course reaches the opening.
+  if (!inside) {
+    for (const jamb of [doorFrom, doorTo]) {
+      let height = 0;
+      for (let k = 0; k < 7; k++)
+        if (x - proud + (w + 2 * proud) * wallLength(k, 1) >= jamb) height += step;
+      if (height) mesh.box(0x684831, jamb - 0.044, frontZ - 0.066, floor, 0.088, 0.142, height);
+    }
+  }
+  if (walls === 1) {
+    // Tie the walls together under the rafters. Keep the entrance clear in cutaway.
+    for (const centre of inside ? [rearZ] : [rearZ, frontZ]) {
+      mesh.box(0x725336, x - 0.035, centre - 0.066, door.high, w + 0.07, 0.132, 0.1);
+      if (centre === frontZ)
+        for (const jamb of [doorFrom, doorTo])
+          mesh.box(0xb18a57, jamb - 0.012, centre + 0.065, door.high + 0.04, 0.024, 0.012, 0.024);
+    }
+  }
   const sealing = stageFraction(cabin, 3);
   if (sealing) {
     // Pale daub fills the joints behind the logs.
@@ -1572,7 +1615,11 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
     if (fitted === boards && !inside) {
       for (const y of [floor + 0.12, floor + 0.6]) {
         mesh.box(0x6a4a30, doorFrom + 0.02, front - 0.035, y, doorTo - doorFrom - 0.04, 0.02, 0.05);
-        mesh.box(0x2d2a26, doorFrom - 0.005, front - 0.03, y + 0.01, 0.16, 0.012, 0.03);
+        const iron = 0x302d28;
+        mesh.box(iron, doorFrom, front - 0.015, y + 0.01, 0.21, 0.012, 0.03);
+        mesh.box(iron, doorFrom + 0.03, front - 0.018, y - 0.01, 0.024, 0.026, 0.07);
+        for (const dx of [0.075, 0.135, 0.19])
+          mesh.box(0x867868, doorFrom + dx, front - 0.004, y + 0.019, 0.012, 0.007, 0.012);
       }
       const brace: Vertex[] = [
         [doorFrom + 0.03, floor + 0.17, front - 0.022],
@@ -1581,7 +1628,10 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
         [doorTo - 0.08, floor + 0.6, front - 0.022],
       ];
       mesh.face(0x6a4a30, brace);
-      mesh.box(0x3a332b, doorTo - 0.07, front - 0.025, floor + 0.38, 0.03, 0.02, 0.05);
+      // Bent iron pull with two feet fixed to the face of the door.
+      for (const y of [0.34, 0.44])
+        mesh.box(0x38312a, doorTo - 0.105, front - 0.032, floor + y, 0.024, 0.052, 0.022);
+      mesh.box(0x594c3d, doorTo - 0.105, front + 0.012, floor + 0.34, 0.024, 0.018, 0.122);
     }
     if (sealing >= 0.95 && !inside) {
       // A four-pane window in a plank frame, with a sill board.
@@ -1624,13 +1674,20 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
     for (const edge of [x, x + w]) {
       const raised = fraction(frame - i);
       const tip = edge + (ridge - edge) * raised;
-      const height = 0.98 + 0.5 * raised;
-      mesh.face(0x805d3c, [
-        [tip, height - 0.06, trussZ],
-        [edge, 0.98 - 0.06, trussZ],
-        [edge, 0.98, trussZ],
-        [tip, height, trussZ],
-      ]);
+      const height = eaves + rise * raised;
+      const rail: Vertex[] = [
+        [tip, height - 0.09, trussZ - 0.034],
+        [edge, eaves - 0.09, trussZ - 0.034],
+        [edge, eaves, trussZ - 0.034],
+        [tip, height, trussZ - 0.034],
+      ];
+      const back = rail.map(([a, b, c]): Vertex => [a, b, c + 0.068]);
+      mesh.face(0x805d3c, rail);
+      mesh.face(0x805d3c, back);
+      for (let j = 0; j < 4; j++) {
+        const next = (j + 1) % 4;
+        mesh.face(0x966f49, [rail[j], rail[next], back[next], back[j]]);
+      }
     }
   }
   if (frame >= 1) gable(mesh, x, z + 0.02, w, eaves - 0.04, rise - 0.06, seed + 5);
@@ -1660,16 +1717,41 @@ export function cabinModel3d(cabin: Cabin, inside: boolean) {
   }
   // A dry-stone chimney stack rising through the east slope.
   for (let course = 0; course < hearth * 10; course++) {
-    const j = (random() - 0.5) * 0.02;
-    mesh.box(
-      shade(0x9a9888, 0.8 + random() * 0.3),
-      chimneyX - j,
-      chimneyZ + j,
-      1.12 + course * 0.08,
-      0.38 + (course % 2) * 0.02,
-      0.35 - (course % 2) * 0.02,
-      0.078 * fraction(hearth * 10 - course),
-    );
+    const base = 1.12 + course * 0.08;
+    const height = 0.08 * fraction(hearth * 10 - course);
+    // Recess the dark core behind staggered joints. Alternate the through stones.
+    mesh.box(0x595449, chimneyX + 0.012, chimneyZ + 0.012, base, 0.356, 0.326, height);
+    const split = 0.3 + (course % 2) * 0.34 + random() * 0.08;
+    for (const [start, end] of [
+      [0, split],
+      [split, 1],
+    ]) {
+      for (const side of [0, 1]) {
+        const lip = random() * 0.012;
+        const tone = shade(0xa19b8a, 0.74 + random() * 0.39);
+        const span = end - start;
+        if (course % 2)
+          mesh.box(
+            tone,
+            chimneyX + side * 0.19 + (side ? 0 : -lip),
+            chimneyZ + start * 0.35,
+            base,
+            0.19 + lip,
+            span * 0.35 - 0.005,
+            height * 0.94,
+          );
+        else
+          mesh.box(
+            tone,
+            chimneyX + start * 0.38,
+            chimneyZ + side * 0.175 + (side ? 0 : -lip),
+            base,
+            span * 0.38 - 0.005,
+            0.175 + lip,
+            height * 0.94,
+          );
+      }
+    }
   }
   if (!cabin.complete) return mesh;
   mesh.box(0xaaa792, chimneyX - 0.04, chimneyZ - 0.04, 1.92, 0.46, 0.43, 0.07);
