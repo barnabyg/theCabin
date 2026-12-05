@@ -116,3 +116,15 @@ test("instance batches retain placement, tint and shadow flags when optical zoom
   expect(detail.update(camera)).toBe(true);
   expect([near.count, far.count]).toEqual([2, 0]);
 });
+
+test("pine detail skips levels on large zooms and holds both boundaries steady", () => {
+  const detail = new DistanceDetail(),
+    camera = new THREE.PerspectiveCamera(),
+    changes: number[] = [];
+  detail.trackLevels(new THREE.Vector3(), true, (level) => changes.push(level));
+  for (const z of [31, 29, 26, 13, 11, 10, 40, 1]) {
+    camera.position.z = z;
+    detail.update(camera);
+  }
+  expect(changes).toEqual([2, 1, 0, 2, 0]);
+});

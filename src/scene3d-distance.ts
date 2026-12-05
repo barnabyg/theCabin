@@ -6,12 +6,16 @@ export class DistanceDetail {
   range = 12;
   private readonly entries = new Set<{
     centre: THREE.Vector3;
-    far: boolean;
-    change: (far: boolean) => void;
+    level: number;
+    threeLevels: boolean;
+    change: (level: number) => void;
   }>();
   private readonly batches = new Set<() => void>();
   track(centre: THREE.Vector3, change: (far: boolean) => void) {
-    const entry = { centre, change, far: false };
+    return this.trackLevels(centre, false, (level) => change(level > 0));
+  }
+  trackLevels(centre: THREE.Vector3, threeLevels: boolean, change: (level: number) => void) {
+    const entry = { centre, change, threeLevels, level: 0 };
     this.entries.add(entry);
     return () => this.entries.delete(entry);
   }
@@ -19,11 +23,16 @@ export class DistanceDetail {
     let changed = false;
     for (const entry of this.entries) {
       // Leave a dead band so tiny camera movements cannot flip the model back and forth.
-      const threshold = this.range * camera.zoom * (entry.far ? 0.9 : 1);
-      const far = entry.centre.distanceToSquared(camera.position) > threshold * threshold;
-      if (far === entry.far) continue;
-      entry.far = far;
-      entry.change(far);
+      const distance = entry.centre.distanceTo(camera.position) / (this.range * camera.zoom);
+      const level =
+        entry.threeLevels && distance > (entry.level === 2 ? 2.25 : 2.5)
+          ? 2
+          : distance > (entry.level ? 0.9 : 1)
+            ? 1
+            : 0;
+      if (level === entry.level) continue;
+      entry.level = level;
+      entry.change(level);
       changed = true;
     }
     for (const flush of this.batches) flush();
@@ -38,32 +47,37 @@ export class DistanceDetail {
     near: THREE.InstancedMesh,
     geometry: THREE.BufferGeometry,
     material: THREE.Material | THREE.Material[],
+    outer?: THREE.BufferGeometry,
   ) {
-    const far = new THREE.InstancedMesh(geometry, material, near.count);
-    far.castShadow = near.castShadow;
-    far.receiveShadow = near.receiveShadow;
-    far.name = near.name;
-    far.count = 0;
-    parent.add(far);
+    const levels = [near];
+    for (const shape of outer ? [geometry, outer] : [geometry]) {
+      const far = new THREE.InstancedMesh(shape, material, near.count);
+      far.castShadow = near.castShadow;
+      far.receiveShadow = near.receiveShadow;
+      far.name = near.name;
+      far.count = 0;
+      parent.add(far);
+      levels.push(far);
+    }
     const items = Array.from({ length: near.count }, (_, i) => {
       const matrix = new THREE.Matrix4(),
         colour = new THREE.Color();
       near.getMatrixAt(i, matrix);
       near.getColorAt(i, colour);
       const item = { matrix, colour, target: near };
-      this.track(new THREE.Vector3().setFromMatrixPosition(matrix), (distant) => {
-        item.target = distant ? far : near;
+      this.trackLevels(new THREE.Vector3().setFromMatrixPosition(matrix), !!outer, (level) => {
+        item.target = levels[level];
         this.batches.add(repack);
       });
       return item;
     });
     function repack() {
-      near.count = far.count = 0;
+      for (const mesh of levels) mesh.count = 0;
       for (const { matrix, colour, target } of items) {
         target.setMatrixAt(target.count, matrix);
         target.setColorAt(target.count++, colour);
       }
-      for (const mesh of [near, far]) {
+      for (const mesh of levels) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
