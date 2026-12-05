@@ -1,3 +1,4 @@
+import { windTime, disturb } from "./scene3d-wind";
 import { plotTiles, plotIndex } from "./map-grid";
 import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
@@ -129,6 +130,9 @@ export function startEffects3d(
   function fall(index: number, now: number) {
     // The standing oak is already detached. Borrow it for the same short
     // fall as a pine without allocating a second crown or changing species.
+    const tile = plotTiles[index];
+    disturb(tile.x + 1.45, tile.y + 0.6, now + fallMs * 0.85);
+    chips(tile, now, true);
     const oak = targets.fallingOak(index);
     if (oak) {
       start({
@@ -173,7 +177,7 @@ export function startEffects3d(
     });
   }
 
-  function chips(tile: Point, now: number) {
+  function chips(tile: Point, now: number, felling = false) {
     const material = fading(chipLook);
     const pile = new THREE.Group();
     const pieces = Array.from({ length: 12 }, (_, i) => {
@@ -191,7 +195,7 @@ export function startEffects3d(
       };
     });
     start({
-      kind: "chips",
+      kind: felling ? "fall" : "chips",
       start: now,
       object: pile,
       step(t) {
@@ -382,9 +386,10 @@ export function startEffects3d(
     return lit.some(smoking);
   }
 
-  // Smoke drifts slowly, so alone it wakes the renderer at a low rate.
+  // Smoke and wind share a single low-frequency redraw.
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", invalidate);
   let wake: number | undefined;
-  function scheduleSmoke(on: boolean) {
+  function scheduleAmbient(on: boolean) {
     if (!on || wake !== undefined) return;
     wake = window.setTimeout(() => {
       wake = undefined;
@@ -395,12 +400,14 @@ export function startEffects3d(
   /** Advance every effect. Returns whether something needs the next frame. */
   function animate() {
     const now = performance.now();
+    const still = reducedMotion();
+    windTime(now, still);
     const shown = new Set<string>();
     for (let i = animations.length - 1; i >= 0; i--) {
       const animation = animations[i];
       const t = Math.min(1, (now - animation.start) / durations[animation.kind]);
       const hidden = animation.hides?.();
-      if (t >= 1) {
+      if (still || t >= 1) {
         animations.splice(i, 1);
         group.remove(animation.object);
         animation.dispose();
@@ -416,7 +423,7 @@ export function startEffects3d(
     const effects = [...shown].sort().join(" ");
     if (terrain.dataset.effects !== effects) terrain.dataset.effects = effects;
     const moving = animations.length > 0;
-    scheduleSmoke(smoke && !moving);
+    scheduleAmbient((smoke || !still) && !moving);
     return moving;
   }
 

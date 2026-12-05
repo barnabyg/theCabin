@@ -363,7 +363,8 @@ export function startWorld3d(
     syncCamp();
 
     noticeWork();
-    rig.carry(carriedItem());
+    const item = carriedItem();
+    rig.carry(item, item ? game.load[item] : 0);
     ground.update(game, !!logModel, timber?.oakAt);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);

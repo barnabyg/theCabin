@@ -1,3 +1,4 @@
+import { wind } from "./scene3d-wind";
 import * as THREE from "three";
 import woodlandUrl from "./art/woodland.jpg";
 import { canvasTexture, seeded } from "./scene3d-common";
@@ -207,6 +208,8 @@ function undergrowth(art: ReturnType<typeof surfaces>, distance: DistanceDetail)
   const green = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   scatter(group, "Grass", tuft(false, random), green, grass);
   const herbsMaterial = green.clone();
+  wind(green, true);
+  wind(herbsMaterial, true);
   herbsMaterial.map = rosetteMap();
   scatter(group, "Understory", tuft(true, random), herbsMaterial, herbs);
   function stone(x: number, z: number, r: number) {

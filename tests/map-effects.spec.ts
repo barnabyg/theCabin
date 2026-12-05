@@ -1,6 +1,13 @@
-import { startFromSave, cabinRecord, rewriteHomestead } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree, pausedClock, walkTo } from "./controls";
+import {
+  action,
+  cabinRecord,
+  fellTree,
+  pausedClock,
+  rewriteHomestead,
+  startFromSave,
+  walkTo,
+} from "./controls";
 
 // Labour effects and map labels in the scene. Assertions read DOM state and
 // the scene's test hook, never pixels.
@@ -236,3 +243,45 @@ test("map labels stay on their spots as the camera moves and hide behind it", as
   await page.keyboard.press("Home");
   await expect(river).toBeVisible();
 });
+
+test("switching to reduced motion during a fall reveals the harvest immediately", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await pausedClock(page);
+  await page.goto("/");
+  await walkTo(page, "I9");
+  await action(page, /^Fell tree/);
+  await expect(effects(page)).toHaveAttribute("data-effects", "fall");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.runFor(160);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
+  await action(page, /^Limb and buck 2 logs/);
+  await expect(floatText(page, "+2 logs")).toHaveCount(1);
+  await expect(effects(page)).toHaveAttribute("data-effects", "");
+});
+
+if (process.env.CABIN_WIND_REVIEW)
+  test("woodland motion review", async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await pausedClock(page);
+    await page.goto("/");
+    await walkTo(page, "I9");
+    const capture = async (name: string) =>
+      page.screenshot({ path: info.outputPath(`${name}.png`) });
+    await capture("standing");
+    await action(page, /^Fell tree/);
+    await page.clock.runFor(480);
+    await capture("fall");
+    await page.clock.runFor(950);
+    await capture("felled");
+    await action(page, /^Limb and buck 2 logs/);
+    await page.clock.runFor(1000);
+    await capture("stump");
+    expect(errors).toEqual([]);
+  });
