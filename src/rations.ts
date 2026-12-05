@@ -74,17 +74,33 @@ export function takeAutumnMeal(game: Homestead, shelter: Shelter | undefined, in
   return true;
 }
 
-export function canForageAt(game: Homestead, tile: Point) {
-  return !fixedObstruction(game, tile) && distance(tile, road) > 0 && distance(tile, trapline) > 0;
+export function forageWait(game: Homestead, tile: Point, day: number | undefined) {
+  if (day === undefined) return;
+  // Stable scatter across old and new maps, including the starting patch at L11.
+  const seed = 388 + tile.x + 31 * tile.y;
+  if (
+    (Math.imul(seed * seed, 0x9e3779b1) >>> 16) % 5 !== 0 ||
+    fixedObstruction(game, tile) ||
+    !distance(tile, road) ||
+    !distance(tile, trapline)
+  )
+    return;
+  return Math.max(0, (game.plot(tile).forageReadyDay ?? 0) - day);
 }
 
-export function forageForFood(game: Homestead): Job | undefined {
-  if (!canForageAt(game, game.position)) return;
+export function canForageAt(game: Homestead, tile: Point, day: number | undefined) {
+  return forageWait(game, tile, day) === 0;
+}
+
+export function forageForFood(game: Homestead, day: number): Job | undefined {
+  if (!canForageAt(game, game.position, day)) return;
   return {
     label: "Forage for food · 4 portions",
     minutes: forageMinutes,
     run: () => {
-      game.plot(game.position).stock.food += 4;
+      const patch = game.plot(game.position);
+      patch.stock.food += 4;
+      patch.forageReadyDay = day + 3;
     },
   };
 }

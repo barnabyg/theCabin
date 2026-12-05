@@ -57,7 +57,7 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   // The settler still wears the tool pack while dragging a log.
   expect((await objects(page)).filter((o) => o.startsWith("I9 "))).toEqual([
     "I9 settler",
-    "I9 stump, 1 logs",
+    "I9 stump, 1 logs, mushrooms",
     "I9 worn tool pack",
   ]);
 });

@@ -253,7 +253,7 @@ export class Campaign {
     if (!meals) {
       // The camp tile is occupied even if the settler still needs to pitch the tent there.
       const ground = plotTiles.filter(
-        (tile) => distance(camp, tile) > 0 && canForageAt(game, tile),
+        (tile) => distance(camp, tile) > 0 && canForageAt(game, tile, this.market.spring.day),
       );
       const steps = Math.min(...ground.map((tile) => distance(camp, tile)));
       const unload = pace > minutes.emptyStep ? minutes.transfer : 0;

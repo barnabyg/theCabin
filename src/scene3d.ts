@@ -415,9 +415,9 @@ export function startScene3d(
     rig.lookAt(p.x + 0.5, p.y + 0.5);
     moved();
   }
-  function sync() {
+  function sync(autumnDay?: number) {
     if (display) display.hide.visible = !!trap?.furReady?.();
-    world.sync();
+    world.sync(autumnDay);
     // Lets tests and tools read where unused materials lie.
     terrain.dataset.piles = game.cabins.map(pileLabel).filter(Boolean).join("; ");
     light.follow(currentLight(), reduced.matches);

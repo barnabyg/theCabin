@@ -30,7 +30,7 @@ import { clearing, plotIndex, plotTiles } from "./map-grid";
 import { road, trapline } from "./market";
 import type { Shelter } from "./night";
 import { buildingJobs, buildingNotes } from "./outbuilding";
-import { drinkingPailJobs, forageForFood, storeDrinkingWater } from "./rations";
+import { drinkingPailJobs, forageWait, forageForFood, storeDrinkingWater } from "./rations";
 import { requestedRules } from "./rules";
 import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
@@ -561,6 +561,13 @@ function rotatePlan() {
 function setPreview(allowed: boolean | undefined, showModel: boolean) {
   scene3d.setPreview(allowed, showModel);
 }
+function forageNote(tile: Point) {
+  const days = forageWait(game, tile, campaign.season === "Autumn" ? spring.day : undefined);
+  if (days === undefined) return;
+  return days === 0
+    ? "Mushroom patch · Ready to forage"
+    : `Mushroom patch · Regrows in ${days} day${days === 1 ? "" : "s"}`;
+}
 function refreshPlan(showModel: boolean) {
   placeButton = renderMenu();
   showingModel = !!placeButton && showModel;
@@ -577,7 +584,11 @@ function refreshPlan(showModel: boolean) {
         "aria-description",
         trader.trapChecked ? "Trapline checked today" : "Trapline · Fur available",
       );
-    else cell.removeAttribute("aria-description");
+    else {
+      const note = forageNote(tile);
+      if (note) cell.setAttribute("aria-description", note);
+      else cell.removeAttribute("aria-description");
+    }
   }
 }
 function haltHaul() {
@@ -725,6 +736,8 @@ function render() {
   element("tile-title").dataset.tile = coordinate(p);
   const info = element("inspect");
   info.replaceChildren();
+  const patch = forageNote(p);
+  if (patch) paragraph(info, patch);
   if (!distance(p, road))
     paragraph(
       info,
@@ -814,7 +827,7 @@ function render() {
   const jobs = tileJobs();
   // Provisioning is an explicit choice and does not change a tile's right-click action.
   if (!steps && !trader.inTown) {
-    const forage = campaign.season === "Autumn" && forageForFood(game);
+    const forage = campaign.season === "Autumn" && forageForFood(game, spring.day);
     if (forage) jobs.push(forage);
   }
   for (const job of game.planning || (haul && !haul.paused && !haul.finished) ? [] : jobs)
@@ -886,7 +899,7 @@ function render() {
   }
   showPointerTip();
   scene3d.setLook(lookOf(campaign));
-  scene3d.sync();
+  scene3d.sync(campaign.season === "Autumn" ? spring.day : undefined);
 }
 const panelToggle = element("panel-toggle");
 element("find-road").onclick = () => {
