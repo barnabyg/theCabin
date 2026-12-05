@@ -20,8 +20,7 @@ and [log-layout.ts](../src/log-layout.ts). No external artwork or separate expor
 needed. The game generates coloured faces in tiles, Y up, positive Z south.
 Ground piles use the plot centre and floor as their reference. A carried stem
 pivots about its near end. Close stems use flush rings and tapered bark fissures.
-Distant loose timber keeps the same stack with simpler ends. The optional
-[textured preview](textured-models.md) retains its imported loose logs.
+Distant loose timber keeps the same stack with simpler ends.
 
 Ground displays cap at six logs, six splits and four stones. Covered storage
 shows up to twelve splits. Field Notes gives exact totals. Stock geometry is

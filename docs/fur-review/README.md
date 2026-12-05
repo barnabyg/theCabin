@@ -21,7 +21,7 @@ Open [First winter](http://127.0.0.1:43187/) in a fresh browser profile. Use the
 
 [The generator](../../src/scene3d-fur.ts) builds original geometry at runtime. No external artwork, separate export or attribution is required. Dimensions are in tiles, Y points up and positive Z points south. The rail pivots at ground level between the posts. The ground pose centres on the hide, nose north. The carried pose uses the torso origin.
 
-The same cross sections describe all three poses. Short underfur and longer guard hairs follow the muzzle, limbs and brush. At distance, the renderer reuses a simpler silhouette without individual hairs. The comparison prototype retains its historical rack. Collection and reset use the existing campaign state and save format.
+The same cross sections describe all three poses. Short underfur and longer guard hairs follow the muzzle, limbs and brush. At distance, the renderer reuses a simpler silhouette without individual hairs. Collection and reset use the existing campaign state and save format.
 
 ## Reproduce
 

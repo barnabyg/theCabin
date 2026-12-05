@@ -1,9 +1,10 @@
-import { test, expect } from "@playwright/test";
-import { startFromSave, cabinRecord, setCamera } from "./controls";
+import { expect, test } from "@playwright/test";
+import { cabinRecord, setCamera, startFromSave } from "./controls";
+
 // Run separately with one worker so simultaneous renders do not skew timings.
 if (process.env.CABIN_LIGHT_REVIEW)
   for (const minutes of [334, 15])
-    for (const mode of ["contact", "full"]) {
+    for (const mode of ["Medium", "High"]) {
       test(`lighting ${mode}, ${minutes} minutes remaining`, async ({ page }, info) => {
         test.setTimeout(240000);
         const errors: string[] = [];
@@ -16,8 +17,9 @@ if (process.env.CABIN_LIGHT_REVIEW)
             h.daylight = minutes;
             h.cabins = [cabinRecord(2, { delivered: { logs: 4, stone: 0 } })];
           },
-          `/?rules=quick&lighting=${mode}`,
+          "/?rules=quick",
         );
+        await page.getByLabel("Graphics").selectOption(mode);
         await expect(page.locator("canvas.scene-3d")).toBeVisible();
         await setCamera(page, { x: 11.5, z: 4.6, distance: 5.2, yaw: 0.35, pitch: 0.7 });
         const perf = await page.evaluate(async () => {
@@ -49,7 +51,7 @@ if (process.env.CABIN_LIGHT_REVIEW)
           };
         });
         console.log(mode, minutes, perf);
-        expect(perf.aa).toBe(true);
+
         await page.screenshot({ path: info.outputPath(`${mode}${minutes}.png`) });
         expect(errors).toEqual([]);
       });

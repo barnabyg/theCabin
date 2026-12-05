@@ -1,16 +1,10 @@
 import * as THREE from "three";
-import atlasUrl from "./art/homestead.jpg";
-import logUrl from "./art/log.glb";
-import { detailedPreview, preview } from "./art-preview";
 import { pileLabel } from "./cabin-layout";
 import { cameraButtons } from "./camera-buttons";
 import { currentLight } from "./daylight";
 import { graphicsControl, presets } from "./graphics";
 import { plotTiles } from "./map-grid";
-import { previewCabin } from "./preview-cabin";
-import { previewControls } from "./preview-controls";
-import { previewTrapline } from "./preview-trapline";
-import { loadArtwork, usePageModel } from "./scene3d-assets";
+import { loadArtwork } from "./scene3d-assets";
 import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
 import { traplineRack } from "./scene3d-fur";
@@ -26,7 +20,7 @@ import { buildTerrain } from "./scene3d-terrain";
 import { timberModels } from "./scene3d-timber";
 import { startTracks } from "./scene3d-tracks";
 import { startWeather } from "./scene3d-weather";
-import { undergrowth, woodland } from "./scene3d-woodland";
+import { woodland } from "./scene3d-woodland";
 import { startWorld3d } from "./scene3d-world";
 import { coordinate, type Homestead, land, type Point } from "./world";
 
@@ -73,12 +67,7 @@ export function startScene3d(
   canvas.setAttribute("aria-hidden", "true");
   // Without a GPU, antialiasing and the shadow pass make each frame take seconds.
   const software = softwareRendering();
-  // Matched review views keep resolution, multisampling and scene detail fixed
-  // while switching the directional shadow pass on or off.
-  const lighting = new URLSearchParams(location.search).get("lighting");
-  const review = lighting === "full" || lighting === "contact";
-  const multisample = !software || review;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: multisample });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !software });
   terrain.append(canvas);
   // Software WebGL is bound by pixels filled, so it draws at half resolution and scales up.
 
@@ -95,81 +84,29 @@ export function startScene3d(
   const detail = new DistanceDetail();
   const terrain3d = buildTerrain(scene, anisotropy, plainLook, software ? "low" : "full", detail);
   const light = startLight(scene, plainLook);
-  // The sun's shadow camera is fixed in world space. Orbiting the sample
-  // can reuse the same map until the light or a shadow caster changes.
-  if (preview) light.sun.shadow.autoUpdate = false;
   function shadowsChanged() {
     light.sun.shadow.needsUpdate = true;
     invalidate();
   }
   const river = startRiver(scene, anisotropy, plainLook, { invalidate, software, light });
   const trees: TreeDetail = software ? "low" : "full";
-  const atlas = detailedPreview ? new THREE.Texture() : undefined;
-  if (atlas) {
-    // A neutral timber surface keeps the cabin and rack visible during loading or failure.
-    const fallback = document.createElement("canvas");
-    fallback.width = fallback.height = 1;
-    const brush = fallback.getContext("2d");
-    if (brush) {
-      brush.fillStyle = "#967452";
-      brush.fillRect(0, 0, 1, 1);
-    }
-    atlas.image = fallback;
-    atlas.needsUpdate = true;
-    atlas.colorSpace = THREE.SRGBColorSpace;
-    atlas.anisotropy = Math.min(4, anisotropy);
-  }
-  const exterior = atlas && previewCabin(atlas);
-  const world = startWorld3d(scene, game, terrain3d.ground, detail, exterior, preview);
+  const world = startWorld3d(scene, game, terrain3d.ground, detail);
   const trap = input.places?.find((place) => place.furReady);
-  const display = atlas
-    ? previewTrapline(atlas)
-    : trap && !preview
-      ? traplineRack(trap.tile.x, trap.tile.y)
-      : undefined;
+  const display = trap ? traplineRack(trap.tile.x, trap.tile.y) : undefined;
   if (display && trap) {
     display.rack.traverse((object) => {
       object.userData.tile = trap.tile;
     });
     world.pickables.add(display.rack);
   }
-  let logStatus = "procedural";
   async function loadWoodland() {
     const art = await woodland(anisotropy);
     terrain3d.ground.setWoodland(art.moss, art.gravel);
     river.setSurfaces(art.gravel, art.granite);
-    if (detailedPreview) scene.add(undergrowth(art, detail));
-    world.setTimber(timberModels(art, detail, detailedPreview), look);
+    world.setTimber(timberModels(art, detail), look);
     shadowsChanged();
   }
-  if (!preview) loadArtwork({ woodland: loadWoodland });
-  if (atlas) {
-    loadArtwork({
-      woodland: loadWoodland,
-      homestead: async () => {
-        const image = new Image();
-        image.src = atlasUrl;
-        await image.decode();
-        atlas.dispose();
-        atlas.image = image;
-        atlas.needsUpdate = true;
-        invalidate();
-      },
-      logs: async () => {
-        logStatus = "loading";
-        try {
-          await usePageModel(logUrl, (model) => {
-            world.setLogModel(model);
-            logStatus = "loaded";
-            shadowsChanged();
-          });
-        } catch (error) {
-          logStatus = "fallback";
-          throw error;
-        }
-      },
-    });
-  }
+  loadArtwork(loadWoodland);
   const ghost = startGhost(scene, game);
   const labels = startLabels(terrain, input.places);
   // Smoke alone redraws slowly, and slower still without a GPU.
@@ -274,8 +211,8 @@ export function startScene3d(
   graphicsControl(
     software || limit < 4096 || navigator.hardwareConcurrency <= 4 ? "Medium" : "High",
     (quality) => {
-      const preset = presets[review ? "Ultra" : quality];
-      const enhanced = review || quality !== "Medium";
+      const preset = presets[quality];
+      const enhanced = quality !== "Medium";
       const canFilter =
         renderer.extensions.has("EXT_color_buffer_float") ||
         renderer.extensions.has("EXT_color_buffer_half_float");
@@ -283,9 +220,9 @@ export function startScene3d(
       terrain3d.ground.setQuality(preset.surface, preset.density, enhanced);
       detail.range = preset.range;
       weather.setCount(preset.rain);
-      renderer.setPixelRatio(multisample ? Math.min(window.devicePixelRatio, preset.pixels) : 0.5);
-      const size = review ? 2048 : Math.min(preset.shadow, software ? 1024 : limit);
-      renderer.shadowMap.enabled = review ? lighting === "full" : size > 0;
+      renderer.setPixelRatio(!software ? Math.min(window.devicePixelRatio, preset.pixels) : 0.5);
+      const size = Math.min(preset.shadow, software ? 1024 : limit);
+      renderer.shadowMap.enabled = size > 0;
       const shadow = light.sun.shadow;
       shadow.map?.dispose();
       shadow.map = null;
@@ -528,7 +465,6 @@ export function startScene3d(
       y: rect.top + ((1 - projected.y) / 2) * rect.height,
     };
   }
-  if (preview) previewControls(terrain, rig, moved);
   // A small hook for browser tests.
   Object.assign(window, {
     __cabin3d: {
@@ -579,7 +515,6 @@ export function startScene3d(
         return {
           oaks: oaks.sort(),
           bank: river.hook.state().textured,
-          grass: scene.getObjectByName("Grass") instanceof THREE.InstancedMesh,
         };
       },
       pelts: () => {
@@ -589,8 +524,6 @@ export function startScene3d(
         });
         return poses.sort();
       },
-      preview: () => ({ cabin: !!exterior?.parent, fur: display?.hide.visible ?? false }),
-      logs: () => ({ status: logStatus, instances: world.logs() }),
       cabinVertexCount: world.cabinVertexCount,
       river: river.hook,
       ghost: ghost.describe,

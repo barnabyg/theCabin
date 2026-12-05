@@ -1,22 +1,12 @@
-# Woodland sample
+# Woodland surfaces
 
-From the repository root with Node 24.13 or later, run
-
-```powershell
-npm.cmd run play
-```
-
-Open [the art preview](http://127.0.0.1:43187/?prototype=art). Inspect the trees west and north of the cabin. Rotate around a trunk to see exposed roots, vertical bark, forked limbs and individual lobed leaves. Select a tree by clicking its trunk. Pan south to the river and look for grass and low plants giving way to granite outcrops, shingle and submerged stones. Reload to check that the arrangement repeats. Compare with the original rendering at the same camera position.
+Inspect the oak at P6 and the river in [First winter](http://127.0.0.1:43187/). See the [artwork guide](artwork.md) for setup.
 
 ## Source and reproduction
 
 The [four-surface atlas](../src/art/woodland.jpg) was generated for The Cabin with OpenAI image generation from a text description, without third-party reference images. It contains vertical bark and mossy litter above gravel and granite. The original project artwork is included for redistribution with the game. There are no external model or texture credits.
 
-The editable [oak generator](../src/scene3d-oak.ts) sweeps bark along tapered limbs, draws leaf sprays and places them on short forks. The [woodland generator](../src/scene3d-woodland.ts) crops the atlas, builds the plants and rocks and samples the riverbed. The [ground shader](../src/scene3d-ground.ts) blends litter, worn earth and gravel before applying weather and contact shading. These sources and the committed atlas are the inputs. Run the launch command above to regenerate the scene with fixed seeds. No external modelling software or texture download is required.
-
-Coordinates use tiles, Y up and positive Z south. Oak origins sit at plot centres. The specimen trees replace standing trees in the sample area and retain their plot selection and felling state. Ground plants and outcrops are scenery. They confer no extra resources or collision rules.
-
-This is a leafy daylight sample. Seasonal canopy changes, replacement felling effects, distant forests, moving foliage and the water renderer remain outside this demonstration. Ordinary campaigns use the same moss and gravel surfaces. If the atlas request fails, procedural ground stays playable and Retry artwork restores the maps.
+The editable [oak generator](../src/scene3d-oak.ts) sweeps bark along tapered limbs, draws leaf sprays and places them on short forks. The [woodland generator](../src/scene3d-woodland.ts) crops the atlas. The [ground shader](../src/scene3d-ground.ts) blends litter, worn earth and gravel before applying weather and contact shading. These sources and the committed atlas are the inputs. Run the launch command in the artwork guide to regenerate the scene with fixed seeds. No external modelling software or texture download is required.
 
 ## Playable ground
 
@@ -32,7 +22,7 @@ The ground shader uses continuous world coordinates. The existing wear and
 contact map now also records canopy cover, so removing a tree changes the
 litter blend. A seeded scatter of low field stones shares grass exclusion
 rules and disappears under deep snow. These decorative stones provide no
-resources. The original comparison view retains the procedural ground.
+resources.
 
 ## Harvesting a tree
 
@@ -47,8 +37,7 @@ while pines retain needles. The game has no tree regrowth rule.
 The [timber generator](../src/scene3d-timber.ts) derives species and size from
 plot coordinates, including when restoring an older save midway through work.
 It reuses the woodland bark atlas and draws growth rings procedurally. Cut faces
-follow the last ring of the tapered branch mesh. Production oaks are smaller
-than the preview specimens to keep adjacent plots visible. The non-playable
+follow the last ring of the tapered branch mesh. Production oaks are scaled to keep adjacent plots visible. The non-playable
 background forest uses shared, simplified meshes and seasonal foliage.
 The illustrated species do not change resource yields or work times.
 
@@ -93,7 +82,7 @@ plot remains legible. The distant south meadow is deliberately sparse.
 
 Software Chromium clearing orbit, four warmups then 17 redraws including
 pixel readback, rounded to 0.1 ms. Lighting differs between captures, so these
-are scene samples. Hardware frame-rate targets still need a device check.
+are scene samples. See the [Firefox measurements](graphics-review.md) for hardware results.
 
 | View          |   Median |      p95 | Draw calls | Triangles |
 | ------------- | -------: | -------: | ---------: | --------: |

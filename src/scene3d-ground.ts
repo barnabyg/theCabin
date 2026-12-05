@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { footprintTiles } from "./cabin";
 import { pileSpot } from "./cabin-layout";
-import { laidLogs, stackedLogs } from "./log-layout";
+import { laidLogs } from "./log-layout";
 import { land, plotIndex, plotTiles } from "./map-grid";
 import { plans } from "./outbuilding";
 import { canvasTexture, seeded } from "./scene3d-common";
@@ -521,10 +521,9 @@ if(softOcclusion){
   const tileWear = new Float32Array(plotTiles.length);
   const blocked = new Uint8Array(plotTiles.length);
   /** Repaint wear and contact shadows, and thin the tufts, when the clearing changes. */
-  function update(game: Homestead, stacked = false, oakAt?: (tile: Point) => boolean) {
+  function update(game: Homestead, oakAt?: (tile: Point) => boolean) {
     const moved = walked(game);
     const state = JSON.stringify([
-      stacked,
       !!oakAt,
       game.plots.map((p) => [
         p.timber,
@@ -583,11 +582,7 @@ if(softOcclusion){
       if (plot.timber === "Stump" || plot.timber === "Felled") shadow(ctx, x, stumpZ, 0.32, 0.5);
       if (plot.timber === "Felled") shadow(ctx, x + 0.55, stumpZ - 0.07, 0.3, 0.4);
       if (plot.rawStone) shadow(ctx, x, z, plot.rawStone > 2 ? 0.5 : 0.4, 0.6);
-      if (plot.stock.logs && stacked) {
-        for (const log of stackedLogs(x, z, plot.stock.logs))
-          if (!log.height)
-            softRect(log.x - 0.06, log.z - 0.16, 0.12, 0.32, 0.05, "rgba(0,255,0,.9)");
-      } else if (plot.stock.logs) logContact(x, z, plot.stock.logs);
+      if (plot.stock.logs) logContact(x, z, plot.stock.logs);
       if (plot.stock.stone) shadow(ctx, x, z - 0.2, 0.31, 0.27);
       if (plot.stock.firewood) shadow(ctx, x - 0.23, z + 0.25, 0.15, 0.18);
       const site = plot.site;
