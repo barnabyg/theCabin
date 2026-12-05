@@ -120,6 +120,8 @@ A lit campfire keeps the tent warm in autumn. In winter, sleep in a finished cab
 
 The optional tutorial starts with five camp milestones. Pitch the tent, build its campfire, gather firewood, load and light the fire, then rest at the tent. One piece of firewood lasts an autumn night. Select the milestone above Field Notes to fold away its hint.
 
+The tutorial tracks your winter planting target from day one. With an empty pantry, sow and water **3 turnip beds by 16 October**. Water weekly for 45 growing days. The 24 meals cover all 21 winter nights if you harvest and store them before December. Stored meals reduce the target.
+
 After a warm night, the guide helps you buy seed, sow turnips and water them before the growing season runs out. Work on the cabin while the beds grow. The guide reminds you when a bed needs water or is ready to harvest. If it is too late to sow, you can still buy food in town.
 
 Once the cabin is built, the guide counts meals and drinks in finished pantries and checks how many nights the hearth can stay lit. It includes the cold spell, rain losses and other fires drawing from marked storage. The final milestone appears inside a cabin prepared through the thaw. Advice updates as supplies change and when you resume a save. You can do the work in any order.

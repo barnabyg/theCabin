@@ -615,6 +615,15 @@ aside {
 #camp-tutorial summary {
   cursor: pointer;
 }
+#planting-summary {
+  font-weight: bold;
+}
+#planting-care {
+  margin: 3px 0;
+}
+.map-help {
+  font-size: 0.85em;
+}
 #tutorial-hint {
   margin: 3px 0 0;
 }
@@ -730,6 +739,10 @@ aside {
 @media (min-width: 821px) and (max-height: 800px) {
   main {
     --panel-width: clamp(300px, 32vw, 400px);
+  }
+  #camp-tutorial {
+    font-size: 0.875rem;
+    line-height: 1.25;
   }
   .panel-stack .card {
     padding: 6px 10px;

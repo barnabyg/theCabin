@@ -11,11 +11,39 @@ type Lesson = [title: string, hint: string];
 
 const furHint = `For seed money, collect a fur (an animal pelt) at the trapline at ${coordinate(trapline)} once a day. Carry it to ${coordinate(road)}, choose Walk to town, then Sell 1 fur.`;
 
+export function plantingPlan(campaign: Campaign) {
+  const { game, spring } = campaign.market;
+  const nights = finalDay + 1 - Math.max(spring.day, winterDay);
+  const reserves = pantryReserves(game);
+  const missing = nights - reserves.meals;
+  const crop = spring.growing.crops.turnip;
+  const target = Math.ceil(missing / crop.yield);
+  const planted = game.plots.filter(
+    ({ site }) => site?.kind === "Garden" && site.crop?.variety === "turnip",
+  ).length;
+  const more = target - planted;
+  const deadline = shortDate(campaign.lastTurnipSowingDay);
+  let heading = "";
+  let message = "";
+  if (spring.day < winterDay && missing > 0) {
+    if (spring.day <= campaign.lastTurnipSowingDay) {
+      const next =
+        more > 0 ? `Plant ${more} more, one seed per bed.` : "Enough planted if all mature.";
+      heading = `Turnip beds ${planted}/${target}. Sow and water by ${deadline}.`;
+      const stored = reserves.meals ? ` You have ${reserves.meals} stored.` : "";
+      message = `${next} Winter takes ${nights} meals.${stored} At ${crop.yield} meals per bed, ${target} ${target === 1 ? "bed yields" : "beds yield"} ${target * crop.yield}. Water every ${spring.growing.moistDays} days for ${crop.days} growing days. Harvest and store the food in a finished pantry before winter.`;
+    } else {
+      heading = `The ${deadline} sowing deadline has passed.`;
+      message = `Tend existing beds and store the harvest. Buy food in town if you fall short of ${nights} winter meals.`;
+    }
+  }
+  return { nights, reserves, more, heading, message };
+}
+
 // Interrupt construction for ripe or dry beds. While crops grow, keep building.
-function gardenLesson(campaign: Campaign): Lesson | undefined {
+function gardenLesson(campaign: Campaign, more: number): Lesson | undefined {
   const { game, spring, coins, seedStock, inTown } = campaign.market;
   const { growing } = spring;
-  let planted = false;
   let empty: string | undefined;
   let dry: string | undefined;
   for (const [i, plot] of game.plots.entries()) {
@@ -26,10 +54,9 @@ function gardenLesson(campaign: Campaign): Lesson | undefined {
       empty ??= tile;
       continue;
     }
-    planted = true;
     if (cropReady(crop, growing))
       return [
-        "Garden · Harvest your crop",
+        "Garden Â· Harvest your crop",
         `At ${tile}, choose Harvest ${crop.variety}. Pick up the food it leaves on the ground and take it to a finished pantry.`,
       ];
     const needed = growing.crops[crop.variety].days - crop.days;
@@ -37,34 +64,34 @@ function gardenLesson(campaign: Campaign): Lesson | undefined {
   }
   if (dry)
     return [
-      "Garden · Water your crop",
+      "Garden Â· Water your crop",
       `Fill the watering can at the stream or a well. At ${dry}, choose Water crop. Water again when the soil dries, about every ${growing.moistDays} days.`,
     ];
-  if (planted || spring.day > campaign.lastTurnipSowingDay) return;
+  if (more <= 0 || spring.day > campaign.lastTurnipSowingDay) return;
   const deadline = shortDate(campaign.lastTurnipSowingDay);
   if (spring.seeds.turnip && inTown)
     return [
-      "Garden · Take the seed home",
+      "Garden Â· Take the seed home",
       "Choose Walk home, then prepare a garden bed near the stream or a well.",
     ];
   if (spring.seeds.turnip)
     return empty
       ? [
-          "Garden · Sow turnips",
+          "Garden Â· Sow turnips",
           `Walk to ${empty} and choose Sow turnip. Water the bed today so it starts growing tonight.`,
         ]
       : [
-          "Garden · Prepare a bed",
-          `Choose Garden in the Build menu and select open ground. Walk to the bed and sow by ${deadline}.`,
+          "Garden Â· Prepare a bed",
+          `Open the Build menu, choose Garden and click a free tile for each new bed. Choose Sow turnip by ${deadline}.`,
         ];
   if (!seedStock) return;
   if (coins < marketRules.seedPrice)
-    return ["Garden · Earn seed money", `${furHint} Sow by ${deadline}.`];
+    return ["Garden Â· Earn seed money", `${furHint} Sow by ${deadline}.`];
   const travel = inTown
     ? ""
     : `Choose Find town road, walk to ${coordinate(road)} and choose Walk to town. `;
   return [
-    "Garden · Buy turnip seed",
+    "Garden Â· Buy turnip seed",
     `${travel}Buy a turnip seed for ${marketRules.seedPrice} coins. Sow by ${deadline} to allow ${growing.crops.turnip.days} growing days.`,
   ];
 }
@@ -80,11 +107,11 @@ function storesLesson(
     const site = game.plots.findIndex((p) => p.site?.kind === "Pantry");
     return site < 0
       ? [
-          "Stores · Build a pantry",
+          "Stores Â· Build a pantry",
           "Choose Pantry in the Build menu and place it near the cabin. Deliver logs and finish construction to store winter meals and drinking water.",
         ]
       : [
-          "Stores · Finish your pantry",
+          "Stores Â· Finish your pantry",
           `Bring logs to ${coordinate(plotTiles[site])}, deliver them and finish building. Winter rations must be inside a finished pantry.`,
         ];
   }
@@ -95,7 +122,7 @@ function storesLesson(
       ? `Pick up food at ${coordinate(plotTiles[harvest])}.`
       : "Buy food in town if the harvest falls short.";
   const food: Lesson = [
-    `Stores · ${meals}/${nights} meals`,
+    `Stores Â· ${meals}/${nights} meals`,
     `${game.load.food ? "" : `${source} `}Carry food to ${store} and choose Store harvest. Each winter night takes one meal.`,
   ];
   // Fill the pantry with water while crops grow. In winter, cover tonight first.
@@ -104,45 +131,33 @@ function storesLesson(
   if (meals < nights && (game.load.food || collectHarvest || hungryTonight)) return food;
   if (drinks < nights)
     return [
-      `Stores · ${drinks}/${nights} drinks`,
+      `Stores Â· ${drinks}/${nights} drinks`,
       `Fill the drinking pail at the stream or a well. At ${store}, choose Store drinking water. Set aside one drink per winter night.`,
     ];
   if (meals < nights) return food;
 }
 
-export function winterLesson(campaign: Campaign): Lesson {
+export function winterLesson(
+  campaign: Campaign,
+  foodPlan: ReturnType<typeof plantingPlan>,
+): Lesson {
   const { game, spring } = campaign.market;
-  const winterNights = finalDay + 1 - Math.max(spring.day, winterDay);
-  const reserves = pantryReserves(game);
+  const { nights: winterNights, reserves, more } = foodPlan;
   if (spring.day < winterDay && reserves.meals < winterNights) {
-    const garden = gardenLesson(campaign);
+    const garden = gardenLesson(campaign, more);
     if (garden) return garden;
   }
   const cabins = game.cabins.filter((c) => c.complete);
   if (!cabins.length) {
     const plan = game.cabins[0];
-    const planted = game.plots.filter(
-      (p) => p.site?.kind === "Garden" && p.site.crop?.variety === "turnip",
-    ).length;
-    const beds = Math.ceil((winterNights - reserves.meals) / spring.growing.crops.turnip.yield);
-    let extra = "";
-    if (planted < beds) {
-      extra =
-        spring.day <= campaign.lastTurnipSowingDay &&
-        (spring.seeds.turnip || campaign.market.seedStock)
-          ? ` Aim for ${beds} turnip beds by ${shortDate(campaign.lastTurnipSowingDay)}. ${furHint}`
-          : " Buy food in town to cover any shortfall.";
-    }
     if (!plan)
       return [
-        "Cabin · Reserve a site",
-        "Choose Cabin in the Build menu. Place it on clear ground and choose Reserve footprint." +
-          extra,
+        "Cabin Â· Reserve a site",
+        "Choose Cabin in the Build menu. Place it on clear ground and choose Reserve footprint.",
       ];
     return [
-      `Cabin · Stage ${plan.stage + 1} of ${cabinStageCount} · ${plan.nextStage.label}`,
-      `Select the cabin at ${coordinate(plan.deliverySpot)}. Use Next step to gather materials, deliver them and build.` +
-        extra,
+      `Cabin Â· Stage ${plan.stage + 1} of ${cabinStageCount} Â· ${plan.nextStage.label}`,
+      `Select the cabin at ${coordinate(plan.deliverySpot)}. Use Next step to gather materials, deliver them and build.`,
     ];
   }
 
@@ -160,13 +175,13 @@ export function winterLesson(campaign: Campaign): Lesson {
   )[0];
   const home = coordinate(cabin.deliverySpot);
   const light: Lesson = [
-    "Hearth · Light the cabin fire",
+    "Hearth Â· Light the cabin fire",
     `Inside the cabin at ${home}, use Add firewood and Light hearth. Split logs for fuel. Keep extra pieces in marked storage.`,
   ];
   if (spring.day >= winterDay && !campaign.warmShelter(cabin))
     return cabin.hearth.lit
       ? [
-          "Hearth · Feed the fire",
+          "Hearth Â· Feed the fire",
           `Tonight needs ${campaign.fuelTonight} firewood in the hearth at ${home} or marked storage. Sleep inside the cabin.`,
         ]
       : light;
@@ -179,17 +194,17 @@ export function winterLesson(campaign: Campaign): Lesson {
     const spell =
       spring.day <= coldSpellDay ? ` Allow two pieces on ${shortDate(coldSpellDay)}.` : "";
     return [
-      `Hearth · ${heat}/${remaining} nights heated`,
+      `Hearth Â· ${heat}/${remaining} nights heated`,
       `Add split firewood at ${home} or leave it in marked storage. Other lit fires also draw from storage.${spell}`,
     ];
   }
   if (campaign.shelter !== cabin)
     return [
-      "Winter · Return to the cabin",
+      "Winter Â· Return to the cabin",
       `Your winter stores are ready. Walk inside the heated cabin at ${home} before resting.`,
     ];
   return [
-    "Tutorial complete · Ready through the thaw",
+    "Tutorial complete Â· Ready through the thaw",
     "Your pantry covers the remaining winter nights and this hearth has fuel through the thaw. Rest here and check Camp readiness before advancing several days.",
   ];
 }
