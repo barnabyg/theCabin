@@ -34,7 +34,7 @@ export function walkingLegs(parts: ReturnType<typeof settlerParts>, body: THREE.
     // Lower the pelvis at double support so both ankles remain reachable.
     const spread = reach * (1 - 2 * ((phase * 2) % 1));
     body.position.y =
-      Math.sqrt((thigh + shin) ** 2 - spread ** 2) - (thigh + shin) - 0.002 - bend * 0.04;
+      Math.sqrt((thigh + shin) ** 2 - spread ** 2) - (thigh + shin) - 0.002 - bend * 0.145;
     legs.forEach(({ upper, lower, ankle }, i) => {
       const cycle = (phase + i / 2) % 1;
       const swing = cycle >= 0.5;

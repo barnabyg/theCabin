@@ -160,6 +160,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
       ...workJobs(
         siteWork(site),
         {
+          kind: "build",
           label: `Build ${name}`,
           total: plan.minutes,
           enabled: site.delivered === plan.amount,
@@ -174,6 +175,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
   return [
     deliver,
     {
+      kind: "build",
       label: `Finish ${name}`,
       minutes: plan.minutes,
       enabled: site.delivered === plan.amount,
