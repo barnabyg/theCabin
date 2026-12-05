@@ -14,9 +14,11 @@ import { day, finishedCabin, finishedPantry, openWinter, rest, setDay } from "./
 test("the camp lesson shows the deadline and credits meals already stored", async ({ page }) => {
   await page.goto("/");
   const planting = page.locator("#tutorial-planting");
+  await page.locator("#planting-summary").click();
+  await expect(page.locator("#planting-care")).toBeVisible();
   await expect(planting).toContainText("3 beds yield 24");
   await rewriteHomestead(page, (home) => finishedPantry(home, "K11", 5));
-  await expect(planting).toContainText("0 of 2 turnip beds planted");
+  await expect(planting).toContainText("Turnip beds 0/2");
   await rewriteHomestead(page, (home) => finishedPantry(home, "K11", 21));
   await expect(planting).toBeHidden();
 });
@@ -31,7 +33,7 @@ test("sow early, build while the bed grows and return when it needs attention", 
   const hint = page.locator("#tutorial-hint");
   await expect(step).toContainText("Buy turnip seed");
   const planting = page.locator("#tutorial-planting");
-  await expect(planting).toContainText("0 of 3 turnip beds planted");
+  await expect(planting).toContainText("Turnip beds 0/3");
   await expect(planting).toContainText("Sow and water by 16 October");
   await expect(planting).toContainText("Winter takes 21 meals");
   await expect(hint).toContainText("U11");
@@ -52,7 +54,7 @@ test("sow early, build while the bed grows and return when it needs attention", 
   await walkTo(page, "L11");
   await action(page, /^Water crop/);
   await expect(step).toContainText("Earn seed money");
-  await expect(planting).toContainText("1 of 3 turnip beds planted. Plant 2 more");
+  await expect(planting).toContainText("Turnip beds 1/3");
   await expect(hint).toContainText(
     /animal pelt.*trapline.*N12.*once a day.*U11.*Walk to town.*Sell 1 fur/,
   );
@@ -64,7 +66,7 @@ test("sow early, build while the bed grows and return when it needs attention", 
         crop: { variety: "turnip", days: 0, moist: 7, watered: true },
       };
   });
-  await expect(planting).toContainText("3 of 3 turnip beds planted");
+  await expect(planting).toContainText("Turnip beds 3/3");
   await expect(step).toContainText("Reserve a site");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Cabin");

@@ -29,9 +29,9 @@ export function plantingPlan(campaign: Campaign) {
     if (spring.day <= campaign.lastTurnipSowingDay) {
       const next =
         more > 0 ? `Plant ${more} more, one seed per bed.` : "Enough planted if all mature.";
-      heading = `Sow and water by ${deadline}.`;
+      heading = `Turnip beds ${planted}/${target}. Sow and water by ${deadline}.`;
       const stored = reserves.meals ? ` You have ${reserves.meals} stored.` : "";
-      message = `${planted} of ${target} turnip ${target === 1 ? "bed" : "beds"} planted. ${next} Winter takes ${nights} meals.${stored} At ${crop.yield} meals per bed, ${target} ${target === 1 ? "bed yields" : "beds yield"} ${target * crop.yield}. Water every ${spring.growing.moistDays} days for ${crop.days} growing days. Harvest and store the food in a finished pantry before winter.`;
+      message = `${next} Winter takes ${nights} meals.${stored} At ${crop.yield} meals per bed, ${target} ${target === 1 ? "bed yields" : "beds yield"} ${target * crop.yield}. Water every ${spring.growing.moistDays} days for ${crop.days} growing days. Harvest and store the food in a finished pantry before winter.`;
     } else {
       heading = `The ${deadline} sowing deadline has passed.`;
       message = `Tend existing beds and store the harvest. Buy food in town if you fall short of ${nights} winter meals.`;

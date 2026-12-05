@@ -84,9 +84,8 @@ export function renderCampTutorial(campaign: Campaign) {
   const plan = plantingPlan(campaign);
   const planting = element("tutorial-planting");
   planting.hidden = !plan.message;
-  const heading = document.createElement("strong");
-  heading.textContent = plan.heading;
-  planting.replaceChildren(heading, " ", plan.message);
+  element("planting-summary").textContent = plan.heading;
+  element("planting-care").textContent = plan.message;
   const [step, hint] = camping ? campLesson(campaign) : winterLesson(campaign, plan);
   element("tutorial-step").textContent = camping ? `Camp · ${step}` : step;
   element("tutorial-hint").textContent = hint;
