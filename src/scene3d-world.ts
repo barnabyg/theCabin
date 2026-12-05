@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
 import { plotTiles } from "./map-grid";
+import { canForageAt } from "./rations";
 import { Mesh } from "./mesh";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
 import type { DistanceDetail } from "./scene3d-distance";
@@ -143,12 +144,28 @@ export function startWorld3d(
   }
 
   let timber: ReturnType<typeof timberModels> | undefined;
+  let autumnDay: number | undefined;
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
     const x = plotTiles[i].x + 0.5,
       z = plotTiles[i].y + 0.5;
     const tile = plotTiles[i];
     const meshes = [plotModel3d(plot, x, z, raised, i + 1, false, !timber)];
     if (plot.looseStone) meshes.push(gravel3d(x, z, plot.looseStone, i + 1));
+    if (canForageAt(game, tile, autumnDay)) {
+      const cluster = new Mesh();
+      for (const [dx, dz, r] of [
+        [-0.29, 0.23, 0.071],
+        [-0.16, 0.31, 0.054],
+        [-0.36, 0.34, 0.042],
+        [-0.24, 0.39, 0.032],
+      ]) {
+        cluster.round(0xffe6ad, x + dx, z + dz, 0, r * 0.29, r * 0.21, r);
+        cluster.round(0xffce78, x + dx, z + dz, r * 0.84, r * 0.85, r, r * 0.18);
+        cluster.round(0xc75c24, x + dx, z + dz, r, r, r * 0.55, r * 0.57);
+        cluster.round(0xed9441, x + dx, z + dz, r * 1.57, r * 0.55, r * 0.23, r * 0.09);
+      }
+      meshes.push(cluster);
+    }
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     if (geometry.attributes.position.count) group.add(detailed(geometry));
@@ -353,7 +370,11 @@ export function startWorld3d(
       const cabin = stagedCabinAt(tile);
       // Under a roof the floor's contents stay hidden unless the settler is inside.
       const hidden = cabin?.roofed && !cabin.contains(game.position);
-      const words = hidden ? "" : plotSignature(plot);
+      const words = hidden
+        ? ""
+        : [plotSignature(plot), canForageAt(game, tile, autumnDay) ? "mushrooms" : ""]
+            .filter(Boolean)
+            .join(", ");
       const signature = words && cabin ? `${words}, raised` : words;
       if (plots.get(i)?.signature === signature) continue;
       replace(plots, i, signature ? buildPlot(i, plot, cabin ? 0.13 : 0, signature) : undefined);
@@ -499,7 +520,10 @@ export function startWorld3d(
     setLook,
     pickables,
     labour,
-    sync,
+    sync(day?: number) {
+      autumnDay = day;
+      sync();
+    },
     animate,
     setHover,
     setFocus,

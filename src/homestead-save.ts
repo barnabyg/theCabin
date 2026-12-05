@@ -133,6 +133,8 @@ function restoreStock(record: Stock) {
 
 function restorePlot(plot: Plot, growing: Growing): Plot {
   const { site, timber } = plot;
+  if (plot.forageReadyDay !== undefined && !count(plot.forageReadyDay))
+    throw Error("Invalid forage date");
   if (plot.rawStone !== undefined && !count(plot.rawStone)) throw Error("Invalid rock deposit");
   if (plot.looseStone !== undefined && !count(plot.looseStone, gravel.stone))
     throw Error("Invalid gravel");

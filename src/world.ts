@@ -24,6 +24,7 @@ export type Stock = Record<Material, number>;
  */
 export type Timber = "Tree" | "Felled" | "Stump";
 export interface Plot {
+  forageReadyDay?: number;
   rawStone?: number;
   /** Loose stone left to gather on a gravel-bar tile of the stream bank. */
   looseStone?: number;

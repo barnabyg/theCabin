@@ -76,3 +76,24 @@ test("missing only a meal costs an hour and food restores a full morning", async
   await expect(page.locator("#night")).toContainText("woke rested");
   await expect(page.locator("#clock")).toHaveText("11h 03m");
 });
+
+test("each mushroom patch regrows independently three dawns after picking", async ({ page }) => {
+  await openWinter(page);
+  const forage = page.getByRole("button", { name: /^Forage for food/ });
+  await walkTo(page, "L10");
+  await expect(forage).toHaveCount(0);
+  await walkTo(page, "L11");
+  await forage.click();
+  await action(page, /^Save First winter/);
+  await page.reload();
+  await expect(page.locator("#inspect")).toContainText("Regrows in 3 days");
+  await expect(forage).toHaveCount(0);
+  await walkTo(page, "M11");
+  await expect(forage).toBeEnabled();
+  await walkTo(page, "L11");
+  await rest(page);
+  await rest(page);
+  await expect(forage).toHaveCount(0);
+  await rest(page);
+  await expect(forage).toBeEnabled();
+});

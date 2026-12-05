@@ -66,7 +66,7 @@ function campLesson(campaign: Campaign) {
   if (!meals)
     return [
       "5 of 5 · Gather food",
-      `Choose Forage for food on open ground. Bring a meal to the tent on ${camp} for tonight.`,
+      `Choose Forage for food at a mushroom patch. Bring a meal to the tent on ${camp} for tonight.`,
     ];
   return [
     "5 of 5 · Camp is ready",
