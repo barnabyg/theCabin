@@ -74,14 +74,15 @@ export const loadedStepFor = (material: Material) =>
   material === "logs" ? minutes.dragStep : minutes.loadedStep;
 const materialName = (material: string) =>
   material === "wateringCan" ? "watering can" : material === "water" ? "drinking pail" : material;
+export const stocked = (s: Stock) => materials.filter((k) => s[k] > 0);
+export function amountLabel(k: Material, n: number) {
+  if (k === "wateringCan") return `Watering can · ${n} measure${n === 1 ? "" : "s"}`;
+  if (k === "water") return `Drinking pail · ${n} drink${n === 1 ? "" : "s"}`;
+  return `${n} ${k === "logs" && n === 1 ? "log" : k}`;
+}
 export const stockLabel = (s: Stock) =>
-  Object.entries(s)
-    .filter(([, n]) => n > 0)
-    .map(([k, n]) => {
-      if (k === "wateringCan") return `Watering can · ${n} measure${n === 1 ? "" : "s"}`;
-      if (k === "water") return `Drinking pail · ${n} drink${n === 1 ? "" : "s"}`;
-      return `${n} ${k === "logs" && n === 1 ? "log" : k}`;
-    })
+  stocked(s)
+    .map((k) => amountLabel(k, s[k]))
     .join(", ") || "Empty";
 export const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 // The settler walks along x first, then along y.

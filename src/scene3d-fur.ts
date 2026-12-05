@@ -117,6 +117,11 @@ function coat(pose: Pose, close: boolean) {
   return solid(geometryOf([mesh]));
 }
 
+/** A disposable copy for the pack and ground inventory pictures. */
+export function groundHidePicture() {
+  return coat("ground", true).geometry;
+}
+
 // Three reusable pairs of geometries, independent of the number of dropped hides.
 // The distant silhouette keeps its markings without subpixel guard hairs.
 const patterns = new Map<Pose, T.LOD>();
