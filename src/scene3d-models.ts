@@ -1,3 +1,4 @@
+import { wind } from "./scene3d-wind";
 import * as THREE from "three";
 import { previewSettler } from "./preview-settler";
 import { type Cabin, footprint } from "./cabin";
@@ -107,6 +108,7 @@ export const needleMaterial = new THREE.MeshLambertMaterial({
   alphaToCoverage: true,
 });
 needleMaterial.onBeforeCompile = wearLook;
+wind(needleMaterial);
 /** The materials for a model's geometry: its faces, then any foliage cards. */
 export function modelMaterials(
   geometry: THREE.BufferGeometry,

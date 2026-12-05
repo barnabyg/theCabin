@@ -99,3 +99,18 @@ are scene samples. Hardware frame-rate targets still need a device check.
 | ------------- | -------: | -------: | ---------: | --------: |
 | High daylight | 110.8 ms | 116.9 ms |        464 |   294,248 |
 | Medium dusk   |  60.0 ms |  62.3 ms |        241 |   158,347 |
+
+## Woodland movement
+
+With the game running as above, open http://127.0.0.1:43187/ and walk to I9 in a fresh campaign. With system animations enabled, look for a gentle eastward breeze in the canopy and grass. Fell the tree. Chips should scatter at the cut and nearby plants should bend as the crown lands. Limb and buck the fallen tree. Check for a stump and two logs, then reload and check that both persist. Repeat with reduced motion enabled. The harvest should appear immediately and vegetation should stay still.
+
+The vertex shader in src/scene3d-wind.ts shares a travelling gust across vegetation and tracks the latest impact. It uses the existing ambient redraw interval and adds no textures or geometry. The motion affects rendering only. Picking and shadows use resting geometry.
+
+To reproduce the four 1440 × 980 Chromium review frames under test-results, run from the repository root after installation
+
+```powershell
+$env:CABIN_WIND_REVIEW = '1'
+npm.cmd test -- tests/map-effects.spec.ts -g 'woodland motion review'
+```
+
+The capture checks browser errors and records standing, falling, felled and bucked states. It covers the starting daylight view. Dusk, alternate bearings and hardware frame costs still need visual and performance review.

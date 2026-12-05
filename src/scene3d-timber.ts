@@ -1,3 +1,4 @@
+import { wind } from "./scene3d-wind";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Point, Timber } from "./world";
@@ -65,6 +66,9 @@ export function timberModels(
   const rings = endGrain();
   const pineBark = art.bark.clone();
   pineBark.color.setHex(0xb88968);
+  wind(art.bark);
+  wind(pineBark);
+  wind(art.leaves);
   const cache = new Map<string, THREE.Group>();
   const crowns: THREE.Object3D[] = [];
   let leafy = true;
