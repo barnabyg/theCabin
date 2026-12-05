@@ -50,7 +50,7 @@ test("stems rest in the gaps and retain their envelope at distance", () => {
 });
 
 test("the carrier shows each stone or split piece and empties both hands", () => {
-  const rig = settlerRig(false);
+  const rig = settlerRig();
   const visible = () => {
     let count = 0;
     rig.root.traverseVisible((node) => {

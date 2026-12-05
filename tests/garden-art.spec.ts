@@ -61,7 +61,7 @@ test("portion counts fill the basket and pail on the ground and switch the carri
     return m.raw.find((f) => f.color === 0x40727b)?.vertices[0][1];
   };
   expect(level(4)).toBeGreaterThan(level(1) ?? Infinity);
-  const rig = settlerRig(false);
+  const rig = settlerRig();
   const visible = () => {
     const ids: number[] = [];
     rig.root.traverseVisible((node) => {

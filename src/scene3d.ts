@@ -592,6 +592,7 @@ export function startScene3d(
         rainCount: weather.count(),
         shadowSize: renderer.shadowMap.enabled ? light.sun.shadow.mapSize.x : 0,
         pose: world.pose(),
+        figure: world.figure(),
       }),
     },
   });

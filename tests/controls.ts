@@ -46,6 +46,7 @@ export async function reserveOpen(page: Page) {
 // Assertions read DOM state and `window.__cabin3d`, never pixels.
 
 export interface Framing {
+  y?: number;
   x: number;
   z: number;
   yaw: number;

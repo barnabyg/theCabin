@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // figure faces +Z. Match the existing doorway and tool scale (about 3 m per tile).
 // These profiles and the deterministic surface generator are the editable source.
 // The game builds them directly, with no external art or export step.
-const cm = 0.00335;
+export const cm = 0.00335;
 type Point = [number, number, number];
 type Section = [height: number, width: number, depth: number, forward?: number];
 const tau = Math.PI * 2;
@@ -36,7 +36,7 @@ function grain(woven: boolean) {
   return texture;
 }
 
-export function previewSettler() {
+export function settlerParts() {
   const weave = grain(true),
     hide = grain(false);
   function surface(color: number, map: T.Texture | null = hide, roughness = 0.87, metalness = 0) {
@@ -76,11 +76,11 @@ export function previewSettler() {
     batches.get(mat)?.push(g);
   }
   // Batch by finish within each moving joint, including small stitches and curls.
-  function finish() {
+  function finish(origin = 0) {
     const group = new T.Group();
     group.scale.setScalar(cm);
     for (const [mat, parts] of batches) {
-      const mesh = new T.Mesh(mergeGeometries(parts), mat);
+      const mesh = new T.Mesh(mergeGeometries(parts).translate(0, -origin, 0), mat);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.userData.settler = true;
       group.add(mesh);
@@ -89,10 +89,36 @@ export function previewSettler() {
     batches.clear();
     return group;
   }
+  // Both resolutions use the same joint origins and finishes. Only build the
+  // second set when the camera crosses the quality-dependent detail boundary.
+  let distant = false;
+  const switches: (() => void)[] = [];
+  function joint(make: () => T.Group) {
+    const mount = new T.Group();
+    let near: T.Group | undefined, far: T.Group | undefined;
+    function update() {
+      mount.clear();
+      if (distant) {
+        far ??= make();
+        mount.add(far);
+      } else {
+        near ??= make();
+        mount.add(near);
+      }
+    }
+    update();
+    switches.push(update);
+    return mount;
+  }
+  function setDistant(value: boolean) {
+    if (value === distant) return;
+    distant = value;
+    for (const update of switches) update();
+  }
   function oval(mat: T.Material, at: Point, radii: Point, tilt = 0) {
     add(
       mat,
-      new T.SphereGeometry(1, 16, 12)
+      new T.SphereGeometry(1, distant ? 6 : 16, distant ? 4 : 12)
         .scale(...radii)
         .rotateZ(tilt)
         .translate(...at),
@@ -100,7 +126,16 @@ export function previewSettler() {
   }
   function cord(mat: T.Material, r: number, ...points: Point[]) {
     const path = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
-    add(mat, new T.TubeGeometry(path, Math.max(2, points.length * 3), r, 7, false));
+    add(
+      mat,
+      new T.TubeGeometry(
+        path,
+        Math.max(2, points.length * (distant ? 1 : 3)),
+        r,
+        distant ? 3 : 7,
+        false,
+      ),
+    );
   }
   // Loft oval cross sections. Displace the surface for drape, hat curl and facial
   // planes. Duplicate only the rear UV seam, averaging its normals for smooth light.
@@ -110,7 +145,7 @@ export function previewSettler() {
     fold = 0,
     shape?: (p: T.Vector3, a: number) => void,
   ) {
-    const n = 64,
+    const n = distant ? 12 : 64,
       positions: number[] = [],
       uv: number[] = [],
       indices: number[] = [];
@@ -156,22 +191,56 @@ export function previewSettler() {
     add(mat, g);
   }
 
-  function leg() {
+  function thigh() {
     loft(
       breeches,
       [
-        [-57, 5, 5],
+        [-50, 0, 0],
         [-49, 6, 7, 1],
         [-45, 7, 7.5, 1],
         [-43, 6.4, 6.8],
         [-40, 8, 8],
         [-35, 7.6, 8.5],
-        [-17, 9.2, 10],
-        [0, 9.7, 11],
+        [-17, 8.6, 9.4],
+        [-8, 8, 8.7],
+        [0, 7.6, 8],
         [5, 7, 8],
       ],
       0.6,
     );
+    return finish();
+  }
+  function shin() {
+    oval(breeches, [0, -44, 0], [6.5, 7, 7]);
+    loft(
+      leather,
+      [
+        [-81, 0, 0],
+        [-80, 5, 6],
+        [-76, 5.2, 6.6],
+        [-74, 4.8, 6],
+        [-72, 5.8, 6.7],
+        [-70, 5, 6],
+        [-60, 6.3, 7],
+        [-51, 6.9, 7.7],
+        [-48, 7.1, 7.6],
+      ],
+      0.2,
+    );
+    loft(
+      leather,
+      [
+        [-54, 7.6, 8.2],
+        [-49, 7.4, 8],
+        [-47.8, 7.6, 8.3],
+        [-47.6, 6.5, 7.1],
+      ],
+      0.17,
+    );
+    cord(welt, 0.14, [5, -78, 1], [5.3, -69, 0], [6.7, -55, 0]);
+    return finish(-44);
+  }
+  function boot() {
     loft(sole, [
       [-88, 0, 0, 5],
       [-88, 5.6, 14, 5],
@@ -186,12 +255,7 @@ export function previewSettler() {
         [-82, 5.5, 12, 4],
         [-79, 5, 8, 1],
         [-76, 5.2, 6.6],
-        [-74, 4.8, 6],
-        [-72, 5.8, 6.7],
-        [-70, 5, 6],
-        [-60, 6.3, 7],
-        [-51, 6.9, 7.7],
-        [-48, 7.1, 7.6],
+        [-74, 0, 0],
       ],
       0.2,
     );
@@ -199,18 +263,7 @@ export function previewSettler() {
       [-86.7, 5.65, 14, 5],
       [-86.1, 5.65, 14, 5],
     ]);
-    loft(
-      leather,
-      [
-        [-54, 7.6, 8.2],
-        [-49, 7.4, 8],
-        [-47.8, 7.6, 8.3],
-        [-47.6, 6.5, 7.1],
-      ],
-      0.17,
-    );
-    cord(welt, 0.14, [5, -78, 1], [5.3, -69, 0], [6.7, -55, 0]);
-    return finish();
+    return finish(-78);
   }
   function arm(side: number) {
     loft(
@@ -261,9 +314,9 @@ export function previewSettler() {
     loft(
       wool,
       [
-        [-12, 0, 0],
-        [-12, 21, 14],
-        [-9, 21, 14],
+        [-6, 0, 0],
+        [-6, 22, 15],
+        [-4, 22, 15],
         [1, 19, 13],
         [9, 17.8, 12.4],
         [13, 18.5, 13],
@@ -281,14 +334,13 @@ export function previewSettler() {
     loft(
       edging,
       [
-        [-12, 21.3, 14.3],
-        [-11, 21.3, 14.3],
+        [-6, 22.3, 15.3],
+        [-5, 22.3, 15.3],
       ],
       0.45,
     );
-    cord(edging, 0.65, [1, -12, 14.1], [1, 1, 13.3], [1, 17, 12.6], [1, 40, 13.7], [1, 47, 13.4]);
+    cord(edging, 0.65, [1, -6, 15.1], [1, 1, 13.3], [1, 17, 12.6], [1, 40, 13.7], [1, 47, 13.4]);
     for (const [y, z] of [
-      [-6, 14],
       [0, 13.5],
       [17, 13],
       [23, 13.1],
@@ -322,7 +374,8 @@ export function previewSettler() {
           [s * 16, 9, 4],
           [x, 23, 10.5 - i * 0.35],
           [x, 41, 11.7 - i * 0.35],
-          [x, 54, 7],
+          [x, 49, 11.2 - i * 0.27],
+          [x, 54, 9.6 - i * 0.27],
           [x, 57.8, 0],
           [x, 54, -11],
           [x, 47, -18],
@@ -330,7 +383,7 @@ export function previewSettler() {
       }
       for (let i = 0; i < 10; i++) {
         const y = 25 + i * 1.5;
-        const z = 10.1 + (y - 23) * 0.073;
+        const z = 10.36 + (y - 23) * 0.068;
         cord(seam, 0.095, [s * 13.2, y, z], [s * 13.2, y + 0.72, z + 0.05]);
       }
       cord(edging, 0.55, [s * 5, 0, 13.4], [s * 10, 1, 11.8], [s * 16, 3, 7.8]);
@@ -509,7 +562,7 @@ export function previewSettler() {
       curl,
     );
     oval(brass, [9.59, 82, 0], [0.28, 0.82, 0.85]);
-    return finish();
+    return finish(61);
   }
   function pack() {
     // Canvas knapsack with a folded flap, buckled lashings and an iron pot.
@@ -617,5 +670,14 @@ export function previewSettler() {
     bag.add(pot);
     return bag;
   }
-  return { hip: 88 * cm, shoulder: 50 * cm, leg, arm, torso, head, pack };
+  return {
+    thigh: () => joint(thigh),
+    shin: () => joint(shin),
+    boot: () => joint(boot),
+    arm: (side: number) => joint(() => arm(side)),
+    torso: () => joint(torso),
+    head: () => joint(head),
+    pack: () => joint(pack),
+    setDistant,
+  };
 }

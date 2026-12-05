@@ -18,7 +18,7 @@ Both review modes start a disposable First winter. Neither reads, writes nor dis
 4. From the starting plot walk one tile south to N12 and collect the fur. The rack should empty and the pack should contain one fur. Walk north again, then enter the cabin at N10 to see the existing cutaway. Leave to restore the detailed exterior.
 5. Record which views meet the [art direction](art-direction.md), what needs revision and your hardware, browser, resolution and responsiveness. Production conversion awaits explicit owner approval.
 
-Only the sample area demonstrates the proposed artwork. The wider landscape, construction stages, cutaway, inventory, carried items and many effects still use existing art. The preview demonstrates movement with the existing animation system. Production character rigging, seasons and performance tuning have separate tickets.
+Only the sample area demonstrates the proposed artwork. The wider landscape, construction stages, cutaway, inventory, carried items and many effects still use existing art. Both views now share the [production settler and walking rig](settler-review/README.md). Seasons and performance tuning have separate tickets.
 
 ## Sources and repeatable comparisons
 

@@ -1,6 +1,5 @@
-import { startFromSave, cabinRecord, standAt } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
-import { action, fellTree } from "./controls";
+import { action, cabinRecord, pausedClock, standAt, startFromSave, walkTo } from "./controls";
 
 // Surface detail in the 3D view (#76): the ground map, grass tufts, the forest and the
 // settler's poses, read through the scene's test hook rather than pixels.
@@ -24,29 +23,11 @@ const objects = (page: Page) =>
     (window as unknown as { __cabin3d: { objects(): string[] } }).__cabin3d.objects(),
   );
 
-/** Record every pose the settler takes from now on. */
-async function watchPoses(page: Page) {
-  await page.evaluate(() => {
-    const seen = new Set<string>();
-    const hook = (window as unknown as { __cabin3d: { detail(): Detail } }).__cabin3d;
-    const sample = () => {
-      seen.add(hook.detail().pose);
-      requestAnimationFrame(sample);
-    };
-    sample();
-    Object.assign(window, { __poses: seen });
-  });
-  return () => page.evaluate(() => [...(window as unknown as { __poses: Set<string> }).__poses]);
-}
-
-async function walkTo(page: Page, code: string) {
-  await page.getByRole("button", { name: code, exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await action(page, /^Walk here/);
-}
-
 test("the settler walks, swings the axe and carries logs", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await pausedClock(page);
   await page.goto("/");
+  await page.clock.runFor(100);
   await expect(page.locator("canvas.scene-3d")).toBeVisible();
   // Software WebGL, as in headless browsers, gets the lighter level of detail.
   const start = await detail(page);
@@ -55,19 +36,24 @@ test("the settler walks, swings the axe and carries logs", async ({ page }) => {
   expect(start.forest).toBe(520);
   expect(start.broadleaves).toBeGreaterThan(0);
   expect(start.tufts).toBeGreaterThan(200);
-  const poses = await watchPoses(page);
 
   await walkTo(page, "I9");
-  await expect.poll(poses).toContain("walk");
-  await expect.poll(async () => (await detail(page)).pose).toBe("idle");
+  await page.clock.runFor(160);
+  expect((await detail(page)).pose).toBe("walk");
+  await page.clock.runFor(3000);
+  expect((await detail(page)).pose).toBe("idle");
   // The walk wears a path across the tiles it crossed.
   expect((await detail(page)).worn).toBeGreaterThan(2);
 
-  await fellTree(page);
-  await expect.poll(poses).toContain("chop");
-  await expect.poll(async () => (await detail(page)).pose).toBe("idle");
+  await action(page, /^Fell tree/);
+  await page.clock.runFor(160);
+  expect((await detail(page)).pose).toBe("chop");
+  await page.clock.runFor(1200);
+  expect((await detail(page)).pose).toBe("idle");
+  await action(page, /^Limb and buck 2 logs/);
   await action(page, /^Pick up logs/);
-  await expect.poll(async () => (await detail(page)).pose).toBe("drag");
+  await page.clock.runFor(1200);
+  expect((await detail(page)).pose).toBe("drag");
   // The settler still wears the tool pack while dragging a log.
   expect((await objects(page)).filter((o) => o.startsWith("I9 "))).toEqual([
     "I9 settler",
