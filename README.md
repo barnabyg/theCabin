@@ -39,7 +39,7 @@ You can also start the game from the repository root in PowerShell:
 npm.cmd run play
 ```
 
-Open the local address printed by the launcher in a desktop browser. The game opens directly in **First winter**, or resumes your saved winter campaign in the same browser. A new campaign begins on 11 October 1750 with the **Build menu** available on the map. The command installs locked dependencies and starts the local game. Use Ctrl+C to stop.
+Open the local address printed by the launcher in a desktop browser. The game opens directly in **First winter**, or resumes your saved winter campaign in the same browser. A new campaign begins on 11 October 1750 with the **Build menu** available on the map. Both launchers reuse installed dependencies. They run `npm ci` on first use or when the installed packages are missing or differ from the lockfile. To repair damaged package files manually, run `npm.cmd ci`. Use Ctrl+C to stop.
 
 The game uses port 43187 and Playwright uses 43188. Set `CABIN_PORT` or `CABIN_TEST_PORT` before launching to choose a different port. Browser saves belong to the address where you played. To resume a save from the previous default, set `$env:CABIN_PORT = "5173"` and launch the game in the same browser profile.
 

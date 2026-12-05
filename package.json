@@ -7,7 +7,7 @@
     "node": ">=24.13.0"
   },
   "scripts": {
-    "play": "npm ci && npm run dev",
+    "play": "node scripts/ensure-dependencies.mjs && npm run dev",
     "dev": "node scripts/game.mjs --serve",
     "build": "node scripts/game.mjs",
     "format": "biome format .",
@@ -21,6 +21,7 @@
     "src",
     "index.html",
     "scripts/game.mjs",
+    "scripts/ensure-dependencies.mjs",
     "README.md"
   ],
   "devDependencies": {
