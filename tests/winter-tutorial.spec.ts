@@ -11,6 +11,16 @@ import {
 } from "./controls";
 import { day, finishedCabin, finishedPantry, openWinter, rest, setDay } from "./winter-route";
 
+test("the camp lesson shows the deadline and credits meals already stored", async ({ page }) => {
+  await page.goto("/");
+  const planting = page.locator("#tutorial-planting");
+  await expect(planting).toContainText("3 beds yield 24");
+  await rewriteHomestead(page, (home) => finishedPantry(home, "K11", 5));
+  await expect(planting).toContainText("0 of 2 turnip beds planted");
+  await rewriteHomestead(page, (home) => finishedPantry(home, "K11", 21));
+  await expect(planting).toBeHidden();
+});
+
 test("sow early, build while the bed grows and return when it needs attention", async ({
   page,
 }) => {
@@ -20,6 +30,10 @@ test("sow early, build while the bed grows and return when it needs attention", 
   const step = page.locator("#tutorial-step");
   const hint = page.locator("#tutorial-hint");
   await expect(step).toContainText("Buy turnip seed");
+  const planting = page.locator("#tutorial-planting");
+  await expect(planting).toContainText("0 of 3 turnip beds planted");
+  await expect(planting).toContainText("Sow and water by 16 October");
+  await expect(planting).toContainText("Winter takes 21 meals");
   await expect(hint).toContainText("U11");
   await walkTo(page, "U11");
   await action(page, /^Walk to town/);
@@ -37,11 +51,21 @@ test("sow early, build while the bed grows and return when it needs attention", 
   await action(page, /^Fill watering can at stream/);
   await walkTo(page, "L11");
   await action(page, /^Water crop/);
-  await expect(step).toContainText("Reserve a site");
-  await expect(hint).toContainText("3 turnip beds");
+  await expect(step).toContainText("Earn seed money");
+  await expect(planting).toContainText("1 of 3 turnip beds planted. Plant 2 more");
   await expect(hint).toContainText(
     /animal pelt.*trapline.*N12.*once a day.*U11.*Walk to town.*Sell 1 fur/,
   );
+  await rewriteHomestead(page, (home) => {
+    setDay(home, 6);
+    for (const tile of ["M11", "N11"])
+      plotAt(home, tile).site = {
+        kind: "Garden",
+        crop: { variety: "turnip", days: 0, moist: 7, watered: true },
+      };
+  });
+  await expect(planting).toContainText("3 of 3 turnip beds planted");
+  await expect(step).toContainText("Reserve a site");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Cabin");
   await selectTile(page, "Q10");
@@ -75,6 +99,9 @@ test("skip late sowing and count only stored meals and drinking water", async ({
   });
   const step = page.locator("#tutorial-step");
   await expect(step).toContainText("Reserve a site");
+  await expect(page.locator("#tutorial-planting")).toContainText(
+    "16 October sowing deadline has passed",
+  );
   await rewriteHomestead(page, (home) => finishedCabin(home));
   await expect(step).toContainText("Build a pantry");
   await rewriteHomestead(page, (home) => {

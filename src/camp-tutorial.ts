@@ -2,7 +2,7 @@ import type { Campaign } from "./campaign";
 import { clearing, plotTiles } from "./map-grid";
 import { drinkingWaterSource } from "./rations";
 import { element } from "./ui";
-import { winterLesson } from "./winter-tutorial";
+import { plantingPlan, winterLesson } from "./winter-tutorial";
 import { coordinate, distance, type Homestead } from "./world";
 
 function fuelHint(game: Homestead, camp: string) {
@@ -81,7 +81,13 @@ export function renderCampTutorial(campaign: Campaign) {
   const { game } = campaign.market;
   const camping =
     !campaign.campLearned && campaign.season === "Autumn" && !game.cabins.some((c) => c.complete);
-  const [step, hint] = camping ? campLesson(campaign) : winterLesson(campaign);
+  const plan = plantingPlan(campaign);
+  const planting = element("tutorial-planting");
+  planting.hidden = !plan.message;
+  const heading = document.createElement("strong");
+  heading.textContent = plan.heading;
+  planting.replaceChildren(heading, " ", plan.message);
+  const [step, hint] = camping ? campLesson(campaign) : winterLesson(campaign, plan);
   element("tutorial-step").textContent = camping ? `Camp · ${step}` : step;
   element("tutorial-hint").textContent = hint;
 }

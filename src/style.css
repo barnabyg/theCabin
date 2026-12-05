@@ -615,6 +615,9 @@ aside {
 #camp-tutorial summary {
   cursor: pointer;
 }
+#tutorial-planting {
+  margin: 6px 0;
+}
 #tutorial-hint {
   margin: 3px 0 0;
 }
