@@ -209,6 +209,8 @@ Tests run with reduced motion, because software WebGL spends CPU on every animat
 
 ### Graphics quality
 
+See the [Firefox graphics review](docs/graphics-review.md) for matched views, performance measurements and reproduction steps.
+
 From the repository root run `npm.cmd run play` and open http://127.0.0.1:43187/.
 Select a plot, then switch **Graphics** from Medium to High to Ultra. The selected
 plot and game should stay in place. Look for denser grass, finer soil and, during
