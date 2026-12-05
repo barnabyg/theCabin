@@ -67,7 +67,7 @@ test("sow early, build while the bed grows and return when it needs attention", 
       };
   });
   await expect(planting).toContainText("Turnip beds 3/3");
-  await expect(step).toContainText("Reserve a site");
+  await expect(step).toContainText("Cabin · Reserve a site");
   await action(page, /^Build menu/);
   await chooseBuilding(page, "Cabin");
   await selectTile(page, "Q10");
