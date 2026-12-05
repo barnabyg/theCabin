@@ -602,10 +602,13 @@ export function startRiver(
           : 0;
     uniforms.shallow.value.copy(colours.clear.shallow).lerp(colours.grey.shallow, grey);
     uniforms.deep.value.copy(colours.clear.deep).lerp(colours.grey.deep, grey);
-    uniforms.ice.value = winter ? 1 : 0;
-    uniforms.strength.value = winter ? 0.08 : next.weather === "Rain" ? 0.55 : 0.35;
-    frozen = winter;
     const params = lookParams(next);
+    uniforms.ice.value = params.ice;
+    frozen = params.ice === 1;
+    // The separate rock wakes have no depth mask. Keep them off the ice
+    // shelves; the surface shader still shows riffles in the open channel.
+    white.visible = params.ice === 0;
+    uniforms.strength.value = frozen ? 0.08 : next.weather === "Rain" ? 0.55 : 0.35;
     stoneLook.stoneSnow.value = params.snow;
     stoneLook.stoneWet.value = params.wet;
     reedMaterial.color.setHex(reedColours[next.season]);

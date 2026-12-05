@@ -11,15 +11,15 @@ import { previewCabin } from "./preview-cabin";
 import { previewControls } from "./preview-controls";
 import { previewTrapline } from "./preview-trapline";
 import { loadArtwork, usePageModel } from "./scene3d-assets";
-import { modelMaterial } from "./scene3d-common";
 import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
 import { traplineRack } from "./scene3d-fur";
-import { finishedModel, startGhost } from "./scene3d-ghost";
+import { startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
 import { plainLook, type SceneLook, sameLook } from "./scene3d-look";
 import type { TreeDetail } from "./scene3d-models";
+import { startPictures } from "./scene3d-pictures";
 import { CameraRig, type Framing } from "./scene3d-rig";
 import { startRiver } from "./scene3d-river";
 import { buildTerrain } from "./scene3d-terrain";
@@ -592,60 +592,10 @@ export function startScene3d(
         rainCount: weather.count(),
         shadowSize: renderer.shadowMap.enabled ? light.sun.shadow.mapSize.x : 0,
         pose: world.pose(),
+        figure: world.figure(),
       }),
     },
   });
-
-  // --- Building card pictures ------------------------------------------------------------
-  // Each finished building is drawn once into an off-screen target, lit like a clear noon,
-  // and copied into its card.
-  const thumbScene = new THREE.Scene();
-  thumbScene.add(new THREE.HemisphereLight(0xdfeaff, 0x4d5a35, 1.4));
-  const thumbSun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  thumbSun.position.set(-4, 8, 6);
-  thumbScene.add(thumbSun);
-  const thumbCamera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
-  const thumbModel = new THREE.Mesh(undefined, modelMaterial);
-  thumbScene.add(thumbModel);
-  const bounds = new THREE.Sphere();
-  /** Draw a finished building of `kind` into a card's canvas. */
-  function thumbnail(target: HTMLCanvasElement, kind: Homestead["planKind"]) {
-    const brush = target.getContext("2d");
-    const { width, height } = target;
-    if (!brush || !width || !height) return false;
-    const geometry = finishedModel(kind, "south");
-    thumbModel.geometry = geometry;
-    geometry.computeBoundingSphere();
-    bounds.copy(geometry.boundingSphere ?? bounds);
-    // Look down from the south-east, as the default camera does, and fit the model.
-    thumbCamera.aspect = width / height;
-    const fov = THREE.MathUtils.degToRad(thumbCamera.fov) / 2;
-    const fit = Math.min(fov, Math.atan(Math.tan(fov) * thumbCamera.aspect));
-    const away = (bounds.radius / Math.sin(fit)) * 0.92;
-    thumbCamera.position.set(0.45, 0.6, 1).normalize().multiplyScalar(away).add(bounds.center);
-    thumbCamera.lookAt(bounds.center);
-    thumbCamera.updateProjectionMatrix();
-    const output = new THREE.WebGLRenderTarget(width, height);
-    output.texture.colorSpace = THREE.SRGBColorSpace;
-    const clear = renderer.getClearAlpha();
-    renderer.setRenderTarget(output);
-    renderer.setClearAlpha(0);
-    renderer.clear();
-    renderer.render(thumbScene, thumbCamera);
-    const pixels = new Uint8Array(width * height * 4);
-    renderer.readRenderTargetPixels(output, 0, 0, width, height, pixels);
-    renderer.setRenderTarget(null);
-    renderer.setClearAlpha(clear);
-    output.dispose();
-    // WebGL rows run bottom to top.
-    const image = brush.createImageData(width, height);
-    const row = width * 4;
-    for (let y = 0; y < height; y++)
-      image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
-    brush.putImageData(image, 0, 0);
-    invalidate();
-    return true;
-  }
 
   moved();
   return {
@@ -656,7 +606,7 @@ export function startScene3d(
     setPreview,
     /** The hearths' point lights, one per lit hearth, brightening from dusk. */
     hearthLights: effects.hearthLights,
-    thumbnail,
+    ...startPictures(renderer),
     camera: { reveal, reset },
   };
 }

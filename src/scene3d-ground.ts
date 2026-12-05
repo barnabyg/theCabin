@@ -333,10 +333,20 @@ ground=mix(ground,gravel,bank);
 #endif
 float cover = 0.0;
 if (snow > 0.0) {
-  // Thin snow lies in the hollows of the noise first; full snow covers all but paths.
-  cover = smoothstep(-0.05, 0.05, snow * 1.2 - (n1.r * 0.65 + n2.g * 0.35) - worn * 0.2);
-  vec3 snowColor = mix(vec3(0.93, 0.95, 0.97), vec3(0.8, 0.85, 0.9), worn * 0.6 + n2.b * 0.25);
-  ground = mix(ground, snowColor, cover);
+  // Shelter and exposure stay fixed in world space. Wear cuts through
+  // the crust, then a narrow belt of damp soil follows the melting edge.
+  vec2 crustNoise=texture2D(noiseMap,p*vec2(.51,.83)).rg;
+  float drift = .45*n1.r + .30*n2.g + .15*n2.a + .10*crustNoise.r;
+  float exposure = worn*.57 + site.b*.17 + .18*(crustNoise.g-.5);
+  #ifdef WOODLAND
+    exposure += bank*0.23;
+  #endif
+  float depth = snow - drift - exposure;
+  cover = smoothstep(-0.055, 0.045, depth);
+  float slush = smoothstep(-0.17, 0.01, depth);
+  ground *= 1.0 - 0.29*slush;
+  vec3 crust = mix(vec3(.31,.41,.52),vec3(.95,.97,.99),smoothstep(-.03,.64,depth));
+  ground = mix(ground,crust*(.73+.27*crustNoise.r),cover);
 }
 ground *= 1.0 - wet * 0.32 * (1.0 - cover);
 ground = mix(ground, ground * vec3(0.86, 0.94, 1.12), cold);

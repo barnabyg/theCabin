@@ -56,6 +56,9 @@ import {
   type Point,
   packCapacity,
   quantity,
+  amountLabel,
+  type Stock,
+  stocked,
   stockLabel,
   streamBank,
   timberName,
@@ -89,9 +92,28 @@ const scene3d = startScene3d(game, element("terrain"), element("panel-stack"), {
     { text: "TRAPLINE", tile: trapline, furReady: () => !trader.trapChecked },
   ],
 });
+// Keep names and counts as selectable text. Pictures are decorative and shared
+// by the pack, haul summary and ground inventory.
+function illustratedStock(stock: Stock) {
+  const result = document.createDocumentFragment();
+  for (const material of stocked(stock)) {
+    if (result.childNodes.length) result.append(", ");
+    const item = document.createElement("span");
+    item.className = "stock-item";
+    item.append(scene3d.resourcePicture(material), amountLabel(material, stock[material]));
+    result.append(item);
+  }
+  if (!result.childNodes.length) result.append("Empty");
+  return result;
+}
 const mapCamera = scene3d.camera;
 const buildKinds = buildChoices();
-const renderBuildBar = startBuildBar(element("build-bar"), scene3d.thumbnail, chooseBuilding);
+const renderBuildBar = startBuildBar(
+  element("build-bar"),
+  scene3d.thumbnail,
+  scene3d.resourcePicture,
+  chooseBuilding,
+);
 // Choosing a card enters placement for that building; choosing it again leaves.
 function chooseBuilding(kind: PlanKind) {
   if (game.planning && game.planKind === kind) {
@@ -242,7 +264,7 @@ function renderHaul() {
         : `${haul.finished ? "Haul complete" : status} · ${haul.material} → cabin`;
   const load = element("haul-load");
   element("haul-controls").hidden = haul.finished;
-  load.textContent = `Pack · ${stockLabel(game.load)}`;
+  load.replaceChildren("Pack · ", illustratedStock(game.load));
   haulToggle.disabled = game.planning || trader.inTown;
   const noun = clearing ? "clearing" : work ? "work" : "haul";
   setAction(haulToggle, `${haul.paused ? "Resume" : "Pause"} ${noun}`, {
@@ -763,7 +785,11 @@ function render() {
   const timberWork = timberTask(plot);
   if (timberWork && plot.worked)
     paragraph(info, `${timberWork.label} · ${hoursDone(plot.worked, timberWork.total)} worked`);
-  if (quantity(plot.stock)) paragraph(info, `On the ground · ${stockLabel(plot.stock)}`);
+  if (quantity(plot.stock)) {
+    const groundStock = document.createElement("p");
+    groundStock.append("On the ground · ", illustratedStock(plot.stock));
+    info.append(groundStock);
+  }
   const steps = distance(game.position, p);
   paragraph(
     info,
@@ -827,8 +853,10 @@ function render() {
       }
   }
   if (!game.planning && (!haul || haul.finished || haul.paused)) workOrderOffers(actions, p);
-  element("load").textContent =
-    `${stockLabel(game.load)} (${quantity(game.load)}/${packCapacity(game.load)})`;
+  element("load").replaceChildren(
+    illustratedStock(game.load),
+    ` (${quantity(game.load)}/${packCapacity(game.load)})`,
+  );
   renderClock();
   renderCampaign(
     campaign,

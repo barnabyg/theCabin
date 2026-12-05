@@ -1,4 +1,4 @@
-import type { Campaign } from "./campaign";
+import { type Campaign, coldSpellDay, finalDay, winterDay } from "./campaign";
 import type { NightSeason } from "./night";
 
 /**
@@ -8,16 +8,30 @@ import type { NightSeason } from "./night";
 export interface SceneLook {
   season: NightSeason | "None";
   weather: "Clear" | "Rain" | "Cold spell";
+  /** Fractions derived from the saved date. Standalone seasonal views use representative defaults. */
+  leafFall?: number;
+  melt?: number;
 }
 export const plainLook: SceneLook = { season: "None", weather: "Clear" };
 
 /** The campaign day's look: its season and weather, as the night panel reports them. */
 export function lookOf(campaign?: Campaign): SceneLook {
   if (!campaign) return plainLook;
-  return { season: campaign.season, weather: campaign.weatherTonight ?? "Clear" };
+  const day = campaign.market.spring.day;
+  // The campaign ends on thaw morning. Start opening the channel after the
+  // last cold spell so successive mornings expose more water and worn earth.
+  return {
+    season: campaign.season,
+    weather: campaign.weatherTonight ?? "Clear",
+    leafFall: Math.min(1, (day - 1) / (winterDay - 1)),
+    melt: Math.min(1, Math.max(0, (day - coldSpellDay) / (finalDay + 1 - coldSpellDay))),
+  };
 }
 export const sameLook = (a: SceneLook, b: SceneLook) =>
-  a.season === b.season && a.weather === b.weather;
+  a.season === b.season &&
+  a.weather === b.weather &&
+  a.leafFall === b.leafFall &&
+  a.melt === b.melt;
 
 /** Colours and amounts the 3D modules dress themselves with, derived from a look. */
 export interface LookParams {
@@ -31,6 +45,10 @@ export interface LookParams {
   speckAmount: number;
   /** Snow cover from 0 (none) to 1 (all but steep faces). */
   snow: number;
+  /** Fraction of winter ice remaining, before local current and bank exposure. */
+  ice: number;
+  /** Fraction of leaf sprays or distant crowns still attached. */
+  canopy: number;
   /** Rain or meltwater darkening the ground and objects, from 0 to 1. */
   wet: number;
   /** Leaves on the broadleaf trees of the forest, or null when they are bare. */
@@ -58,6 +76,8 @@ const summer: SeasonParams = {
   speck: 0xe6c24a,
   speckAmount: 0.35,
   snow: 0,
+  ice: 0,
+  canopy: 1,
   wet: 0,
   leaves: 0x4c7a30,
   tuft: 0x7d9840,
@@ -130,6 +150,8 @@ const seasons: Record<SceneLook["season"], SeasonParams> = {
     dry: 0x8f8a6a,
     speckAmount: 0,
     snow: 1,
+    ice: 1,
+    canopy: 0,
     leaves: null,
     tuft: 0x9c9670,
     tuftHeight: 0,
@@ -147,6 +169,8 @@ const seasons: Record<SceneLook["season"], SeasonParams> = {
     dry: 0x857a52,
     speckAmount: 0,
     snow: 0.45,
+    ice: 0.22,
+    canopy: 0,
     wet: 0.4,
     leaves: null,
     tuft: 0x8a8a5a,
@@ -162,6 +186,21 @@ const seasons: Record<SceneLook["season"], SeasonParams> = {
 
 export function lookParams(look: SceneLook): LookParams {
   const params: LookParams = { ...seasons[look.season], cold: 0, rain: false };
+  if (look.season === "Autumn") {
+    const fall = look.leafFall ?? 0;
+    params.canopy = 1 - fall * fall;
+    params.leaves = fall < 0.45 ? 0xd2862a : fall < 0.75 ? 0xb66126 : 0x855032;
+    params.dryness += 0.26 * fall;
+    params.tuftHeight -= 0.5 * fall;
+  }
+  if (look.season === "Winter" && look.melt) {
+    const melt = look.melt;
+    params.snow += melt * (seasons.Thaw.snow - params.snow);
+    params.ice += melt * (seasons.Thaw.ice - params.ice);
+    params.wet = melt * seasons.Thaw.wet;
+    params.tuftHeight = melt * seasons.Thaw.tuftHeight;
+    params.hills = melt < 0.5 ? 0xc3cdd0 : 0xabb6ac;
+  }
   if (look.weather === "Rain")
     Object.assign(params, {
       rain: true,

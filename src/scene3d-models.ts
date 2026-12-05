@@ -4,13 +4,15 @@ import { cabinPlace, pileSpot } from "./cabin-layout";
 import { laidLogs } from "./log-layout";
 import { Mesh, type Vertex } from "./mesh";
 import { sitePlan } from "./outbuilding";
-import { previewSettler } from "./preview-settler";
 import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
 import { carriedPelts } from "./scene3d-fur";
 import { basket, gardenBed, supplies, vessel } from "./scene3d-garden";
 import { hoist, lining, provisions, rack } from "./scene3d-shelters";
+import { snowNoise } from "./scene3d-snow";
 import { wind } from "./scene3d-wind";
+import { cm, settlerParts } from "./settler";
+import { hipHeight, walkingLegs } from "./settler-walk";
 import type { Plot } from "./world";
 import { CAPACITY, pailDrinks } from "./world";
 
@@ -86,16 +88,22 @@ vSnowAt = (modelMatrix * snowAt).xyz;`,
       `#include <common>
 varying vec3 vSnowAt;
 varying float vShedSnow;
-uniform float modelSnow, modelWet, modelCold;`,
+uniform float modelSnow, modelWet, modelCold;
+${snowNoise}`,
     )
     .replace(
       "#include <normal_fragment_maps>",
       `#include <normal_fragment_maps>
 if (modelSnow > 0.0) {
   float facing = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
-  float grain = fract(sin(dot(floor(vSnowAt.xz * 18.0 + vSnowAt.y * 7.0), vec2(12.9898, 78.233))) * 43758.5453);
-  float cover = smoothstep(0.25, 0.6, facing * modelSnow + (grain - 0.5) * 0.25 - (1.0 - modelSnow) * 0.4);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.96), cover * (1.0 - vShedSnow));
+  // The same sheltered patches hold snow as the roof thaws. Fine crust
+  // breaks their edges without the old square grid on close roof views.
+  vec2 driftUV = vSnowAt.xz + vec2(.34, -.26) * vSnowAt.y;
+  float drift = .72 * snowDrift(driftUV * 3.7) + .28 * snowDrift(driftUV * 22.0);
+  float depth = modelSnow + .55 * (facing - 1.0) - 1.13 * drift;
+  float cover = smoothstep(.03, .16, depth) * smoothstep(.18, .55, facing);
+  vec3 crust = mix(vec3(.35, .46, .57), vec3(.92, .95, .97), smoothstep(.06, .48, depth));
+  diffuseColor.rgb = mix(diffuseColor.rgb, crust, cover * (1.0 - vShedSnow));
 }
 diffuseColor.rgb *= 1.0 - modelWet * 0.28;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.88, 0.95, 1.1), modelCold);`,
@@ -1721,55 +1729,6 @@ function cabinInterior(
 // --- The settler -------------------------------------------------------------------------------
 export type Pose = "idle" | "walk" | "carry" | "drag" | "chop" | "lift";
 
-/** Canvas pack with leather lashings, three long-handled tools and an iron cooking pot. */
-function toolPack3d(m: Mesh) {
-  m.box(0xa98150, -0.104, -0.07, 0, 0.208, 0.14, 0.19);
-  m.box(0xcaa673, -0.113, -0.083, 0.15, 0.226, 0.16, 0.06);
-  for (const x of [-0.076, 0.052]) m.box(0x503724, x, -0.086, 0.006, 0.024, 0.166, 0.208);
-  // Brass strap buckles and a stitched flap on the everyday canvas pack.
-  for (const x of [-0.064, 0.064]) {
-    for (const side of [-1, 1]) {
-      m.box(0xb28c53, x + side * 0.014 - 0.002, -0.091, 0.108, 0.004, 0.006, 0.034);
-      m.box(0xb28c53, x - 0.016, -0.091, 0.123 + side * 0.015, 0.032, 0.006, 0.004);
-    }
-    m.box(0xa57d47, x - 0.002, -0.093, 0.114, 0.004, 0.004, 0.025);
-  }
-  for (let i = 0; i < 15; i++)
-    m.box(0xe0c08e, -0.102 + i * 0.014, -0.084, 0.156, 0.008, 0.002, 0.002);
-  const wood = 0xa46f40,
-    iron = 0x626a70;
-  // The axe and pick heads stand above the pack. The spade rides blade up.
-  for (const [x, z, height] of [
-    [-0.09, 0.045, 0.32],
-    [0.065, 0.046, 0.35],
-    [0, -0.04, 0.27],
-  ])
-    m.round(wood, x, z, 0.02, 0.009, 0.01, height, 6);
-  m.box(iron, -0.145, 0.029, 0.29, 0.067, 0.032, 0.044);
-  m.box(0xb8baba, -0.154, 0.027, 0.28, 0.018, 0.036, 0.061);
-  m.face(iron, [
-    [-0.007, 0.338, 0.046],
-    [0.058, 0.374, 0.046],
-    [0.1, 0.37, 0.046],
-    [0.158, 0.34, 0.046],
-    [0.081, 0.356, 0.046],
-    [0.047, 0.355, 0.046],
-  ]);
-  m.face(0x8f989a, [
-    [-0.031, 0.269, -0.04],
-    [0.031, 0.269, -0.04],
-    [0.032, 0.312, -0.04],
-    [0, 0.337, -0.04],
-    [-0.032, 0.312, -0.04],
-  ]);
-  // A bright rim, dark interior and bail keep the pot readable at map scale.
-  m.round(0x475358, 0.13, -0.035, 0.045, 0.047, 0.065, 0.082, 10);
-  m.round(0xc4c7bf, 0.13, -0.035, 0.127, 0.068, 0.068, 0.009, 10);
-  m.round(0x313b3e, 0.13, -0.035, 0.136, 0.056, 0.056, 0.001, 10);
-  for (const x of [0.068, 0.184]) m.box(iron, x, -0.04, 0.12, 0.01, 0.01, 0.069);
-  m.box(iron, 0.068, -0.04, 0.181, 0.126, 0.01, 0.01);
-}
-
 /**
  * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
  * the figure can walk, carry a load, drag a log and swing an axe. Faces +z.
@@ -1778,8 +1737,8 @@ const figureMaterial = new THREE.MeshLambertMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
 });
-export function settlerRig(detailedFigure: boolean) {
-  const preview = detailedFigure ? previewSettler() : undefined;
+export function settlerRig() {
+  const parts = settlerParts();
   const part = (build: (mesh: Mesh) => void) => {
     const mesh = new Mesh();
     build(mesh);
@@ -1791,67 +1750,21 @@ export function settlerRig(detailedFigure: boolean) {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const hipY = preview?.hip ?? 0.16;
-  const legs = [-0.042, 0.042].map((dx) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(preview ? Math.sign(dx) * 0.033 : dx, hipY, 0);
-    pivot.add(
-      preview?.leg() ??
-        part((m) => {
-          m.box(0x4a4236, -0.032, -0.032, -hipY + 0.035, 0.064, 0.064, hipY - 0.035);
-          m.box(0x2e261e, -0.036, -0.04, -hipY, 0.072, 0.1, 0.045);
-        }),
-    );
-    body.add(pivot);
-    return pivot;
-  });
+  const walk = walkingLegs(parts, body);
   const torso = new THREE.Group();
-  torso.position.y = hipY;
+  torso.position.y = hipHeight;
   body.add(torso);
-  const toolPack = preview?.pack() ?? part(toolPack3d);
+  const toolPack = parts.pack();
   toolPack.name = "worn tool pack";
-  toolPack.position.set(0, preview ? 0.043 : 0.025, preview ? -0.072 : -0.145);
-  torso.add(toolPack);
-  torso.add(
-    preview?.torso() ??
-      part((m) => {
-        m.round(0xb35232, 0, 0, 0, 0.1, 0.115, 0.2, 8);
-        m.round(0x3b3027, 0, 0, 0.0, 0.103, 0.104, 0.03, 8);
-        m.box(0x5b4a38, -0.07, 0.085, 0.04, 0.02, 0.015, 0.16);
-        m.box(0x5b4a38, 0.05, 0.085, 0.04, 0.02, 0.015, 0.16);
-        m.box(0xc59c5e, -0.019, 0.095, 0.005, 0.038, 0.013, 0.022);
-        m.round(0x536e68, 0, 0, 0.181, 0.116, 0.071, 0.034, 8);
-        m.face(0x607e75, [
-          [-0.058, 0.194, 0.096],
-          [0.045, 0.194, 0.103],
-          [0.016, 0.123, 0.116],
-        ]);
-        m.round(0xd6a36f, 0, 0, 0.2, 0.05, 0.045, 0.035, 7);
-      }),
-  );
-  const head =
-    preview?.head() ??
-    part((m) => {
-      m.round(0xe0ae7c, 0, 0, 0.235, 0.075, 0.07, 0.1, 8);
-      m.round(0x6b4a2e, 0, 0.012, 0.225, 0.07, 0.066, 0.04, 8);
-      for (const dx of [-0.025, 0.025]) m.box(0x2a2018, dx - 0.007, 0.066, 0.3, 0.014, 0.01, 0.012);
-      m.round(0xd09a68, 0, 0.066, 0.269, 0.016, 0.01, 0.028, 6);
-      m.round(0x684e34, 0, 0, 0.32, 0.15, 0.15, 0.018, 12);
-      m.round(0x7d5e3c, 0, 0, 0.338, 0.085, 0.07, 0.07, 10);
-      m.round(0x3f3025, 0, 0, 0.338, 0.086, 0.084, 0.015, 10);
-    });
-  torso.add(head);
+  toolPack.position.set(0, 0.043, -0.072);
+  const head = parts.head();
+  head.name = "head";
+  head.position.y = 61 * cm;
+  torso.add(toolPack, parts.torso(), head);
   const arms = [-1, 1].map((side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(side * (preview ? 0.066 : 0.125), preview?.shoulder ?? 0.18, 0);
-    pivot.add(
-      preview?.arm(side) ??
-        part((m) => {
-          m.box(0xa84a2c, -0.025, -0.025, -0.15, 0.05, 0.05, 0.155);
-          m.box(0xc38155, -0.029, -0.029, -0.148, 0.058, 0.058, 0.032);
-          m.round(0xe0ae7c, 0, 0, -0.19, 0.026, 0.03, 0.04, 6);
-        }),
-    );
+    pivot.position.set(side * 0.066, 50 * cm, 0);
+    pivot.add(parts.arm(side));
     torso.add(pivot);
     return pivot;
   });
@@ -1865,14 +1778,14 @@ export function settlerRig(detailedFigure: boolean) {
       [0, -0.27, -0.01],
     ]);
   });
-  axe.position.set(0, preview ? -0.194 : -0.16, 0.02);
+  axe.position.set(0, -0.194, 0.02);
   axe.rotation.x = -Math.PI / 2;
   arms[1].add(axe);
   // A log is a 5-6 m stem section, about three times the settler's height. Both hands hold its
   // near end behind the hips and the far end trails on the ground.
   const dragLength = 1.05,
     dragRadius = 0.035,
-    handHeight = preview ? 0.298 : 0.19;
+    handHeight = 0.298;
   const dragged = part((m) =>
     log3d(m, 0, -dragLength, -dragRadius, dragLength, dragRadius, false, 3),
   );
@@ -1907,33 +1820,32 @@ export function settlerRig(detailedFigure: boolean) {
   };
   for (const item of Object.values(carried)) {
     item.visible = false;
-    if (preview && item !== dragged) item.position.y -= 0.044;
+    if (item !== dragged) item.position.y -= 0.044;
     // The dragged log hangs from the hands but rests on the ground, so the body, not the
     // leaning torso, holds it.
     (item === dragged ? body : torso).add(item);
   }
-  let phase = 0;
-  /** Set the joints for a pose. `t` runs through a timed pose; `stride` is the walk's swing. */
-  function pose(name: Pose, t: number, stride: number, distance: number) {
-    phase += distance * 22;
-    const swing = Math.sin(phase) * stride;
-    body.position.y = Math.abs(Math.cos(phase)) * 0.012 * stride;
-    legs[0].rotation.x = swing * 0.7;
-    legs[1].rotation.x = -swing * 0.7;
-    arms[0].rotation.set(-swing * 0.6, 0, -0.08);
-    arms[1].rotation.set(swing * 0.6, 0, 0.08);
-    torso.rotation.x = 0;
-    body.position.z = 0;
+  /** Work progress, walk weight, distance travelled and optional idle clock. */
+  function pose(name: Pose, t: number, stride: number, distance: number, seconds = 0) {
+    const bend = name === "lift" ? Math.sin(Math.min(1, t) * Math.PI) : 0;
+    const swing = walk(distance, stride, bend);
+    const idle = name === "idle" ? seconds : 0;
+    const breath = Math.sin(idle * 1.65);
+    arms[0].rotation.set(swing * 0.44 - 0.02 * breath, 0, -0.08);
+    arms[1].rotation.set(-swing * 0.44 - 0.02 * breath, 0, 0.08);
+    torso.rotation.set(0.014 * breath, -0.075 * swing, 0.012 * Math.sin(idle * 0.83));
+    head.rotation.set(-0.022 * breath, 0.12 * Math.sin(idle * 0.65) + 0.06 * swing, 0);
     axe.visible = false;
     if (name === "carry") {
-      const reach = preview ? -0.72 : -1.15;
-      const grip = preview ? 0.09 : 0.25;
+      const reach = -0.72;
+      const grip = 0.09;
       arms[0].rotation.set(reach, 0, grip);
       arms[1].rotation.set(reach, 0, -grip);
     } else if (name === "drag") {
       // Lean into the haul with both hands gripping the log's end behind the hips.
       torso.rotation.x = 0.2;
-      const grip = preview ? 0.22 : -0.15;
+      dragged.rotation.x = -Math.asin((handHeight + body.position.y - dragRadius) / dragLength);
+      const grip = 0.22;
       arms[0].rotation.set(0.55, 0, grip);
       arms[1].rotation.set(0.55, 0, -grip);
     } else if (name === "chop") {
@@ -1946,10 +1858,7 @@ export function settlerRig(detailedFigure: boolean) {
       arms[1].rotation.set(arm, 0, -0.3);
       torso.rotation.x = 0.35 - raise * 0.45;
     } else if (name === "lift") {
-      const bend = Math.sin(Math.min(1, t) * Math.PI);
       torso.rotation.x = bend * 0.7;
-      body.position.y = -bend * 0.04;
-      legs[0].rotation.x = legs[1].rotation.x = -bend * 0.35;
       arms[0].rotation.set(-bend * 0.9, 0, -0.1);
       arms[1].rotation.set(-bend * 0.9, 0, 0.1);
     }
@@ -1966,5 +1875,6 @@ export function settlerRig(detailedFigure: boolean) {
     firewood.position.z = count > 1 ? -0.03 : 0;
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;
   }
-  return { root, pose, carry };
+  pose("idle", 0, 0, 0);
+  return { root, pose, carry, setDistant: parts.setDistant };
 }

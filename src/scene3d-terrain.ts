@@ -1,12 +1,12 @@
-import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
+import { forestDepth } from "./map-grid";
 import { geometryOf, plane, seeded } from "./scene3d-common";
+import type { DistanceDetail } from "./scene3d-distance";
+import { foliageAtlas } from "./scene3d-foliage";
 import { startGround } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
-import { foliageAtlas } from "./scene3d-foliage";
 import { broadleaf, detailMaterial, modelMaterials, pine3d } from "./scene3d-models";
 import { riverGround } from "./scene3d-river";
-import { forestDepth } from "./map-grid";
 import { COLS, LAND_ROWS } from "./world";
 
 // The ground, hills and the forest around the clearing.
@@ -119,7 +119,10 @@ export function buildTerrain(
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
     if (far) distance.split(scene, mesh, far, modelMaterials(far));
-    if (crown) crowns.push(mesh);
+    if (crown) {
+      mesh.computeBoundingSphere();
+      crowns.push(mesh);
+    }
   }
 
   /** Dress the ground, hills and broadleaf crowns for the season and weather. */
@@ -127,7 +130,12 @@ export function buildTerrain(
     const params = lookParams(look);
     ground.setLook(params);
     hillMaterial.color.setHex(params.hills);
-    for (const crown of crowns) crown.visible = params.leaves !== null;
+    // Instance order follows seeded forest placement, so individual trees
+    // lose their crowns on different dates and return identically on reload.
+    for (const crown of crowns) {
+      crown.count = Math.round(crown.instanceMatrix.count * params.canopy);
+      crown.visible = crown.count > 0;
+    }
     if (params.leaves !== null) {
       leafMaterial.color.setHex(params.leaves);
       leafCardMaterial.color.setHex(params.leaves);
@@ -139,7 +147,8 @@ export function buildTerrain(
     look: () => ({
       ...ground.look(),
       hills: `#${hillMaterial.color.getHexString()}`,
-      leaves: crowns[0]?.visible ? `#${leafMaterial.color.getHexString()}` : null,
+      crowns: crowns.reduce((n, c) => n + c.count, 0),
+      leaves: crowns.some((c) => c.visible) ? `#${leafMaterial.color.getHexString()}` : null,
     }),
     ground,
     detail: () => ({

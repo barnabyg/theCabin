@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { seeded } from "./scene3d-common";
+import { snowNoise } from "./scene3d-snow";
 
 // The river's water surface: a small shader over a flat sheet. Layers of a procedural normal
 // map make the ripples, stretched and carried downstream faster mid-channel than at the
@@ -26,6 +27,24 @@ function rippleTexture() {
       height[y * size + x] = h;
     }
   const at = (x: number, y: number) => height[((y + size) % size) * size + ((x + size) % size)];
+  // Store hairline fractures in the spare alpha channel. The gap between
+  // the nearest two seeds vanishes at a plate boundary. Wrap the distances
+  // so the lines meet seamlessly at the edges of the texture.
+  const seeds = Array.from({ length: 19 }, () => [random(), random()]);
+  function fracture(u: number, v: number) {
+    let first = Infinity,
+      second = Infinity;
+    for (const [x, y] of seeds) {
+      const dx = u - x - Math.round(u - x),
+        dy = v - y - Math.round(v - y);
+      const d = dx * dx + dy * dy;
+      if (d < first) {
+        second = first;
+        first = d;
+      } else if (d < second) second = d;
+    }
+    return Math.max(0, 1 - 80 * (Math.sqrt(second) - Math.sqrt(first)));
+  }
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
@@ -36,7 +55,7 @@ function rippleTexture() {
       data[i] = (n.x * 0.5 + 0.5) * 255;
       data[i + 1] = (n.y * 0.5 + 0.5) * 255;
       data[i + 2] = (n.z * 0.5 + 0.5) * 255;
-      data[i + 3] = 255;
+      data[i + 3] = Math.round(255 * fracture(x / size, y / size));
     }
   const texture = new THREE.DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -66,6 +85,7 @@ void main() {
 `;
 
 const fragmentShader = /* glsl */ `
+${snowNoise}
 uniform sampler2D ripples;
 uniform float time;
 uniform float strength;
@@ -110,6 +130,23 @@ void main() {
   vec2 c=vec2(0.0);
   if(reflectWoodland)c=texture2D(ripples,p*1.7-vec2(time*0.3*speed,time*0.04)).xy*2.0-1.0;
   vec2 n = (a * vec2(1.4, 0.8) + b * 0.55 + c * 0.6 * (1.0 - smoothstep(3.0, 18.0, dist))) * s;
+  // Fast water breaks through first. Static bands follow the actual
+  // bends and shallows, leaving ragged shelves attached to the banks.
+  float sheet = 0.0, frost = 0.0, seam = 0.0;
+  if (ice > 0.0) {
+    vec2 ridges = texture2D(ripples, p * vec2(.21, .33)).xy;
+    float driftIce = snowDrift(p * 1.7);
+    frost = .62 * driftIce + .38 * snowDrift(p * 18.0);
+    float exposure = .60 * speed + .20 * smoothstep(.04, .57, vDepth)
+                   + .14 * ridges.y + .06 * frost;
+    sheet = smoothstep(-.024, .024, ice - exposure + .025);
+    // Interrupt the faults under drifts. Mip filtering softens narrow lines
+    // at clearing distance without adding geometry or a texture binding.
+    vec2 faults = p * vec2(.18, .24) + .012 * ridges + .023 * driftIce;
+    seam = texture2D(ripples, faults).a;
+    seam *= .62 * smoothstep(.40, .68, ridges.y) * (1.0 - smoothstep(5., 21., dist));
+    n = mix(n, (ridges - .5) * .085, sheet);
+  }
   vec3 N = normalize(vec3(n.x, 1.0, n.y));
   float cosi = clamp(dot(N, V), 0.0, 1.0);
   float fresnel = 0.02 + 0.98 * pow(1.0 - cosi, 5.0);
@@ -132,20 +169,19 @@ void main() {
   // shallow, as over a riffle.
   float streak = smoothstep(0.25, 0.75, mix(a0.x, a1.x, w) * 0.5 + 0.5 + b.y * 0.2);
   float rough = streak * speed * speed * (0.35 + 0.65 * (1.0 - smoothstep(0.15, 0.5, vDepth)));
-  body = mix(body, vec3(0.78, 0.84, 0.84) * light, rough * 0.2 * (1.0 - ice) / (1.0 + dist * 0.02));
+  body = mix(body, vec3(0.78, 0.84, 0.84) * light, rough * 0.2 * (1.0 - sheet) / (1.0 + dist * 0.02));
   // Frozen: a pale, milky sheet with frost in the hollows.
-  if (ice > 0.0) {
-    float frost = texture2D(ripples, p * 0.9).x;
-    float crack = texture2D(ripples, p * vec2(0.21, 0.33)).y;
-    vec3 iceBody = mix(vec3(0.55, 0.66, 0.73), vec3(0.8, 0.86, 0.9), frost);
-    // Darker clear ice over the deep line, snow drifted towards the banks.
-    iceBody = mix(iceBody, vec3(0.42, 0.55, 0.63), deepness * 0.6 * smoothstep(0.42, 0.6, crack));
-    iceBody = mix(iceBody, vec3(0.9, 0.93, 0.96), (1.0 - deepness) * 0.3);
-    body = mix(body, iceBody * light * lit, ice);
+  if (sheet > 0.0) {
+    vec3 iceBody = mix(vec3(.065, .145, .20), vec3(.36, .52, .61), frost);
+    float bankSnow = smoothstep(.34, .72, ice * .30 + frost * .56 - deepness * .39);
+    iceBody = mix(iceBody, vec3(.81, .87, .92), max(bankSnow, seam));
+    // Ice picks up the same blue skylight as snow at dusk.
+    vec3 iceLight = mix(vec3(.20, .31, .51), vec3(1.), smoothstep(.5, 1., light));
+    body = mix(body, iceBody * iceLight * light * lit, sheet);
   }
-  vec3 color = mix(body, reflected, fresnel * (1.0 - 0.5 * ice));
-  float glint = pow(max(dot(R, sunDir), 0.0), mix(500.0, 40.0, ice));
-  color += sunColor * glint * mix(5.0, 0.5, ice);
+  vec3 color = mix(body, reflected, fresnel * (1.0 - 0.5 * sheet));
+  float glint = pow(max(dot(R, sunDir), 0.0), mix(500.0, 40.0, sheet));
+  color += sunColor * glint * mix(5.0, 0.5, sheet);
   // Clear in the shallows so the bed shows, near-opaque over the deep middle.
   // Longer sight lines through water absorb more light. Small changes in
   // apparent depth travel with the current and break up the shallow bars.
@@ -158,16 +194,16 @@ void main() {
   float lap = smoothstep(0.0, 0.008, vDepth) * (1.0 - smoothstep(0.02, 0.06, vDepth));
   // Sampled only along the edge, with gradients taken outside the branch.
   vec2 px = dFdx(p), py = dFdy(p);
-  if (lap > 0.0 && ice < 1.0) {
+  if (lap > 0.0 && sheet < 1.0) {
     vec2 s1 = vec2(1.7, 3.1), s2 = vec2(2.9, 2.3);
     float f1 = textureGrad(ripples, p * s1 - vec2(time * 0.09, 0.0), px * s1, py * s1).x;
     float f2 = textureGrad(ripples, p * s2 - vec2(time * 0.05, time * 0.03), px * s2, py * s2).y;
     float broken = smoothstep(0.3, 0.5, f1 * f2);
-    float foam = lap * broken * (1.0 - ice);
+    float foam = lap * broken * (1.0 - sheet);
     color = mix(color, vec3(0.9, 0.92, 0.9) * light, foam * 0.7);
     alpha = max(alpha, foam * 0.6);
   }
-  alpha = mix(alpha, 0.95 * smoothstep(0.0, 0.03, vDepth), ice);
+  alpha = mix(alpha, 0.95 * smoothstep(0.0, 0.03, vDepth), sheet);
   gl_FragColor = vec4(color, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

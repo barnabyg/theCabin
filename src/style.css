@@ -674,7 +674,28 @@ aside {
   width: 100%;
   height: 64px;
   border-radius: 4px;
-  background: linear-gradient(180deg, #a9b98c, #7f9363);
+  background: radial-gradient(ellipse at 50% 40%, #f5ebcb, #b6ad89);
+  box-shadow: inset 0 1px 4px #382f2340;
+}
+.stock-item {
+  white-space: nowrap;
+}
+.resource-picture {
+  width: 29px;
+  height: 29px;
+  margin-right: 4px;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 1px #42331c45);
+}
+.recipe-time {
+  white-space: nowrap;
+}
+.build-card .resource-picture {
+  width: 18px;
+  height: 18px;
+  margin-right: 2px;
+  border-radius: 3px;
+  background: #eee4c5;
 }
 .build-card strong {
   font-size: 14px;
@@ -806,6 +827,11 @@ aside {
     position: fixed;
     top: auto;
     bottom: var(--gap);
+  }
+  /* Keep the temporary status message off the last row of building cards. */
+  main:has(.build-bar:not([hidden])) .toast {
+    top: var(--gap);
+    bottom: auto;
   }
 }
 #night p {

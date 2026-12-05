@@ -1,11 +1,11 @@
-import { pelt } from "./scene3d-fur";
-import type { timberModels } from "./scene3d-timber";
-import type { DistanceDetail } from "./scene3d-distance";
-import { plotTiles } from "./map-grid";
-import { stackedLogs } from "./log-layout";
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
+import { stackedLogs } from "./log-layout";
+import { plotTiles } from "./map-grid";
+import { Mesh } from "./mesh";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
+import type { DistanceDetail } from "./scene3d-distance";
+import { pelt } from "./scene3d-fur";
 import { blobTexture } from "./scene3d-ground";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import {
@@ -14,18 +14,18 @@ import {
   cabinPiles3d,
   campfire3d,
   detailed,
+  log3d,
+  logPile3d,
   modelLook,
   type Pose,
   pine3d,
   plotModel3d,
   rock3d,
   settlerRig,
-  logPile3d,
-  log3d,
 } from "./scene3d-models";
-import { Mesh } from "./mesh";
-import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 import { tent3d } from "./scene3d-shelters";
+import type { timberModels } from "./scene3d-timber";
+import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
 
 // Stack up to six billets, with upper tiers resting in the grooves of the tier below.
 function stackLogs(
@@ -305,7 +305,9 @@ export function startWorld3d(
   const figure = new THREE.Group();
   // Face into the clearing so the starting view shows the pack and its hanging pot.
   figure.rotation.y = faceCamera ? 0.12 : -Math.PI * 0.75;
-  const rig = settlerRig(!!sampleExterior);
+  const rig = settlerRig();
+  distanceDetail.track(figure.position, rig.setDistant);
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   figure.add(rig.root);
   const footShadow = new THREE.Mesh(
     new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2),
@@ -349,6 +351,7 @@ export function startWorld3d(
   let pose: Pose = "idle";
   const figureGoal = new THREE.Vector3();
   let placed = false;
+  let stride = 0;
 
   const storage = groundMark(0, 0, 1, 1, marks.storageFill, marks.storageEdge, 0.07, 0.011);
   const selected = groundMark(0, 0, 1, 1, undefined, marks.selected, 0.05, 0.016);
@@ -409,18 +412,29 @@ export function startWorld3d(
     const item = carriedItem(),
       carrying = !!item,
       dragging = item === "logs";
+    if (reduced.matches) work = undefined;
     if (gap >= 0.005) {
       const dx = figureGoal.x - figure.position.x,
         dz = figureGoal.z - figure.position.z;
-      if (Math.abs(dx) + Math.abs(dz) > 0.01) figure.rotation.y = Math.atan2(dx, dz);
-      const before = figure.position.clone();
-      // A steady walking pace, easing in over the last few steps.
-      const step = Math.min(gap, Math.max(dt * 2.4, gap * Math.min(1, dt * 6)));
-      figure.position.addScaledVector(figureGoal.clone().sub(before).normalize(), step);
-      pose = dragging ? "drag" : carrying ? "carry" : "walk";
-      rig.pose(pose, 0, Math.min(1, step / dt / 1.5), before.distanceTo(figure.position));
-      return true;
+      const target = dx || dz ? Math.atan2(dx, dz) : figure.rotation.y;
+      const delta = target - figure.rotation.y;
+      // Take the short turn across the angle wrap before stepping forward.
+      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+      const limit = dt * 12;
+      figure.rotation.y += reduced.matches ? turn : THREE.MathUtils.clamp(turn, -limit, limit);
+      if (!reduced.matches) {
+        // Compress long journeys so the figure catches up with successive orders.
+        // Ease into the final tile and bring both boots together at rest.
+        const speed = Math.max(dragging ? 0.52 : 0.74, (gap - 0.65) * 4);
+        const step = Math.abs(turn) > limit + 0.25 ? 0 : Math.min(gap, dt * speed);
+        figure.position.lerp(figureGoal, step / gap);
+        pose = dragging ? "drag" : carrying ? "carry" : "walk";
+        stride = step ? Math.min(1, stride + step / 0.12, (gap - step) / 0.14) : 0;
+        rig.pose(pose, 0, stride, step);
+        return true;
+      }
     }
+    stride = 0;
     figure.position.copy(figureGoal);
     if (work) {
       work.t += dt / workSeconds;
@@ -434,7 +448,8 @@ export function startWorld3d(
     const rest: Pose = dragging ? "drag" : carrying ? "carry" : "idle";
     const changed = pose !== rest;
     pose = rest;
-    rig.pose(pose, 0, 0, 0);
+    // Idle breathing uses the existing ambient redraw, including when water freezes.
+    rig.pose(pose, 0, 0, 0, reduced.matches ? 0 : performance.now() / 1000);
     return changed;
   }
 
@@ -524,5 +539,11 @@ export function startWorld3d(
     objects,
     /** What the settler is doing, for tests: "walk", "carry", "drag", "chop", "lift" or "idle". */
     pose: () => pose,
+    figure: () => ({
+      heading: figure.rotation.y,
+      x: figure.position.x,
+      z: figure.position.z,
+      glance: rig.root.getObjectByName("head")?.rotation.y,
+    }),
   };
 }

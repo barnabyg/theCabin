@@ -51,6 +51,8 @@ test("no walk preview shows while a haul runs or the build menu is open", async 
   await hoverTile(page, "L9");
   await expect(tip).toBeHidden();
   await action(page, /^Pause haul/);
+  // Let the paused renderer move the settler and log off the starting tile before picking.
+  await page.clock.runFor(32);
   await hoverTile(page, "L10");
   await expect(tip).toContainText(/^L10 · \d+ min walk$/);
   await expect(tip).toHaveAttribute("data-tile", "L10");

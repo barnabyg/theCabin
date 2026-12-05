@@ -1,13 +1,13 @@
-import { wind } from "./scene3d-wind";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { Point, Timber } from "./world";
 import { plotIndex } from "./map-grid";
 import { canvasTexture, seeded } from "./scene3d-common";
 import type { DistanceDetail } from "./scene3d-distance";
-import { limb, oak, oakProfile } from "./scene3d-oak";
-import type { woodland } from "./scene3d-woodland";
 import { lookParams, type SceneLook } from "./scene3d-look";
+import { limb, oak, oakProfile } from "./scene3d-oak";
+import { wind } from "./scene3d-wind";
+import type { woodland } from "./scene3d-woodland";
+import type { Point, Timber } from "./world";
 
 const tau = 2 * Math.PI;
 const point = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -70,14 +70,20 @@ export function timberModels(
   wind(pineBark);
   wind(art.leaves);
   const cache = new Map<string, THREE.Group>();
-  const crowns: THREE.Object3D[] = [];
-  let leafy = true;
+  const crowns: THREE.InstancedMesh[] = [];
+  let canopy = 1;
+  function dressCrown(crown: THREE.InstancedMesh) {
+    crown.count = Math.round(crown.instanceMatrix.count * canopy);
+    crown.visible = crown.count > 0;
+  }
   function setLook(look: SceneLook) {
     const p = lookParams(look);
-    leafy = p.leaves !== null;
-    for (const crown of crowns) crown.visible = leafy;
+    canopy = sample && p.leaves !== null ? 1 : p.canopy;
+    for (const crown of crowns) dressCrown(crown);
     // The leaf atlas already contains green pigment. Warm it in autumn.
-    art.leaves.color.setHex(look.season === "Autumn" && !sample ? 0xffb065 : 0xffffff);
+    art.leaves.color.setHex(0xffffff);
+    if (look.season === "Autumn" && !sample)
+      art.leaves.color.setHex(0xffb065).lerp(new THREE.Color(0xb44b26), look.leafFall ?? 0);
     for (const bark of [art.bark, pineBark]) bark.roughness = p.wet > 0.3 ? 0.68 : 0.93;
   }
   const specimenAt = (tile: Point) =>
@@ -99,9 +105,9 @@ export function timberModels(
     if (broad && stage === "Tree") {
       root = oak(tile, bark, art.leaves, distance, scale);
       const crown = root.getObjectByName("Oak leaves");
-      if (crown) {
+      if (crown instanceof THREE.InstancedMesh) {
         crowns.push(crown);
-        crown.visible = leafy;
+        dressCrown(crown);
       }
     } else {
       const wood: THREE.BufferGeometry[] = [];

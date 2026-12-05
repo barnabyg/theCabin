@@ -1,7 +1,7 @@
-import type { DistanceDetail } from "./scene3d-distance";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { canvasTexture, seeded } from "./scene3d-common";
+import type { DistanceDetail } from "./scene3d-distance";
 import type { Point } from "./world";
 
 const up = new THREE.Vector3(0, 1, 0);
@@ -114,7 +114,9 @@ export function limb(
 }
 
 export function oakProfile(tile: Point) {
-  const random = seeded(301 + tile.x * 911 + tile.y * 57);
+  // Western plots have negative x. The generator preserves the seed sign,
+  // which would turn a leaf shuffle index negative and abort woodland loading.
+  const random = seeded(Math.abs(301 + tile.x * 911 + tile.y * 57));
   return { height: 2.75 + random() * 1.05, radius: 0.093 + random() * 0.052, random };
 }
 export function oak(
@@ -230,10 +232,18 @@ export function oak(
   // neighbouring plots behind gaps in the crown. Keep the woody branches,
   // trunk and roots selectable, even when the oak loses its leaves.
   crown.raycast = () => {};
+  // A seeded shedding order leaves some sprays on every side of the oak.
+  // Truncating in branch order would strip the tree from the ground up.
+  for (let i = sprays.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [sprays[i], sprays[j]] = [sprays[j], sprays[i]];
+  }
   sprays.forEach(({ matrix, colour }, i) => {
     crown.setMatrixAt(i, matrix);
     crown.setColorAt(i, colour);
   });
+  // Keep full bounds even if the first view is a nearly bare November tree.
+  crown.computeBoundingSphere();
   for (const mesh of [trunk, crown]) {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.userData.tile = tile;
