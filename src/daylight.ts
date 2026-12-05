@@ -35,8 +35,6 @@ export function light(minutes: number, dayLength: number, sky: Sky): Light {
 }
 
 let lastLight: Light = light(0, 0, "dawn");
-/** How far the map has dimmed towards night at the last render, from 0 to 1. */
-export const currentDusk = () => lastLight.dusk;
 /** The light at the last render. */
 export const currentLight = () => lastLight;
 

@@ -26,6 +26,12 @@ export function chimneyTop(cabin: Cabin): Vertex {
   return placeOnCabin(cabin, [x + 0.19, 2.02, z + 0.17]);
 }
 
+/** Just above the burning log, in front of the stone backing. */
+export function firebox(cabin: Cabin): Vertex {
+  const { x, z } = chimneyAt(cabin.origin);
+  return placeOnCabin(cabin, [x + 0.18, 0.47, z + 0.46]);
+}
+
 // Delivered materials wait in front of the cabin, right of the doorway as seen from outside.
 // Points are in the south-facing model and turn with the cabin.
 const pileSpots = { logs: { dx: 1.95, dz: 1.97 }, stone: { dx: 2.62, dz: 1.98 } } as const;

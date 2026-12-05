@@ -182,6 +182,13 @@ async function lightCabinHearth(page: Page) {
   await action(page, /^Add firewood/);
   await action(page, /^Light hearth/);
   await expect(page.locator("#inspect")).toContainText("Lit");
+  expect((await hearth(page))[0]).toBeGreaterThan(0);
+  if (process.env.CABIN_TRACK_REVIEW) {
+    await setCamera(page, { x: 11.5, z: 4.5, yaw: 0.15, pitch: 0.95, distance: 4 });
+    await page
+      .locator("canvas.scene-3d")
+      .screenshot({ path: test.info().outputPath("inside.jpg") });
+  }
   // The cutaway roof hides the chimney, so its smoke shows from outside.
   await expect(effects(page)).not.toHaveAttribute("data-effects", /smoke/);
   await page.keyboard.press("ArrowUp");
@@ -202,6 +209,15 @@ test("a lit hearth smokes, and from sundown lights the ground with a point light
   await expect(effects(page)).toHaveAttribute("data-effects", "glow smoke");
   const [glow] = await hearth(page);
   expect(glow).toBeGreaterThan(3);
+  if (process.env.CABIN_TRACK_REVIEW) {
+    await setCamera(page, { x: 11.5, z: 4.5, yaw: 0.5, pitch: 0.48, distance: 6 });
+    await page.locator("canvas.scene-3d").screenshot({ path: test.info().outputPath("dusk.jpg") });
+  }
+  await rewriteHomestead(page, (home) => {
+    home.cabins[0].hearth = { fuel: 0, lit: false };
+  });
+  await expect.poll(() => hearth(page)).toEqual([]);
+  await expect(effects(page)).not.toHaveAttribute("data-effects", /smoke|glow/);
 });
 
 test("reduced motion keeps the hearth light steady and shows no smoke", async ({ page }) => {

@@ -43,8 +43,10 @@ export function startWeather(scene: THREE.Scene, software: boolean) {
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-transformed.y = mod(position.y - rainTime * ${speed.toFixed(1)}, ${top.toFixed(1)}) + head * ${length};
-transformed.x += head * 0.05;`,
+float size = .55 + .45 * fract(position.x * 13.71 + position.z * 9.13);
+float height = mod(position.y - rainTime * ${speed.toFixed(1)} * size, ${top.toFixed(1)});
+transformed.y = height + head * ${length} * size;
+transformed.x += transformed.y * .16;`,
       );
   };
   const rain = new THREE.LineSegments(geometry, material);

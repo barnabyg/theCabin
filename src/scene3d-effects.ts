@@ -2,10 +2,9 @@ import { windTime, disturb } from "./scene3d-wind";
 import { plotTiles, plotIndex } from "./map-grid";
 import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
-import { currentDusk } from "./daylight";
 import { playLabourSound } from "./labour-sounds";
 import { Mesh, type Vertex } from "./mesh";
-import { chimneyTop, placeOnCabin } from "./cabin-layout";
+import { chimneyTop, firebox, placeOnCabin } from "./cabin-layout";
 import type { Outbuilding } from "./outbuilding";
 import { canvasTexture, geometryOf } from "./scene3d-common";
 import {
@@ -114,6 +113,7 @@ export function startEffects3d(
   labels: ReturnType<typeof startLabels>,
   terrain: HTMLElement,
   invalidate: () => void,
+  currentDusk: () => number,
   /** How often drifting smoke redraws, in milliseconds. */
   smokeFrameMs = 80,
   /** The felled pine matches the clearing's pines. */
@@ -290,6 +290,7 @@ export function startEffects3d(
   // --- Hearths: smoke from the chimney and a warm light at the door ---------------------
   interface Hearth {
     light: THREE.PointLight;
+    door: Vertex;
     smoke: THREE.Sprite[];
   }
   /** One point light per lit hearth. Their intensity follows the dusk. */
@@ -326,7 +327,7 @@ export function startEffects3d(
       group.add(sprite);
       return sprite;
     });
-    hearth = { light, smoke };
+    hearth = { light, smoke, door };
     hearths.set(cabin, hearth);
     return hearth;
   }
@@ -363,14 +364,16 @@ export function startEffects3d(
     const dusk = currentDusk();
     drawCampfire(now, shown, still, dusk);
     for (const cabin of lit) {
-      const { light, smoke } = hearthOf(cabin);
+      const { light, smoke, door } = hearthOf(cabin);
       // A gentle flicker, held steady when motion is reduced.
       const flicker = still ? 1 : 0.9 + 0.1 * Math.sin(now / 90) * Math.sin(now / 237);
-      light.intensity = dusk * flicker * 4;
+      const top = chimneyTop(cabin);
+      const inside = cabin.contains(game.position);
+      light.position.set(...(inside ? firebox(cabin) : door));
+      light.intensity = (inside ? 0.65 + 3.35 * dusk : dusk * 4) * flicker;
       if (dusk > 0) shown.add("glow");
       const puffing = smoking(cabin);
       if (puffing) shown.add("smoke");
-      const top = chimneyTop(cabin);
       for (const [i, sprite] of smoke.entries()) {
         sprite.visible = puffing;
         if (!puffing) continue;
