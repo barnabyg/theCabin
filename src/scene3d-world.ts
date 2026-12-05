@@ -32,6 +32,7 @@ import {
   type Material,
   type Plot,
   type Point,
+  type Stock,
 } from "./world";
 
 // Stack up to six billets, with upper tiers resting in the grooves of the tier below.
@@ -333,8 +334,7 @@ export function startWorld3d(
   figure.add(footShadow);
   pickables.add(figure);
   // A job done where the settler stands plays a short working pose.
-  let work: { pose: Pose; t: number } | undefined;
-
+  let work: { pose: Pose; t: number; transferLog?: boolean } | undefined;
   const workSeconds = 0.9;
   function labour({ kind }: Labour) {
     if (reduced.matches || kind === "walk") {
@@ -350,6 +350,29 @@ export function startWorld3d(
             ? "lift"
             : kind;
     work = { pose, t: 0 };
+  }
+  // Gameplay commits immediately. Exchange the two visual inventories together
+  // at hand contact, including when another order interrupts the gesture.
+  type Inventory = { plot: Plot; stock: Stock; load: Stock };
+  let previous: Inventory | undefined, pending: Inventory | undefined;
+  function transfer() {
+    const plot = game.plot(game.position),
+      before = previous;
+    const kinds = Object.keys(game.load) as Material[];
+    if (before?.plot !== plot || reduced.matches) pending = undefined;
+    else if (kinds.some((k) => before.load[k] !== game.load[k])) {
+      pending = kinds.some(
+        (k) =>
+          before.load[k] !== game.load[k] &&
+          before.load[k] - game.load[k] === plot.stock[k] - before.stock[k],
+      )
+        ? before
+        : undefined;
+      if (pending) {
+        work = { pose: "lift", t: 0, transferLog: !!(before.load.logs || game.load.logs) };
+      }
+    }
+    previous = { plot, stock: { ...plot.stock }, load: { ...game.load } };
   }
   const carriedItem = () =>
     (Object.keys(game.load) as Material[]).find((material) => game.load[material] > 0);
@@ -369,8 +392,10 @@ export function startWorld3d(
 
   /** Bring the scene in line with the game. Rebuilds only the plots and cabins that changed. */
   function sync() {
+    transfer();
     const stagedCabinAt = (tile: Point) => game.cabins.find((c) => c.stage && c.contains(tile));
-    for (const [i, plot] of game.plots.entries()) {
+    for (const [i, current] of game.plots.entries()) {
+      const plot = pending?.plot === current ? { ...current, stock: pending.stock } : current;
       const tile = plotTiles[i];
       const cabin = stagedCabinAt(tile);
       // Under a roof the floor's contents stay hidden unless the settler is inside.
@@ -389,8 +414,7 @@ export function startWorld3d(
     for (const key of [...cabins.keys()]) if (key >= game.cabins.length) replace(cabins, key);
     syncCamp();
 
-    const item = carriedItem();
-    rig.carry(item, item ? game.load[item] : 0);
+    rig.setLoad(pending?.load ?? game.load);
     ground.update(game, !!logModel, timber?.oakAt);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     // Stand in front of the structure instead of inside its walls or shaft.
@@ -419,6 +443,10 @@ export function startWorld3d(
       carrying = !!item,
       dragging = item === "logs";
     if (reduced.matches) work = undefined;
+    if (pending && (work?.pose !== "lift" || work.t + dt / workSeconds >= 0.5)) {
+      pending = undefined;
+      sync();
+    }
     if (gap >= 0.005) {
       const dx = figureGoal.x - figure.position.x,
         dz = figureGoal.z - figure.position.z;
@@ -453,7 +481,7 @@ export function startWorld3d(
           const offset = (figure.position.z - game.position.y - 0.91) * approach;
           rig.root.position.z = footShadow.position.z = offset;
         }
-        rig.pose(pose, work.t, 0, 0);
+        rig.pose(pose, work.t, 0, 0, 0, work.transferLog);
         return true;
       }
       work = undefined;

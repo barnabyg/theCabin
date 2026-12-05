@@ -15,7 +15,7 @@ import { wind } from "./scene3d-wind";
 import { cm, settlerParts } from "./settler";
 import { hipHeight, walkingLegs } from "./settler-walk";
 import type { Plot } from "./world";
-import { CAPACITY, pailDrinks } from "./world";
+import { CAPACITY, pailDrinks, type Stock } from "./world";
 
 // Detailed models for the 3D view. They follow the game's footprints and heights so
 // picking, marks and the camera framing line up, and carry the surface detail a free
@@ -1770,16 +1770,24 @@ export function settlerRig() {
     return pivot;
   });
   const tools = labourTools(part, torso, arms);
-  // A log is a 5-6 m stem section, about three times the settler's height. Both hands hold its
-  // near end behind the hips and the far end trails on the ground.
+  // Palm sockets are independent of the switchable sleeve and hand artwork.
+  const palms = arms.map((arm, i) => {
+    const socket = new THREE.Group();
+    socket.name = i ? "right palm" : "left palm";
+    socket.position.set(0, -57 * cm, 4 * cm);
+    arm.add(socket);
+    return socket;
+  });
+  const cradle = new THREE.Group();
+  cradle.name = "carried goods";
+  torso.add(cradle);
   const dragLength = 1.05,
-    dragRadius = 0.035,
-    handHeight = 0.298;
+    dragRadius = 0.035;
   const dragged = part((m) =>
     log3d(m, 0, -dragLength, -dragRadius, dragLength, dragRadius, false, 3),
   );
-  dragged.position.set(0, handHeight, -0.09);
-  dragged.rotation.x = -Math.asin((handHeight - dragRadius) / dragLength);
+  dragged.name = "dragged log";
+  body.add(dragged);
   // Both hands can hold two pieces. Keep the first centred for a single load.
   const stone = new THREE.Group(),
     firewood = new THREE.Group();
@@ -1807,15 +1815,55 @@ export function settlerRig() {
     wateringCan,
     water,
   };
-  for (const item of Object.values(carried)) {
+  for (const [name, item] of Object.entries(carried)) {
     item.visible = false;
-    if (item !== dragged) item.position.y -= 0.044;
-    // The dragged log hangs from the hands but rests on the ground, so the body, not the
-    // leaning torso, holds it.
-    (item === dragged ? body : torso).add(item);
+    if (item !== dragged) {
+      item.name = `held ${name}`;
+      cradle.add(item);
+    }
+  }
+  let hauling = false,
+    grip = 0,
+    weight = 0;
+  const midpoint = new THREE.Vector3(),
+    other = new THREE.Vector3();
+  function support(bend: number, swing: number, transferLog: boolean) {
+    // Keep liquids level as the shoulders turn. Lower both hands at contact.
+    torso.rotation.set(
+      THREE.MathUtils.lerp(hauling ? 0.2 : -0.05 * weight, transferLog ? 0.35 : 1.12, bend),
+      -0.035 * swing,
+      0,
+    );
+    const rest = hauling ? 0.58 : weight ? -0.84 : 0;
+    const reach = THREE.MathUtils.lerp(rest, transferLog ? 0.46 : -1.34, bend);
+    const hold = THREE.MathUtils.lerp(
+      hauling || weight ? grip : -0.08,
+      transferLog ? 0.17 : 0.04,
+      bend,
+    );
+    arms[0].rotation.set(reach, 0, hold);
+    arms[1].rotation.set(reach, 0, -hold);
+    midpoint.copy(palms[0].position).applyQuaternion(arms[0].quaternion).add(arms[0].position);
+    other.copy(palms[1].position).applyQuaternion(arms[1].quaternion).add(arms[1].position);
+    midpoint.lerp(other, 0.5);
+    cradle.position.copy(midpoint);
+    cradle.quaternion.copy(torso.quaternion).invert();
+    if (hauling) {
+      dragged.position.copy(midpoint).applyQuaternion(torso.quaternion).add(torso.position);
+      dragged.rotation.x = -Math.asin(
+        (dragged.position.y + body.position.y - dragRadius) / dragLength,
+      );
+    }
   }
   /** Work progress, walk weight, distance travelled and optional idle clock. */
-  function pose(name: Pose, t: number, stride: number, distance: number, seconds = 0) {
+  function pose(
+    name: Pose,
+    t: number,
+    stride: number,
+    distance: number,
+    seconds = 0,
+    transferLog = hauling,
+  ) {
     const bend = name === "lift" ? Math.sin(Math.min(1, t) * Math.PI) : 0;
     const swing = walk(distance, stride, bend);
     const idle = name === "idle" ? seconds : 0;
@@ -1825,36 +1873,48 @@ export function settlerRig() {
     torso.rotation.set(0.014 * breath, -0.075 * swing, 0.012 * Math.sin(idle * 0.83));
     head.rotation.set(-0.022 * breath, 0.12 * Math.sin(idle * 0.65) + 0.06 * swing, 0);
     tools(name, t, head);
-    if (name === "carry") {
-      const reach = -0.72;
-      const grip = 0.09;
-      arms[0].rotation.set(reach, 0, grip);
-      arms[1].rotation.set(reach, 0, -grip);
-    } else if (name === "drag") {
-      // Lean into the haul with both hands gripping the log's end behind the hips.
-      torso.rotation.x = 0.2;
-      dragged.rotation.x = -Math.asin((handHeight + body.position.y - dragRadius) / dragLength);
-      const grip = 0.22;
-      arms[0].rotation.set(0.55, 0, grip);
-      arms[1].rotation.set(0.55, 0, -grip);
-    } else if (name === "lift") {
-      torso.rotation.x = bend * 0.7;
-      arms[0].rotation.set(-bend * 0.9, 0, -0.1);
-      arms[1].rotation.set(-bend * 0.9, 0, 0.1);
+    const handling = name === "carry" || name === "drag" || name === "lift";
+    cradle.visible = handling || name === "idle";
+    dragged.visible = hauling && cradle.visible;
+    if (handling) {
+      support(bend, swing, transferLog);
     }
   }
-  function carry(material: keyof typeof carried | undefined, count = 1) {
-    if (material === "food" || material === "water" || material === "wateringCan") {
-      const levels = carried[material].children;
+  function setLoad(load: Partial<Stock>) {
+    const {
+      logs = 0,
+      stone: rocks = 0,
+      firewood: wood = 0,
+      fur = 0,
+      food: meals = 0,
+      water: drinks = 0,
+      wateringCan: can = 0,
+    } = load;
+    hauling = logs > 0;
+    weight = Math.min(2, rocks + wood + fur + meals + drinks + can);
+    grip = hauling ? 0.17 : meals ? -0.14 : drinks || can ? 0.015 : rocks ? 0.11 : 0.04;
+    for (const [name, item] of Object.entries(carried)) item.visible = !!load[name as keyof Stock];
+    for (const kind of ["food", "water", "wateringCan"] as const) {
+      const levels = carried[kind].children;
       levels.forEach((level, i) => {
-        level.visible = i === Math.min(count, levels.length) - 1;
+        level.visible = i === Math.min(load[kind] ?? 0, levels.length) - 1;
       });
     }
-    carried.fur.children[1].visible = count > 1;
-    stone.children[1].visible = firewood.children[1].visible = count > 1;
-    firewood.position.z = count > 1 ? -0.03 : 0;
-    for (const [name, item] of Object.entries(carried)) item.visible = name === material;
+    // Register the underside of each model to the palm midpoint. Stack loose
+    // pieces with the soft hide draped last, independent of collection order.
+    stone.children[1].visible = rocks > 1;
+    firewood.children[1].visible = wood > 1;
+    carried.fur.children[1].visible = fur > 1;
+    stone.position.set(0, -0.095, -0.11);
+    firewood.position.set(0, -0.095 + rocks * 0.052, wood > 1 ? -0.14 : -0.11);
+    carried.fur.position.set(0, -0.105 + rocks * 0.052 + wood * 0.06, -0.16);
+    food.position.set(0, -0.066, -0.14);
+    water.position.set(0, -0.076, -0.12);
+    wateringCan.position.copy(water.position);
+  }
+  function carry(material: keyof Stock | undefined, count = 1) {
+    setLoad(material ? { [material]: count } : {});
   }
   pose("idle", 0, 0, 0);
-  return { root, pose, carry, setDistant: parts.setDistant };
+  return { root, pose, carry, setLoad, setDistant: parts.setDistant };
 }
