@@ -203,6 +203,7 @@ export class Cabin {
     return workJobs(
       this,
       {
+        kind: "build",
         label: next.label,
         total: next.minutes,
         enabled: this.stageSupplied,

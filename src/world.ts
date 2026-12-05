@@ -101,7 +101,18 @@ export function walkRoute(from: Point, target: Point) {
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
 /** "camp" is pitching or striking the tent or building its campfire. */
-export type LabourKind = "fell" | "split" | "set-down" | "light-hearth" | "walk" | "camp";
+export type LabourKind =
+  | "fell"
+  | "split"
+  | "set-down"
+  | "light-hearth"
+  | "walk"
+  | "camp"
+  | "dig"
+  | "mine"
+  | "build"
+  | "garden"
+  | "water";
 export interface Labour {
   kind?: LabourKind;
   /** Where the settler stands once the job is done. */
@@ -158,6 +169,7 @@ export function timberTask(plot: Plot): Task | undefined {
     };
   if (plot.timber === "Stump")
     return {
+      kind: "dig",
       label: "Clear stump with spade",
       total: timberMinutes.grub,
       complete: () => {
@@ -206,6 +218,7 @@ export function pickaxeJob(plot: Plot): Job | undefined {
   const yieldStone = plot.rawStone;
   if (!yieldStone) return;
   return {
+    kind: "mine",
     label: `Work rock with pickaxe · ${yieldStone} stone`,
     minutes: 3 * yieldStone,
     run: () => {

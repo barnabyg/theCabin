@@ -117,6 +117,7 @@ export function gardenJobs(game: Homestead, spring: GrowingSeason): Job[] {
   if (!crop) {
     for (const v of Object.keys(growing.crops) as Variety[])
       jobs.push({
+        kind: "garden",
         label: `Sow ${v}`,
         minutes: sowingMinutes,
         enabled: spring.seeds[v] > 0,
@@ -128,6 +129,7 @@ export function gardenJobs(game: Homestead, spring: GrowingSeason): Job[] {
       });
   } else if (cropReady(crop, growing)) {
     jobs.push({
+      kind: "garden",
       label: `Harvest ${crop.variety}`,
       minutes: 4,
       run: () => {
@@ -137,6 +139,7 @@ export function gardenJobs(game: Homestead, spring: GrowingSeason): Job[] {
     });
   } else
     jobs.push({
+      kind: "water",
       label: "Water crop",
       paceAfter: stepMinutes({ ...game.load, wateringCan: Math.max(0, game.load.wateringCan - 1) }),
       minutes: 2,

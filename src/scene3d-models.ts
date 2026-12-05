@@ -1,3 +1,4 @@
+import { labourTools, type ToolPose } from "./settler-labour";
 import * as THREE from "three";
 import { type Cabin, footprint } from "./cabin";
 import { cabinPlace, pileSpot } from "./cabin-layout";
@@ -1727,7 +1728,7 @@ function cabinInterior(
 }
 
 // --- The settler -------------------------------------------------------------------------------
-export type Pose = "idle" | "walk" | "carry" | "drag" | "chop" | "lift";
+export type Pose = "idle" | "walk" | "carry" | "drag" | ToolPose | "lift";
 
 /**
  * The settler as jointed parts: legs swing from the hips and arms from the shoulders, so
@@ -1768,19 +1769,7 @@ export function settlerRig() {
     torso.add(pivot);
     return pivot;
   });
-  // The axe sits in the right hand and swings with the arm.
-  const axe = part((m) => {
-    m.box(0x9c7a4e, -0.01, -0.01, -0.33, 0.02, 0.02, 0.32);
-    m.face(0x8a8f92, [
-      [0, -0.34, -0.035],
-      [0, -0.34, 0.05],
-      [0, -0.26, 0.07],
-      [0, -0.27, -0.01],
-    ]);
-  });
-  axe.position.set(0, -0.194, 0.02);
-  axe.rotation.x = -Math.PI / 2;
-  arms[1].add(axe);
+  const tools = labourTools(part, torso, arms);
   // A log is a 5-6 m stem section, about three times the settler's height. Both hands hold its
   // near end behind the hips and the far end trails on the ground.
   const dragLength = 1.05,
@@ -1835,7 +1824,7 @@ export function settlerRig() {
     arms[1].rotation.set(-swing * 0.44 - 0.02 * breath, 0, 0.08);
     torso.rotation.set(0.014 * breath, -0.075 * swing, 0.012 * Math.sin(idle * 0.83));
     head.rotation.set(-0.022 * breath, 0.12 * Math.sin(idle * 0.65) + 0.06 * swing, 0);
-    axe.visible = false;
+    tools(name, t, head);
     if (name === "carry") {
       const reach = -0.72;
       const grip = 0.09;
@@ -1848,15 +1837,6 @@ export function settlerRig() {
       const grip = 0.22;
       arms[0].rotation.set(0.55, 0, grip);
       arms[1].rotation.set(0.55, 0, -grip);
-    } else if (name === "chop") {
-      // Two swings: raise over the shoulder, then strike down and forward.
-      axe.visible = true;
-      const swingT = (t * 2) % 1;
-      const raise = swingT < 0.55 ? swingT / 0.55 : 1 - (swingT - 0.55) / 0.45;
-      const arm = -0.5 - raise * 2.3;
-      arms[0].rotation.set(arm, 0, 0.3);
-      arms[1].rotation.set(arm, 0, -0.3);
-      torso.rotation.x = 0.35 - raise * 0.45;
     } else if (name === "lift") {
       torso.rotation.x = bend * 0.7;
       arms[0].rotation.set(-bend * 0.9, 0, -0.1);

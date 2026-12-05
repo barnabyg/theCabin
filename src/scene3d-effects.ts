@@ -33,6 +33,7 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 /** Where the world keeps the objects an effect briefly stands in for. */
 export interface EffectTargets {
+  labour(event: Labour): void;
   fallingOak(index: number): THREE.Group | undefined;
   plotObject(index: number): THREE.Object3D | undefined;
   cabinObject(cabin: Cabin): THREE.Object3D | undefined;
@@ -270,6 +271,7 @@ export function startEffects3d(
   }
 
   game.onLabour = (labour: Labour) => {
+    targets.labour(labour);
     playLabourSound(labour.kind);
     labels.float(labour);
     const now = performance.now();
