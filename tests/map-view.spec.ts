@@ -46,9 +46,7 @@ test("draws the clearing in WebGL and keeps every tile button", async ({ page })
   // Every starting tree, rock and gravel bar is in the scene, and the settler stands at L11:
   // 21 clearing trees and 16 more in the woodlot along the forest edge.
   const shown = await objects(page);
-  expect(
-    shown.filter((o) => /^[F-U](?:[6-9]|1[0-2]) /.test(o) && o.endsWith(" tree")),
-  ).toHaveLength(37);
+  expect(shown.filter((o) => /^[F-U](?:[6-9]|1[0-2]) tree(?:,|$)/.test(o))).toHaveLength(37);
   expect(shown).toEqual(
     expect.arrayContaining([
       "J10 rock 2",

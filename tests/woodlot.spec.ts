@@ -14,15 +14,18 @@ import {
 // The woodlot along the forest edge, and the gravel bar on the stream bank at Q12–T12.
 const woodlot = ["H6", "K6", "L6", "N6", "O6", "P6", "Q6", "S6"];
 const bar = ["Q12", "R12", "S12", "T12"];
+// A seasonal mushroom patch can share a plot with timber or gravel.
+const resources = async (page: Page) =>
+  (await objects(page)).map((entry: string) => entry.replace(/, mushrooms$/, ""));
 const shown = async (page: Page, code: string) =>
-  (await objects(page)).find(
+  (await resources(page)).find(
     (entry: string) => entry.startsWith(`${code} `) && entry !== `${code} settler`,
   ) ?? "";
 
 test("fell a woodlot tree at the forest edge and drag a log home", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#terrain canvas")).toBeVisible();
-  const scene: string[] = await objects(page);
+  const scene: string[] = await resources(page);
   // 21 clearing trees and 16 in the woodlot, and stone enough for a realistic cabin.
   expect(
     scene.filter((entry) => /^[F-U](?:[6-9]|1[0-2]) /.test(entry) && / tree\b/.test(entry)).length,
