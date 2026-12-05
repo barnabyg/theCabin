@@ -60,7 +60,9 @@ export function startLabels(
   pin(label("map-label site", "RIVER"), 14, 0, 8.65);
   const markers = places.map(({ text, tile, furReady }) => {
     const element = label("map-label site", text);
-    pin(element, tile.x + 0.5, 0, tile.y + 0.5);
+    // Keep the words above the rail so they cannot cover the collectible at clearing scale.
+    if (furReady) pin(element, tile.x + 0.25, 0.65, tile.y + 0.9);
+    else pin(element, tile.x + 0.5, 0, tile.y + 0.5);
     return { element, furReady };
   });
 

@@ -1,3 +1,4 @@
+import { pelt } from "./scene3d-fur";
 import type { timberModels } from "./scene3d-timber";
 import type { DistanceDetail } from "./scene3d-distance";
 import { plotTiles } from "./map-grid";
@@ -19,12 +20,12 @@ import {
   plotModel3d,
   rock3d,
   settlerRig,
-  tent3d,
   logPile3d,
   log3d,
 } from "./scene3d-models";
 import { Mesh } from "./mesh";
 import { coordinate, type Homestead, type Material, type Plot, type Point } from "./world";
+import { tent3d } from "./scene3d-shelters";
 
 // Stack up to six billets, with upper tiers resting in the grooves of the tier below.
 function stackLogs(
@@ -66,12 +67,16 @@ function plotSignature(plot: Plot) {
   const site = plot.site;
   if (site?.kind === "Garden")
     parts.push(
-      site.crop ? `garden ${site.crop.days}d${site.crop.watered ? " watered" : ""}` : "garden",
+      site.crop
+        ? `garden ${site.crop.variety} ${site.crop.days}d${site.crop.watered ? " watered" : site.crop.moist ? " moist" : ""}`
+        : "garden",
     );
   else if (site)
     parts.push(
       `${site.kind.toLowerCase()} ${site.complete ? "built" : `blueprint ${site.delivered}`}${"stored" in site && site.stored ? ` stored ${site.stored}` : ""}`,
     );
+  if (site?.kind === "Pantry" && site.water) parts.push(`${site.water} stored water`);
+  if (site && site.kind !== "Garden" && site.worked) parts.push(`${site.worked} minutes worked`);
   return parts.join(", ");
 }
 function cabinSignature(game: Homestead, cabin: Cabin, inside: boolean) {
@@ -167,6 +172,20 @@ export function startWorld3d(
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     if (geometry.attributes.position.count) group.add(detailed(geometry));
+    if (plot.stock.fur) {
+      const hide = pelt("ground");
+      hide.position.set(x + 0.3, raised, z + 0.26);
+      if (plot.site?.kind === "Pantry") {
+        // Fold the sides inward along the clear strip in front of the pantry.
+        hide.rotation.y = Math.PI / 2;
+        hide.scale.x = 0.5;
+        hide.position.set(x + 0.27, raised, z + 0.425);
+      }
+      hide.traverse((node) => {
+        node.userData.tile = tile;
+      });
+      group.add(hide);
+    }
     const tree = plot.timber && timber?.model(tile, plot.timber);
     if (tree) group.add(tree);
     const pine = plot.timber === "Tree" && (!tree || tree.userData.species === "pine");
@@ -367,7 +386,10 @@ export function startWorld3d(
     rig.carry(item, item ? game.load[item] : 0);
     ground.update(game, !!logModel, timber?.oakAt);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
-    figureGoal.set(game.position.x + 0.5, floor, game.position.y + 0.57);
+    // Stand in front of the structure instead of inside its walls or shaft.
+    const site = game.plot(game.position).site;
+    const approach = site && site.kind !== "Garden" && (site.complete || site.worked);
+    figureGoal.set(game.position.x + 0.5, floor, game.position.y + (approach ? 0.88 : 0.57));
     if (!placed) {
       figure.position.copy(figureGoal);
       placed = true;

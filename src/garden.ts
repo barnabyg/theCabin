@@ -68,12 +68,6 @@ export function growGardens(plots: Plot[], growing: Growing, rain = false) {
 export const cropReady = (crop: NonNullable<Garden["crop"]>, growing: Growing) =>
   crop.days >= growing.crops[crop.variety].days;
 
-/** Scale growth to the size used by the crop model. */
-export function drawnDays(crop: NonNullable<Garden["crop"]>) {
-  const matureSize = crop.variety === "turnip" ? 2 : 4;
-  return (crop.days * matureSize) / autumnGrowing.crops[crop.variety].days;
-}
-
 export function gardenNotes(garden: Garden, spring: GrowingSeason): string[] {
   const { growing } = spring;
   const crop = garden.crop;

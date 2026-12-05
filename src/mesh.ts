@@ -8,7 +8,7 @@ type RingPoint = [x: number, z: number];
  */
 export class Mesh {
   /** Unlit faces in world space. */
-  readonly raw: { vertices: Vertex[]; color: number }[] = [];
+  readonly raw: { vertices: Vertex[]; color: number; shedSnow?: number }[] = [];
   /** Textured foliage cards in world space, drawn apart from the faces. */
   readonly cards: Card[] = [];
   /** Moves every vertex into place, such as turning a model about the vertical axis. */

@@ -554,6 +554,11 @@ function refreshPlan(showModel: boolean) {
         ? obstructionAt(game, tile)
         : undefined;
     if (reason) cell.setAttribute("aria-description", `${reason} blocks this footprint`);
+    else if (!distance(tile, trapline))
+      cell.setAttribute(
+        "aria-description",
+        trader.trapChecked ? "Trapline checked today" : "Trapline · Fur available",
+      );
     else cell.removeAttribute("aria-description");
   }
 }

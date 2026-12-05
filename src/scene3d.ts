@@ -14,6 +14,7 @@ import { loadArtwork, usePageModel } from "./scene3d-assets";
 import { modelMaterial } from "./scene3d-common";
 import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
+import { traplineRack } from "./scene3d-fur";
 import { finishedModel, startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
 import { startLight } from "./scene3d-light";
@@ -120,7 +121,11 @@ export function startScene3d(
   const exterior = atlas && previewCabin(atlas);
   const world = startWorld3d(scene, game, terrain3d.ground, detail, exterior, preview);
   const trap = input.places?.find((place) => place.furReady);
-  const display = atlas && previewTrapline(atlas);
+  const display = atlas
+    ? previewTrapline(atlas)
+    : trap && !preview
+      ? traplineRack(trap.tile.x, trap.tile.y)
+      : undefined;
   if (display && trap) {
     display.rack.traverse((object) => {
       object.userData.tile = trap.tile;
@@ -565,6 +570,13 @@ export function startScene3d(
           bank: river.hook.state().textured,
           grass: scene.getObjectByName("Grass") instanceof THREE.InstancedMesh,
         };
+      },
+      pelts: () => {
+        const poses: string[] = [];
+        world.pickables.traverseVisible((node) => {
+          if (node.userData.pelt) poses.push(node.userData.pelt);
+        });
+        return poses.sort();
       },
       preview: () => ({ cabin: !!exterior?.parent, fur: display?.hide.visible ?? false }),
       logs: () => ({ status: logStatus, instances: world.logs() }),
