@@ -580,14 +580,15 @@ export function pine3d(
   x: number,
   z: number,
   variation: number,
-  detail: TreeDetail = "full",
+  detail: TreeDetail | "middle" | "far" = "full",
   drawTrunk = true,
 ) {
   const mesh = new Mesh();
-  const full = detail === "full";
+  const full = detail !== "low";
   const size = 0.93 + (variation % 5) * 0.045;
   const random = rng(variation + 1);
-  if (drawTrunk) trunk(mesh, x, z, 0.07, 1.1 * size, variation, 0x6f4f37, detail);
+  if (drawTrunk)
+    trunk(mesh, x, z, 0.07, 1.1 * size, variation, 0x6f4f37, detail === "full" ? "full" : "low");
   const greens = pineGreens[variation % pineGreens.length];
   const green = (index: number, f: number) =>
     shade(greens[Math.max(0, Math.min(4, index))], f + random() * 0.14);
@@ -635,7 +636,7 @@ export function pine3d(
         const p = lerp(root, tip, f);
         return [p[0], p[1] + lift * Math.sin(f * Math.PI) * size, p[2]];
       };
-      limb(mesh, root, along(0.92, 0.02), 0.014 * size, 0x5e4330);
+      if (detail === "full") limb(mesh, root, along(0.92, 0.02), 0.014 * size, 0x5e4330);
       const dir = unit(add(tip, root, -1));
       const flat: Vertex = [-Math.sin(a), 0, Math.cos(a)];
       const w = reach * 0.62;
@@ -646,30 +647,47 @@ export function pine3d(
         [past[0], past[1] - 0.02 * size, past[2]],
       ];
       const widths = [w * 0.5, w, w * 0.62];
-      mesh.card("needles", green(index + 1, 1.3), spine, flat, widths, centre);
+      // Sample every tint and bend at every level so later branches stay in place.
+      const tint = green(index + 1, 1.3);
+      if (detail === "far")
+        mesh.card("needles", tint, [spine[0], spine[2]], flat, [w, w * 0.8], centre);
+      else mesh.card("needles", tint, spine, flat, widths, centre);
       // A crossed card, turned about the branch, gives the bough its thickness.
       const crossed = rotateAbout(flat, dir, 1.2 + (random() - 0.5) * 0.4);
-      mesh.card(
-        "needles",
-        green(index, 1.18),
-        spine,
-        crossed,
-        widths.map((v) => v * 0.72),
-        centre,
-      );
+      const crossTint = green(index, 1.18);
+      if (detail === "middle")
+        mesh.card(
+          "needles",
+          crossTint,
+          [spine[0], spine[2]],
+          crossed,
+          [w * 0.72, w * 0.56],
+          centre,
+        );
+      else if (detail === "full")
+        mesh.card(
+          "needles",
+          crossTint,
+          spine,
+          crossed,
+          widths.map((v) => v * 0.72),
+          centre,
+        );
       // A side spray hangs from midway, down and out.
       const from = along(0.45, 0.03);
       const sa = a + (random() < 0.5 ? -1 : 1) * (0.35 + random() * 0.25);
       const hang = at(sa, reach * 0.95, base - droop - (0.06 + random() * 0.06) * size);
       const hangDir = unit(add(hang, from, -1));
-      mesh.card(
-        "needles",
-        green(index + 1, 1.22),
-        [from, lerp(from, hang, 0.55), hang],
-        unit([-hangDir[2], 0, hangDir[0]]),
-        [w * 0.35, w * 0.6, w * 0.42],
-        centre,
-      );
+      const sideTint = green(index + 1, 1.22);
+      if (detail === "full")
+        mesh.card(
+          "needles",
+          sideTint,
+          [from, lerp(from, hang, 0.55), hang],
+          unit([-hangDir[2], 0, hangDir[0]]),
+          [w * 0.35, w * 0.6, w * 0.42],
+          centre,
+        );
     }
   }
   // The leader: a thin spire above the top whorl, tufted with two crossed cards.

@@ -38,7 +38,7 @@ interface Built {
   signature: string;
   object: THREE.Object3D;
   geometry?: THREE.BufferGeometry;
-  levels?: { far: THREE.Mesh; dispose: () => void };
+  levels?: { close: THREE.Mesh; dispose: () => void };
 }
 /** What a plot shows, in words. A change rebuilds its mesh; tests read it too. */
 function plotSignature(plot: Plot) {
@@ -171,32 +171,33 @@ export function startWorld3d(
     const pine = plot.timber === "Tree" && (!tree || tree.userData.species === "pine");
     let levels: Built["levels"];
     if (pine || plot.stock.logs) {
-      function model(distant: boolean) {
+      function model(detail: "full" | "middle" | "far") {
+        const distant = detail !== "full";
         const logs = new Mesh();
         logPile3d(logs, x, z, raised, plot.stock.logs, (i + 1) * 13, false, distant);
         const parts = [logs];
-        if (pine) parts.push(pine3d(x, z + 0.22, i, distant ? "low" : "full", !tree));
+        if (pine) parts.push(pine3d(x, z + 0.22, i, detail, !tree));
         const mesh = detailed(geometryOf(parts));
         mesh.userData.tile = tile;
         return mesh;
       }
-      const close = model(false),
-        far = model(true);
-      far.visible = false;
-      group.add(close, far);
-      const untrack = distanceDetail.track(
+      const close = model("full");
+      const models = [close, model("middle")];
+      if (pine) models.push(model("far"));
+      for (const mesh of models) mesh.visible = mesh === close;
+      group.add(...models);
+      const untrack = distanceDetail.trackLevels(
         new THREE.Vector3(x, pine ? 0.6 : raised, z),
-        (distant) => {
-          close.visible = !distant;
-          far.visible = distant;
+        pine,
+        (level) => {
+          for (const mesh of models) mesh.visible = mesh === models[level];
         },
       );
       levels = {
-        far,
+        close,
         dispose() {
           untrack();
-          close.geometry.dispose();
-          far.geometry.dispose();
+          for (const mesh of models) mesh.geometry.dispose();
         },
       };
     }
@@ -489,7 +490,7 @@ export function startWorld3d(
     },
     distant: () =>
       [...plots]
-        .filter(([, built]) => built.levels?.far.visible)
+        .filter(([, built]) => built.levels?.close.visible === false)
         .map(([i]) => coordinate(plotTiles[i])),
     plotObject: (index: number) => plots.get(index)?.object,
     cabinObject: (cabin: Cabin) => cabins.get(game.cabins.indexOf(cabin))?.object,

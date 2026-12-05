@@ -74,6 +74,7 @@ export function buildTerrain(
     list: Tree[];
     crown?: boolean;
     far?: THREE.BufferGeometry;
+    outer?: THREE.BufferGeometry;
   }[] = [];
   for (let v = 0; v < 3; v++) {
     // Undo the variant's own size so every instance scales from one height.
@@ -83,7 +84,11 @@ export function buildTerrain(
       material: modelMaterials(geometry),
       far:
         detail === "full"
-          ? geometryOf([pine3d(0, 0, v * 5, "low")]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93)
+          ? geometryOf([pine3d(0, 0, v * 5, "middle")]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93)
+          : undefined,
+      outer:
+        detail === "full"
+          ? geometryOf([pine3d(0, 0, v * 5, "far")]).scale(1 / 0.93, 1 / 0.93, 1 / 0.93)
           : undefined,
       list: trees.filter((t, i) => !t.broad && i % 3 === v),
     });
@@ -105,7 +110,7 @@ export function buildTerrain(
     size = new THREE.Vector3(),
     tint = new THREE.Color();
   const crowns: THREE.InstancedMesh[] = [];
-  for (const { geometry, material, list, crown, far } of kinds) {
+  for (const { geometry, material, list, crown, far, outer } of kinds) {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     const tone = seeded(list.length + 3);
     for (const [i, tree] of list.entries()) {
@@ -118,7 +123,7 @@ export function buildTerrain(
     }
     mesh.castShadow = mesh.receiveShadow = true;
     scene.add(mesh);
-    if (far) distance.split(scene, mesh, far, modelMaterials(far));
+    if (far) distance.split(scene, mesh, far, modelMaterials(far), outer);
     if (crown) {
       mesh.computeBoundingSphere();
       crowns.push(mesh);
