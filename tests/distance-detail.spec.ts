@@ -1,12 +1,12 @@
+import { expect, type Page, test } from "@playwright/test";
 import * as THREE from "three";
 import { DistanceDetail } from "../src/scene3d-distance";
-import { test, expect, type Page } from "@playwright/test";
-import { setCamera, screenAt, tile } from "./controls";
+import { plotAt, screenAt, setCamera, startFromSave, tile } from "./controls";
 
 if (process.env.CABIN_DETAIL_REVIEW)
   test("measure zoom geometry and synchronised redraw time", async ({ page }) => {
     test.setTimeout(600000);
-    await page.goto("/?prototype=art");
+    await page.goto("/");
     await expect(page.locator(".art-loading")).toHaveCount(1);
     await expect(page.locator(".art-loading")).toBeHidden();
     await page.getByLabel("Graphics").selectOption("Medium");
@@ -73,10 +73,10 @@ test("a pine keeps its tile through the hysteresis band and live preset changes"
   await quality.selectOption("Ultra");
   await expect.poll(() => distant(page, "I9")).toBe(false);
 });
-test("distant imported stock remains selectable and returns to the detailed stack", async ({
-  page,
-}) => {
-  await page.goto("/?prototype=art");
+test("distant stock remains selectable and returns to the detailed stack", async ({ page }) => {
+  await startFromSave(page, (h) => {
+    plotAt(h, "O11").stock.logs = 6;
+  });
   await expect(page.locator(".art-loading")).toHaveCount(1);
   await expect(page.locator(".art-loading")).toBeHidden();
   await page.getByLabel("Graphics").selectOption("Medium");
@@ -85,7 +85,7 @@ test("distant imported stock remains selectable and returns to the detailed stac
   const at = await screenAt(page, 9.65, 0.26, 5.67);
   await page.mouse.click(at.x, at.y);
   await expect(tile(page, "O11")).toHaveAttribute("aria-pressed", "true");
-  await page.getByLabel("Preview viewpoint").selectOption("Logs");
+  await setCamera(page, { distance: 4 });
   await expect.poll(() => distant(page, "O11")).toBe(false);
 });
 

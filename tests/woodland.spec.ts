@@ -1,38 +1,38 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   action,
-  walkTo,
-  rewriteHomestead,
   at,
   objects,
+  rewriteHomestead,
   screenAt,
   setCamera,
   tile,
+  walkTo,
 } from "./controls";
 
 const woodland = (page: Page) =>
   page.evaluate(() =>
     (
       window as unknown as {
-        __cabin3d: { woodland(): { oaks: string[]; bank: boolean; grass: boolean } };
+        __cabin3d: { woodland(): { oaks: string[]; bank: boolean } };
       }
     ).__cabin3d.woodland(),
   );
 
-test("the woodland preview repeats the same grove and its trees select their own plots", async ({
+test("the woodland repeats the same grove and its trees select their own plots", async ({
   page,
 }) => {
-  await page.goto("/?prototype=art");
+  await page.goto("/");
   await expect.poll(async () => (await woodland(page)).bank).toBe(true);
   const sample = await woodland(page);
-  expect(sample.grass).toBe(true);
+
   expect(sample.oaks.length).toBeGreaterThan(1);
   const shown = await objects(page);
   for (const code of sample.oaks)
     expect(shown.some((s) => s.startsWith(`${code} tree`))).toBe(true);
   await page.reload();
   await expect.poll(() => woodland(page)).toEqual(sample);
-  const code = sample.oaks.includes("K10") ? "K10" : sample.oaks[0];
+  const code = "P6";
   const point = at(code),
     x = point.x + 0.5,
     z = point.y + 0.5;
@@ -42,20 +42,17 @@ test("the woodland preview repeats the same grove and its trees select their own
   await expect(tile(page, code)).toHaveAttribute("aria-pressed", "true");
 });
 
-test("an unavailable atlas leaves ordinary play and the preview usable", async ({ page }) => {
+test("an unavailable atlas leaves ordinary play usable", async ({ page }) => {
   let requested = 0;
   await page.route(/\/art\/woodland-[^/]+\.jpg$/, (route) => {
     requested++;
     return route.abort();
   });
-  const original = { oaks: [], bank: false, grass: false };
+  const original = { oaks: [], bank: false };
   await page.goto("/");
   await expect.poll(() => woodland(page)).toEqual(original);
   await expect(page.getByRole("button", { name: "Retry artwork" })).toBeVisible();
   expect(requested).toBe(1);
-  await page.goto("/?prototype=art");
-  await expect.poll(() => requested).toBe(2);
-  await expect.poll(() => woodland(page)).toEqual(original);
   expect((await objects(page)).some((s) => s.includes(" tree"))).toBe(true);
 });
 

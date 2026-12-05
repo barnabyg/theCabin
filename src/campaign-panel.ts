@@ -1,4 +1,4 @@
-import { preview, previewCampaign } from "./art-preview";
+import { campReadiness } from "./camp-readiness";
 import {
   autumnRainDay,
   Campaign,
@@ -9,13 +9,12 @@ import {
   shortDate,
   winterDay,
 } from "./campaign";
-import { ordinaryNightFuel, fuelCoverage } from "./firewood";
+import { fuelCoverage, ordinaryNightFuel } from "./firewood";
 import type { WorkOrder } from "./haul";
-import { isTent } from "./night";
-import { pailDrinks, pantryReserves } from "./rations";
-import { campReadiness } from "./camp-readiness";
 import { road } from "./market";
 import { renderMerchant, roadDirections } from "./market-panel";
+import { isTent } from "./night";
+import { pailDrinks, pantryReserves } from "./rations";
 import { button, confirmDaylight, element, heading, needsTime, paragraph, showMessage } from "./ui";
 import { distance } from "./world";
 
@@ -32,7 +31,6 @@ function restart() {
 }
 
 export function openCampaign() {
-  if (preview) return { campaign: previewCampaign(), haul: undefined };
   let saved: string | null = null;
   try {
     saved = localStorage.getItem(campaignKey);
@@ -221,12 +219,6 @@ export function renderCampaign(
   } else {
     heading(box, "Spring thaw");
     paragraph(box, "The stream runs clear again. You kept the homestead through the winter.");
-  }
-  if (preview) {
-    paragraph(box, "Art preview · Changes last until reload. Your ordinary campaign is untouched.");
-    button(box, "Reset art preview", () => location.reload());
-    button(box, "Return to ordinary campaign", () => location.assign(location.pathname));
-    return;
   }
   button(box, "Save First winter", () => {
     try {

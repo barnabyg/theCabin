@@ -58,11 +58,7 @@ function cap(tube: THREE.TubeGeometry, end: boolean) {
 
 // The tile fixes the species and dimensions even when loading a save that
 // contains only a stump. No extra state belongs in the homestead save.
-export function timberModels(
-  art: Awaited<ReturnType<typeof woodland>>,
-  distance: DistanceDetail,
-  sample: boolean,
-) {
+export function timberModels(art: Awaited<ReturnType<typeof woodland>>, distance: DistanceDetail) {
   const rings = endGrain();
   const pineBark = art.bark.clone();
   pineBark.color.setHex(0xb88968);
@@ -78,26 +74,22 @@ export function timberModels(
   }
   function setLook(look: SceneLook) {
     const p = lookParams(look);
-    canopy = sample && p.leaves !== null ? 1 : p.canopy;
+    canopy = p.canopy;
     for (const crown of crowns) dressCrown(crown);
     // The leaf atlas already contains green pigment. Warm it in autumn.
     art.leaves.color.setHex(0xffffff);
-    if (look.season === "Autumn" && !sample)
+    if (look.season === "Autumn")
       art.leaves.color.setHex(0xffb065).lerp(new THREE.Color(0xb44b26), look.leafFall ?? 0);
     for (const bark of [art.bark, pineBark]) bark.roughness = p.wet > 0.3 ? 0.68 : 0.93;
   }
-  const specimenAt = (tile: Point) =>
-    sample && tile.x >= 5 && tile.x <= 12 && tile.y >= 1 && tile.y <= 5;
-  const oakAt = (tile: Point) =>
-    specimenAt(tile) || Math.abs(3 * tile.x + 5 * tile.y + tile.x * tile.y) % 7 === 2;
+  const oakAt = (tile: Point) => Math.abs(3 * tile.x + 5 * tile.y + tile.x * tile.y) % 7 === 2;
   function model(tile: Point, stage: Timber) {
     const key = `${plotIndex(tile)}-${stage}`;
     const existing = cache.get(key);
     if (existing) return existing;
-    const specimen = specimenAt(tile);
     const broad = oakAt(tile);
     const random = seeded(plotIndex(tile) + 41);
-    const scale = specimen ? 1 : 0.47 + random() * 0.1;
+    const scale = 0.47 + random() * 0.1;
     const radius = broad ? oakProfile(tile).radius * scale : 0.061 + random() * 0.016;
     const bark = broad ? art.bark : pineBark;
     let root = new THREE.Group();

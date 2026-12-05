@@ -1,6 +1,6 @@
 # The Cabin
 
-Try the [playable graphics prototype](docs/art-preview.md) to compare the proposed artwork with the existing models in an isolated clearing. Your ordinary campaign is preserved.
+See the [artwork guide](docs/artwork.md) for model sources, rights, quality settings and visual checks. Older comparison links now open your ordinary campaign.
 
 A single-player homesteading game set near a fictional river town in the Illinois Country around 1750. The homestead is a 3D scene with a free camera, which opens looking north over the clearing with the river at your back.
 

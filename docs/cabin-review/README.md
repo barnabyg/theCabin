@@ -6,8 +6,7 @@ From the repository root with Node 24.13 or later, run
 npm.cmd run play
 ```
 
-Open the [ordinary cabin in the disposable clearing](http://127.0.0.1:43187/?prototype=original&shot=Cabin&time=noon).
-Rotate with Q/E, zoom with the wheel and switch to dusk. Walk into N10 and back out.
+In a finished cabin save, rotate with Q/E, zoom with the wheel and walk through the doorway and back out.
 The front wall should drop away inside and return with the strapped plank door outside.
 
 For construction, use a fresh browser profile at [quick rules](http://127.0.0.1:43187/?rules=quick).
@@ -25,7 +24,7 @@ hardware and the masonry stack. Repeat facing east to check doorway access.
 
 The chimney courses and projecting corners remain visible from the side. The door hardware
 is easier to distinguish at noon. The roof and wall surfaces still look smoother than the reference.
-These are ordinary procedural models. The separate prototype exterior remains available for comparison.
+These are ordinary procedural models.
 
 Headless Chromium, Windows, SwiftShader software WebGL, 1440 × 980 viewport.
 Navigation took 1.68 s at noon and 1.77 s at dusk. Across 30 animation frame intervals

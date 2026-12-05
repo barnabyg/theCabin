@@ -6,10 +6,10 @@ From the repository root with Node 24.13 or later, run
 npm.cmd run play
 ```
 
-Open [the clearing](http://127.0.0.1:43187/?prototype=art), select Medium and
-switch between Logs, Woodland and Overview. Zoom slowly through the transition,
+Open [First winter](http://127.0.0.1:43187/), select Medium and inspect a log pile and the woodland.
+Zoom slowly through the transition,
 reverse by a small amount and rotate. The piles should keep their layout, the
-oaks their crown and the rocks their positions. Select the log stack at O11 in
+oaks their crown and the rocks their positions. Select a loose log stack in
 both views. Switch to High and Ultra. Fine detail should persist farther out,
 and directional shadows should follow the visible shapes.
 
@@ -18,12 +18,12 @@ The outer thresholds are 10, 17 and 26 tiles respectively. Moving back inside
 changes, so individual needles or facets can change at the boundary. The
 software renderer retains its cheap background forest. Hardware rendering
 partitions background pines by distance. Both paths switch playable pines,
-log piles, sample oak branches and bank stones. Cached alternatives trade
+log piles, oak branches and bank stones. Cached alternatives trade
 resident geometry for fewer submitted triangles and avoid rebuilding on zoom.
 
 ## Measurement
 
-One Windows Chromium software WebGL comparison at 1440 × 980, Medium, against
+One historical Windows Chromium software WebGL comparison at 1440 × 980, Medium, against
 the same view before distance switching. Each row uses 17 small orbit redraws
 after four warmups. Timing includes animation scheduling and a blocking pixel
 read. Counts are submitted triangles and resident Three.js geometries.

@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { type Cabin, footprintTiles, obstructionAt } from "./cabin";
-import { stackedLogs } from "./log-layout";
 import { plotTiles } from "./map-grid";
 import { Mesh } from "./mesh";
 import { geometryOf, groundMark, marks } from "./scene3d-common";
@@ -14,7 +13,6 @@ import {
   cabinPiles3d,
   campfire3d,
   detailed,
-  log3d,
   logPile3d,
   modelLook,
   type Pose,
@@ -34,28 +32,6 @@ import {
   type Point,
   type Stock,
 } from "./world";
-
-// Stack up to six billets, with upper tiers resting in the grooves of the tier below.
-function stackLogs(
-  group: THREE.Group,
-  model: THREE.Group,
-  tile: Point,
-  floor: number,
-  count: number,
-) {
-  for (const billet of stackedLogs(tile.x + 0.5, tile.y + 0.5, count)) {
-    const log = model.clone();
-    log.position.set(billet.x, floor + billet.height, billet.z);
-    log.rotation.y = billet.reverse ? Math.PI : 0;
-    log.traverse((node) => {
-      if (node instanceof THREE.Mesh) {
-        node.userData.tile = tile;
-        node.userData.billet = true;
-      }
-    });
-    group.add(log);
-  }
-}
 
 // --- Objects from game state -------------------------------------------------------------
 interface Built {
@@ -138,7 +114,7 @@ function gravel3d(x: number, z: number, count: number, seed: number) {
 
 /** The worn paths and contact shadows the ground paints from the game. */
 interface GroundState {
-  update(game: Homestead, stacked: boolean, oakAt?: (tile: Point) => boolean): boolean;
+  update(game: Homestead, oakAt?: (tile: Point) => boolean): boolean;
 }
 
 export function startWorld3d(
@@ -146,8 +122,6 @@ export function startWorld3d(
   game: Homestead,
   ground: GroundState,
   distanceDetail: DistanceDetail,
-  sampleExterior?: THREE.Mesh,
-  faceCamera = false,
 ) {
   // Objects the pointer can pick. Each carries the tile it selects, if it is not the ground.
   const pickables = new THREE.Group();
@@ -167,8 +141,6 @@ export function startWorld3d(
       pickables.add(built.object);
     } else store.delete(key);
   }
-
-  let logModel: THREE.Group | undefined;
 
   let timber: ReturnType<typeof timberModels> | undefined;
   function buildPlot(i: number, plot: Plot, raised: number, signature: string): Built {
@@ -199,25 +171,9 @@ export function startWorld3d(
     const pine = plot.timber === "Tree" && (!tree || tree.userData.species === "pine");
     let levels: Built["levels"];
     if (pine || plot.stock.logs) {
-      const near = new THREE.Group();
       function model(distant: boolean) {
         const logs = new Mesh();
-        if (logModel && distant) {
-          // Match the imported stack layout, including its third tier and contact marks.
-          for (const billet of stackedLogs(x, z, plot.stock.logs))
-            log3d(
-              logs,
-              billet.x,
-              billet.z - 0.16,
-              raised + billet.height,
-              0.32,
-              0.06,
-              false,
-              i,
-              "plain",
-            );
-        } else if (!logModel)
-          logPile3d(logs, x, z, raised, plot.stock.logs, (i + 1) * 13, false, distant);
+        logPile3d(logs, x, z, raised, plot.stock.logs, (i + 1) * 13, false, distant);
         const parts = [logs];
         if (pine) parts.push(pine3d(x, z + 0.22, i, distant ? "low" : "full", !tree));
         const mesh = detailed(geometryOf(parts));
@@ -226,14 +182,12 @@ export function startWorld3d(
       }
       const close = model(false),
         far = model(true);
-      if (close.geometry.attributes.position.count) near.add(close);
-      if (logModel && plot.stock.logs) stackLogs(near, logModel, tile, raised, plot.stock.logs);
       far.visible = false;
-      group.add(near, far);
+      group.add(close, far);
       const untrack = distanceDetail.track(
         new THREE.Vector3(x, pine ? 0.6 : raised, z),
         (distant) => {
-          near.visible = !distant;
+          close.visible = !distant;
           far.visible = distant;
         },
       );
@@ -255,8 +209,6 @@ export function startWorld3d(
   }
 
   function buildCabin(cabin: Cabin, inside: boolean, signature: string): Built {
-    if (sampleExterior && cabin === game.cabins[0] && cabin.complete && !inside)
-      return { signature, object: sampleExterior };
     const group = new THREE.Group();
     const { x, y } = cabin.origin;
     const { width, height } = cabin.size;
@@ -312,7 +264,7 @@ export function startWorld3d(
   // The settler walks, carries and works; a soft shadow keeps the figure on the ground.
   const figure = new THREE.Group();
   // Face into the clearing so the starting view shows the pack and its hanging pot.
-  figure.rotation.y = faceCamera ? 0.12 : -Math.PI * 0.75;
+  figure.rotation.y = -Math.PI * 0.75;
   const rig = settlerRig();
   distanceDetail.track(figure.position, rig.setDistant);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -415,7 +367,7 @@ export function startWorld3d(
     syncCamp();
 
     rig.setLoad(pending?.load ?? game.load);
-    ground.update(game, !!logModel, timber?.oakAt);
+    ground.update(game, timber?.oakAt);
     const floor = stagedCabinAt(game.position) ? 0.13 : 0;
     // Stand in front of the structure instead of inside its walls or shaft.
     const site = game.plot(game.position).site;
@@ -525,27 +477,6 @@ export function startWorld3d(
   }
 
   return {
-    /** Inspect actual imported meshes through the existing browser test hook. */
-    logs() {
-      const instances: {
-        tile: Point;
-        maps: (string | undefined)[];
-        size: number[];
-        centre: number[];
-      }[] = [];
-      pickables.traverse((node) => {
-        if (!(node instanceof THREE.Mesh) || !node.userData.billet) return;
-        const bounds = new THREE.Box3().setFromObject(node);
-        const material = node.material;
-        instances.push({
-          tile: node.userData.tile,
-          maps: [material.map, material.normalMap, material.roughnessMap].map((t) => t?.colorSpace),
-          size: bounds.getSize(new THREE.Vector3()).toArray(),
-          centre: bounds.getCenter(new THREE.Vector3()).toArray(),
-        });
-      });
-      return instances;
-    },
     setTimber(models: ReturnType<typeof timberModels>, look: SceneLook) {
       timber = models;
       timber.setLook(look);
@@ -555,13 +486,6 @@ export function startWorld3d(
     fallingOak(index: number) {
       const tree = timber?.model(plotTiles[index], "Tree");
       return tree?.userData.species === "oak" ? tree : undefined;
-    },
-    setLogModel(model: THREE.Group) {
-      logModel = model;
-      // Only invalidate plots with visible log stock. Their procedural geometry is owned
-      // by the plot, while imported geometry lives for the lifetime of the template.
-      for (const [i, built] of plots) if (game.plots[i].stock.logs) built.signature = "";
-      sync();
     },
     distant: () =>
       [...plots]

@@ -1,14 +1,16 @@
-import { build, context } from "esbuild";
 import { execFile } from "node:child_process";
 import { copyFile, mkdir } from "node:fs/promises";
+import { build, context } from "esbuild";
+
 const outdir = "dist";
 await mkdir(outdir, { recursive: true });
 await copyFile("index.html", `${outdir}/index.html`);
+await copyFile("node_modules/three/LICENSE", `${outdir}/three-LICENSE.txt`);
 const options = {
   entryPoints: { main: "src/main.ts", styles: "src/style.css" },
   bundle: true,
   outdir,
-  loader: { ".mp3": "file", ".glb": "file", ".jpg": "file" },
+  loader: { ".mp3": "file", ".jpg": "file" },
   assetNames: "art/[name]-[hash]",
   target: "es2022",
   minify: true,
