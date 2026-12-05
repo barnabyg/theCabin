@@ -42,4 +42,4 @@ The test writes 48 matched daylight and dusk views plus one reload comparison un
 
 Windows, Edge, NVIDIA RTX 4090 via Direct3D 11, 1440 × 980. Each daylight sweep rotates the camera for 180 animation-frame intervals after 30 warm-up frames. Reduced motion keeps ambient movement still. Navigation duration measures the page reload and may include cached resources. Broader hardware comparisons remain in #178.
 
-Navigation took 517–586 ms. All six sweeps averaged 120 fps rounded, with an 8.3 ms median and an 8.5 ms 95th percentile. The 21 December comparison retained the roof patches, river edge and canopy after reload. Captures show the seasonal change in isolation, so the settler and menus may differ in later builds.
+Navigation took 603–640 ms. All six sweeps averaged 120 fps rounded, with an 8.3 ms median and a 95th percentile of 8.4–8.5 ms. The 21 December comparison retained the roof patches, river edge and canopy after reload. The captures include the updated settler and building previews.

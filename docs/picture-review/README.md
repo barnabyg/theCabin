@@ -22,7 +22,7 @@ The game generates all pictures locally. No external images or export step are r
 
 `src/scene3d-pictures.ts` frames projected vertices in tile units with Y up, leaving 6% clearance on each side of the limiting dimension. Neutral lighting keeps pictures consistent across weather, seasons and graphics presets. The seven decorative material samples reuse the ground models, including the procedural hide. Each material has one cached illustration. Read the adjacent number for the actual quantity.
 
-The autumn and winter dusk cards were identical after reloading. On Windows with Edge, RTX 4090 via D3D11, 1440 × 980, navigation took 2.00 s and opening the menu through the ready check took 216 ms. The rotating view averaged 119 fps with an 8.3 ms median and an 8.4 ms 95th percentile. Another run while other suites were active averaged 59 fps with a 41.6 ms 95th percentile. These measurements include the clearing. Broader hardware testing remains in #178.
+The autumn and winter dusk cards were identical after reloading. On Windows with Edge, RTX 4090 via D3D11, 1440 × 980, navigation took 1.64 s and opening the menu through the ready check took 142 ms. The rotating view averaged 120 fps with an 8.3 ms median and an 8.5 ms 95th percentile. Another run while other suites were active averaged 59 fps with a 41.6 ms 95th percentile. These measurements include the clearing. Broader hardware testing remains in #178.
 
 To regenerate captures under `.playwright/pictures` with Microsoft Edge installed, run from the repository root. One worker isolates camera timings. The log identifies the renderer and reports navigation, menu interaction and 180 animation-frame intervals after 40 warm-up frames.
 

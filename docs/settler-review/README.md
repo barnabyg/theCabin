@@ -36,4 +36,4 @@ finally { Remove-Item Env:CABIN_SETTLER_REVIEW }
 
 The review captures front and side views at two distances in daylight and dusk, portraits, a walking frame and a carried hide. It measures 180 camera rotation intervals after warmup. Navigation duration includes the save reload and may use cached resources. The automated checks also measure planted soles through a full stride at both detail levels, click the moving character’s plot after stopping and switch motion preferences during travel.
 
-On Windows with Edge, an RTX 4090 using D3D11 and a 1440 × 980 viewport, daylight averaged 120 fps and dusk 118 fps. Both had an 8.3 ms median interval. The 95th percentiles were 8.4 and 8.5 ms respectively. Navigation took 744 and 850 ms. A concurrent run averaged 104 and 88 fps. These browser measurements cover this machine only.
+On Windows with Edge, an RTX 4090 using D3D11 and a 1440 × 980 viewport, daylight and dusk both averaged 120 fps. Both had an 8.3 ms median interval. Both had an 8.5 ms 95th percentile. Navigation took 641 and 633 ms respectively. A concurrent run averaged 104 and 88 fps. These browser measurements cover this machine only.
