@@ -979,17 +979,7 @@ aside {
   content: attr(data-text);
 }
 .map-label.fur-ready::after {
-  content: "";
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 48px;
-  filter: drop-shadow(0 2px 2px #23170e);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'%3E%3Cpath fill='%23dc914c' stroke='%23fff0cb' stroke-width='1.6' d='M20 3l5 2 2 6 9-5-1 7-6 6 2 8 6 7-4 4-9-6 1 7-5 7-5-7 1-7-9 6-4-4 6-7 2-8-6-6-1-7 9 5 2-6z'/%3E%3Cpath fill='%23854125' d='M20 5l5 9 5-2-5 7 3 10-6-4 1 12-3 5-3-5 1-12-6 4 3-10-5-7 5 2z'/%3E%3Cpath fill='%23482920' d='M20 10l3 9-2-1-1 11-1-11-2 1z'/%3E%3Cpath fill='%23ffe5ab' d='M16 37l4 2 4-2-4 7z'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  content: " · FUR READY";
 }
 .map-label.site {
   padding: 1px 6px;

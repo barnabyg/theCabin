@@ -125,8 +125,11 @@ for (const distance of [0.75, 55]) {
       [1152, 1.5],
     ]) {
       await page.setViewportSize({ width, height: 820 });
-      await setCamera(page, { x: 8.5, z: 6.5, yaw: 0.15, pitch, distance });
-      const at = await screenOf(page, "N12");
+      // Inspect the raised rail label separately. At maximum zoom the plot centre
+      // and the label can be more than a viewport apart.
+      const rail = { x: 8.25, y: 0.65, z: 6.9, yaw: 0.15, pitch, distance };
+      await setCamera(page, { ...rail, x: rail.x + 0.13 });
+      const at = await screenAt(page, rail.x, rail.y, rail.z);
       await expect
         .poll(async () => {
           const box = await label.boundingBox();
@@ -135,6 +138,8 @@ for (const distance of [0.75, 55]) {
             : Infinity;
         })
         .toBeLessThan(1);
+      const ground = { x: 8.5, y: 0, z: 6.5, yaw: 0.15, pitch, distance };
+      await setCamera(page, ground);
       await clickTile(page, "N12");
       await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "N12");
     }

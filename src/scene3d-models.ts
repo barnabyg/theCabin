@@ -1,16 +1,17 @@
-import { wind } from "./scene3d-wind";
 import * as THREE from "three";
-import { previewSettler } from "./preview-settler";
 import { type Cabin, footprint } from "./cabin";
-import { Mesh, type Vertex } from "./mesh";
 import { cabinPlace, pileSpot } from "./cabin-layout";
+import { laidLogs } from "./log-layout";
+import { Mesh, type Vertex } from "./mesh";
+import { plans } from "./outbuilding";
+import { previewSettler } from "./preview-settler";
 import { geometryOf } from "./scene3d-common";
 import { foliageAtlas } from "./scene3d-foliage";
-import { laidLogs } from "./log-layout";
-import { plans } from "./outbuilding";
-import { gardenBed, basket, vessel, supplies } from "./scene3d-garden";
-import { CAPACITY, pailDrinks } from "./world";
+import { carriedPelts } from "./scene3d-fur";
+import { basket, gardenBed, supplies, vessel } from "./scene3d-garden";
+import { wind } from "./scene3d-wind";
 import type { Plot } from "./world";
+import { CAPACITY, pailDrinks } from "./world";
 
 // Detailed models for the 3D view. They follow the game's footprints and heights so
 // picking, marks and the camera framing line up, and carry the surface detail a free
@@ -999,19 +1000,6 @@ function felledStem3d(mesh: Mesh, x: number, z: number, seed: number) {
   }
 }
 
-function pelt(mesh: Mesh, x: number, z: number, floor: number) {
-  // Spread hide with four feet, a darker ridge and a pale tail tip.
-  for (const side of [-1, 1]) {
-    for (const end of [-1, 1])
-      mesh.round(0xb76432, x + side * 0.085, z + end * 0.075, floor, 0.042, 0.023, 0.045, 7);
-  }
-  mesh.round(0xe3a45c, x, z, floor, 0.095, 0.066, 0.038, 10);
-  mesh.round(0xa34c25, x, z, floor + 0.037, 0.067, 0.034, 0.027, 9);
-  mesh.round(0x593020, x, z, floor + 0.063, 0.034, 0.009, 0.009, 8);
-  mesh.round(0xb76432, x, z + 0.112, floor, 0.042, 0.029, 0.037, 8);
-  mesh.round(0xffdfac, x, z + 0.154, floor, 0.029, 0.006, 0.025, 7);
-}
-
 /** The ground objects of one plot: stump, felled stem, stock, raw rock and any site. */
 export function plotModel3d(
   plot: Plot,
@@ -1035,7 +1023,6 @@ export function plotModel3d(
   // Keep masonry behind the two wood stacks on mixed storage plots.
   if (plot.stock.stone) stonePile3d(mesh, x, z - 0.2, floor, plot.stock.stone, seed * 23);
   supplies(mesh, plot.stock, x, z, floor, plot.site?.kind);
-  if (plot.stock.fur) pelt(mesh, x + 0.16, z + 0.33, floor);
   return siteModel3d(plot.site, x, z, seed, mesh);
 }
 
@@ -1898,7 +1885,7 @@ export function settlerRig(detailedFigure: boolean) {
     stone,
     firewood,
     food,
-    fur: part((m) => pelt(m, 0, 0.11, 0.07)),
+    fur: carriedPelts(),
     wateringCan,
     water,
   };
@@ -1958,6 +1945,7 @@ export function settlerRig(detailedFigure: boolean) {
         level.visible = i === Math.min(count, levels.length) - 1;
       });
     }
+    carried.fur.children[1].visible = count > 1;
     stone.children[1].visible = firewood.children[1].visible = count > 1;
     firewood.position.z = count > 1 ? -0.03 : 0;
     for (const [name, item] of Object.entries(carried)) item.visible = name === material;

@@ -1,3 +1,4 @@
+import { pelt } from "./scene3d-fur";
 import type { timberModels } from "./scene3d-timber";
 import type { DistanceDetail } from "./scene3d-distance";
 import { plotTiles } from "./map-grid";
@@ -169,6 +170,20 @@ export function startWorld3d(
     const geometry = geometryOf(meshes);
     const group = new THREE.Group();
     if (geometry.attributes.position.count) group.add(detailed(geometry));
+    if (plot.stock.fur) {
+      const hide = pelt("ground");
+      hide.position.set(x + 0.3, raised, z + 0.26);
+      if (plot.site?.kind === "Pantry") {
+        // Fold the sides inward along the clear strip in front of the pantry.
+        hide.rotation.y = Math.PI / 2;
+        hide.scale.x = 0.5;
+        hide.position.set(x + 0.27, raised, z + 0.425);
+      }
+      hide.traverse((node) => {
+        node.userData.tile = tile;
+      });
+      group.add(hide);
+    }
     const tree = plot.timber && timber?.model(tile, plot.timber);
     if (tree) group.add(tree);
     const pine = plot.timber === "Tree" && (!tree || tree.userData.species === "pine");
