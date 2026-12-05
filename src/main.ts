@@ -114,12 +114,8 @@ const renderBuildBar = startBuildBar(
   scene3d.resourcePicture,
   chooseBuilding,
 );
-// Choosing a card enters placement for that building; choosing it again leaves.
 function chooseBuilding(kind: PlanKind) {
-  if (game.planning && game.planKind === kind) {
-    leavePlacement();
-    return;
-  }
+  if (game.planning && game.planKind === kind) return;
   game.planKind = kind;
   game.preview = placementOrigin(kind, game.position, game.planFacing);
   game.planning = true;
@@ -719,6 +715,7 @@ function render() {
   element("placement-controls").hidden = !game.planning;
   element("build").setAttribute("aria-expanded", String(game.planning));
   renderBuildBar(game, buildKinds);
+  element("placing-kind").textContent = game.planKind;
   refreshPlan(game.planning);
   renderHaul();
   renderCabinGuide();

@@ -31,7 +31,9 @@ test("the cabin card shows its recipe and counts what the pack holds", async ({ 
   await expect(cabin).toContainText("In pack · logs 1/4 · stone 0/2");
 });
 
-test("choosing a card enters placement and choosing it again leaves", async ({ page }) => {
+test("choosing the active card keeps placement open, including after reopening", async ({
+  page,
+}) => {
   await page.goto("/?rules=quick");
   await action(page, /^Build menu/);
   const bar = page.getByRole("group", { name: "Buildings" });
@@ -50,14 +52,20 @@ test("choosing a card enters placement and choosing it again leaves", async ({ p
   await expect(page.locator("#placement-controls")).toBeVisible();
 
   await card(page, "Well").click();
+  await expect(bar).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
   await expect(page.locator("#plan-menu")).toBeHidden();
   await expect(page.locator("#walk-controls")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Build menu/ })).toBeFocused();
 
-  // The menu reopens on the last choice, and Esc leaves it.
   await action(page, /^Build menu/);
-  await expect(card(page, "Well")).toHaveAttribute("aria-pressed", "true");
+  await card(page, "Garden").click();
+  await page.keyboard.press("Escape");
+  await action(page, /^Build menu/);
+  await expect(page.locator("#placing-kind")).toHaveText("Garden");
+  await card(page, "Garden").click();
+  await expect(page.getByRole("button", { name: "Prepare garden" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(bar).toBeHidden();
   await expect(page.locator("#plan-menu")).toBeHidden();

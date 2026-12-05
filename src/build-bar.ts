@@ -62,7 +62,7 @@ function line(parent: HTMLElement, className: string, id: string) {
 }
 
 /**
- * A bar of building cards along the bottom of the map. Each card is a toggle button
+ * A bar of building cards along the bottom of the map. Each card is a selectable button
  * whose accessible name is the building's name; its recipe, pack count and any
  * disabled reason form its description.
  */
