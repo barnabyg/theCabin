@@ -28,6 +28,7 @@ export function drinkingPailJobs(game: Homestead): Job[] {
   return [
     {
       label: `Fill drinking pail · ${pailDrinks} drinks`,
+      kind: "fill-water",
       minutes: fillPailMinutes,
       rightClick: "when-standing-here",
       paceAfter: loadedStepFor("water"),
@@ -96,6 +97,7 @@ export function forageForFood(game: Homestead, day: number): Job | undefined {
   if (!canForageAt(game, game.position, day)) return;
   return {
     label: "Forage for food · 4 portions",
+    kind: "forage",
     minutes: forageMinutes,
     run: () => {
       const patch = game.plot(game.position);

@@ -156,6 +156,10 @@ export interface SoundState {
   heard: Record<SoundGroup, number>;
   /** The wilderness level under labour: 1 when no labour sound plays. */
   wildernessDip: number;
+  /** The settler is inside a cabin, so the outdoors is muffled. */
+  muffled: boolean;
+  /** Snow lies on the ground, so the wilderness is hushed. */
+  hushed: boolean;
 }
 type SoundHook = {
   __cabinSound: { take(): SoundRequest[]; layers(): string[]; state(): SoundState };

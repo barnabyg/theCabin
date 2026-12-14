@@ -1,6 +1,13 @@
 import { obstructionAt } from "./cabin";
 import { Hearth } from "./night";
-import { distance, type Homestead, type Job, type Point } from "./world";
+import { distance, type Homestead, type Job, type LabourKind, type Point } from "./world";
+
+/** Making and breaking camp, which a click on the tile never starts by itself. */
+export const campKinds = new Set<LabourKind | undefined>([
+  "pitch-tent",
+  "build-campfire",
+  "strike-tent",
+]);
 
 export const tentMinutes = { pitch: 45, strike: 20, campfire: 15 };
 
@@ -34,7 +41,7 @@ export function tentJobs(game: Homestead): Job[] {
       {
         label: "Pitch tent",
         campChange: "pitch",
-        kind: "camp",
+        kind: "pitch-tent",
         minutes: tentMinutes.pitch,
         enabled: !blocked,
         reason: `Needs open ground · ${blocked}`,
@@ -52,7 +59,7 @@ export function tentJobs(game: Homestead): Job[] {
     jobs.push({
       label: "Build campfire",
       campChange: "build-fire",
-      kind: "camp",
+      kind: "build-campfire",
       minutes: tentMinutes.campfire,
       run: () => {
         tent.campfire = new Hearth();
@@ -61,7 +68,7 @@ export function tentJobs(game: Homestead): Job[] {
   jobs.push({
     label: "Strike tent",
     campChange: "pack",
-    kind: "camp",
+    kind: "strike-tent",
     minutes: tentMinutes.strike,
     run: () => {
       // The fire is put out and its unburnt wood left on the ground.

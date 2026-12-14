@@ -61,6 +61,7 @@ export function singleTileBuildMenu(
       const prepared = await takeAction({
         destination: p,
         label: "Prepare garden",
+        kind: "prepare-garden",
         minutes: cost,
         run: () => {
           game.position = { ...p };

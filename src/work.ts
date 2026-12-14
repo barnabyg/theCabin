@@ -1,4 +1,4 @@
-import type { Job, LabourKind } from "./world";
+import type { BuildStage, Job, LabourKind } from "./world";
 
 // Resumable work: a long task whose minutes done are kept on its target, so it can be worked in
 // parts across days, through rest and save and resume. Any target with a `worked` field can be
@@ -16,6 +16,7 @@ export interface Task {
   /** Minutes the whole task takes. */
   total: number;
   kind?: LabourKind;
+  stage?: BuildStage;
   /** False while the task cannot be worked yet, for example before its materials arrive. */
   enabled?: boolean;
   reason?: string;
@@ -47,6 +48,8 @@ export function workJob(target: Resumable, task: Task, minutes: number, label: s
   return {
     label,
     kind: task.kind,
+    stage: task.stage,
+    finishes: target.worked + minutes >= task.total,
     minutes,
     enabled: task.enabled,
     reason: task.reason,

@@ -1,6 +1,14 @@
 import { fuelCoverage } from "./firewood";
 import { drawWater } from "./garden";
-import { loadedStepFor, stepMinutes, room, stockLabel, type Job, type Stock } from "./world";
+import {
+  type BuildStage,
+  loadedStepFor,
+  stepMinutes,
+  room,
+  stockLabel,
+  type Job,
+  type Stock,
+} from "./world";
 import { scaledMinutes, type Rules } from "./rules";
 import { hoursDone, workJobs, type Resumable } from "./work";
 
@@ -20,6 +28,12 @@ export const plans = {
   },
 } as const;
 export type OutbuildingKind = keyof typeof plans;
+/** What building each outbuilding sounds like. */
+const outbuildingParts: Record<OutbuildingKind, BuildStage> = {
+  Well: "well",
+  "Covered woodpile": "woodpile",
+  Pantry: "pantry",
+};
 export interface Plan {
   material: "logs" | "stone";
   amount: number;
@@ -161,6 +175,7 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
         siteWork(site),
         {
           kind: "build",
+          stage: outbuildingParts[site.kind],
           label: `Build ${name}`,
           total: plan.minutes,
           enabled: site.delivered === plan.amount,
@@ -176,6 +191,8 @@ export function buildingJobs(site: Outbuilding, load: Stock, daylight: number): 
     deliver,
     {
       kind: "build",
+      stage: outbuildingParts[site.kind],
+      finishes: true,
       label: `Finish ${name}`,
       minutes: plan.minutes,
       enabled: site.delivered === plan.amount,
