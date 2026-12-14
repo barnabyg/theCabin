@@ -309,6 +309,9 @@ export function startWorld3d(
     switch (kind) {
       case "fell":
         return "chop";
+      // Limbing and bucking swings the axe like splitting does.
+      case "buck":
+        return "split";
       case "pitch-tent":
       case "strike-tent":
       case "build-campfire":
