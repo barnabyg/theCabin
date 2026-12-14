@@ -77,6 +77,15 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Collecting a fur: an iron trap's chain rattling and its jaws clanking.
 - [ ] Arriving at the merchant: a distant church bell over the murmur of voices. It sounds far off, not like a chime or a game reward.
 
+**Weather and shelter** (rest to the rain on 15 November in the pitched tent at L11, then again in a finished cabin; rest into winter; rest to the cold spell on 19 December)
+
+- [ ] Rain in the tent patters close on the canvas; in the cabin it drums dully on the roof overhead; walking out into it gives a soft hiss through the woods. Each is recognisable with eyes closed.
+- [ ] Thunder rolls low and far off at long, irregular intervals, never as a sudden crack.
+- [ ] Inside the cabin the wind, river and wildlife become a low murmur, and the hearth and rain on the roof stay clear. Stepping out brings the outdoors back over a second or two.
+- [ ] Snow on the ground softens and quietens the wilderness: noticeably hushed next to an autumn day.
+- [ ] The cold spell howls through the trees and now and then a frozen trunk cracks, some near and some far. Neither is startling.
+- [ ] Rain, thunder, the howl and frost cracks all sit under labour sounds: chopping and splitting in the rain or the cold spell stay clearly audible, and no weather sound is louder than an axe bite.
+
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.
