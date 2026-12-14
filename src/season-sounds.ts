@@ -77,8 +77,13 @@ function autumnGust(audio: AudioContext, at: number, out: AudioNode, { pitch }: 
 }
 defineSound("cue-autumn", "cues", autumnGust);
 
-/** Returns the per-render update that plays a cue when the season or weather changes. */
+/**
+ * Returns the per-render update that plays a cue when the season changes or new weather
+ * comes. Clearing weather plays nothing: the season it clears to has already been heard.
+ */
 export function seasonSounds() {
+  let season: Campaign["season"] | undefined;
+  let weather: Campaign["weatherTonight"];
   let cue = "";
   let played = false;
   // A cue that could not play yet plays when audio unlocks or is unmuted.
@@ -87,9 +92,12 @@ export function seasonSounds() {
   };
   onSoundReady(play);
   return (campaign: Campaign) => {
-    const next = cues[campaign.weatherTonight ?? campaign.season];
-    if (next === cue) return;
-    cue = next;
+    const next = campaign.weatherTonight;
+    const comes = next && next !== weather ? next : season !== campaign.season && campaign.season;
+    season = campaign.season;
+    weather = next;
+    if (!comes) return;
+    cue = cues[comes];
     played = false;
     play();
   };

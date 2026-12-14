@@ -47,8 +47,7 @@ for (const muted of [false, true]) {
     await expect(page.locator("#message")).toHaveText("Rain tonight · Cover your firewood.");
     expect((await look(page)).rain).toBe(true);
     await expectCue("cue-rain");
-    // The day after the rain turns back to autumn, with its cue.
-    expected.push("cue-autumn");
+    // Clearing weather is not a new season: autumn's cue does not play again after the rain.
     await restUntil(page, `Winter · Day ${day.winter}`, 3);
     await expect.poll(season).toBe("Winter");
     await expectCue("cue-winter");
