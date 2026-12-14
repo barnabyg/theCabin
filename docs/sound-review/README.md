@@ -27,6 +27,13 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Each sound comes from the side of the screen where the work happens and is quieter when the camera is far away. Pan the camera to check.
 - [ ] Repeating the same job a dozen times never sounds identical, yet stays recognisably the same tool.
 
+**Footsteps** (walk across the clearing empty-handed, then carrying a log; repeat in autumn and winter)
+
+- [ ] Autumn steps rustle in leaf litter and winter steps crunch in snow.
+- [ ] Carrying a load slows the steps and gives each a heavier footfall.
+- [ ] Footsteps sit below every other labour sound and come from the settler.
+- [ ] Over a long walk, or many short ones back and forth, footsteps stay in the background and never become tiring or obviously repeated.
+
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.

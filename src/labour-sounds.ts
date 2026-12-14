@@ -61,7 +61,7 @@ function knock(
 }
 
 /** Draws noise and knocks into one output, with this hit's pitch applied. */
-function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
+export function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
   return {
     burst: (at: number, length: number, filter: BiquadFilterType, hz: number, peak: number) =>
       burst(audio, out, at, length, filter, hz * pitch, peak),
