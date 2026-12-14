@@ -58,9 +58,11 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 **Wilderness** (from 11 October; pitch the tent at L11, build and light the campfire; later rest into winter)
 
 - [ ] Before the first click or key press the clearing is silent. After it, wind and the river fade in over a second or two.
-- [ ] The wind swells and drops with the gusts that move the trees and grass on screen.
-- [ ] Autumn wind carries a soft rustle of leaves; winter wind is thinner, with a faint whistle and an occasional creak of bare branches.
-- [ ] Panning the camera down to the river makes it clearly louder; looking north across the clearing leaves it a murmur. Under winter ice it is quieter still.
+- [ ] With eyes closed, the wind and the river are each recognisable and never sound like the same noise: the wind comes and goes, the river babbles steadily.
+- [ ] The wind gusts as the trees and grass bend on screen, and has real lulls between gusts, several seconds with only a faint breath of air or near silence.
+- [ ] Autumn gusts rush through leaves; winter gusts are deeper and hollower through bare branches, with an occasional creak.
+- [ ] Gusts come from different sides and vary a little in pitch and strength. Over 10 minutes, no gust repeats noticeably.
+- [ ] Panning the camera down to the river makes it clearly louder; looking north across the clearing it fades almost to nothing. Under winter ice it is quieter still. The river never reveals its loop point.
 - [ ] A lit campfire or hearth crackles, loudest beside it and fading as the settler walks away. When it burns out, the crackle fades over a few seconds rather than cutting off.
 - [ ] Resting into a new day or season crossfades the layers over a few seconds, with no click or gap.
 - [ ] The wilderness sits under labour sounds and cues: present, never covering a chop or a cue.

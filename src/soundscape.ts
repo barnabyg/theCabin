@@ -92,6 +92,12 @@ const bare = (season: SoundSeason) => season === "Winter" || season === "Thaw";
 /** Loudness of a fire heard from `far` tiles away: full beside it, a murmur across the clearing. */
 export const fireLevel = (far: number) => Math.min(1, 0.15 + 0.85 / (1 + Math.max(0, far - 1) / 2));
 
+/**
+ * Loudness of the river with the camera looking at a point `far` tiles from mid-stream: full
+ * at the water's edge, about 4 tiles out, and close to silent across the clearing.
+ */
+export const riverLevel = (far: number) => Math.exp(-Math.max(0, far - 4) / 2.5);
+
 export function soundscape(input: SoundscapeInput): Soundscape {
   const layers: Record<string, number> = {
     [bare(input.season) ? "wind-bare" : "wind-leaves"]: 0.6,

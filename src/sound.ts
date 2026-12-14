@@ -34,9 +34,16 @@ export interface ClipSlice {
   from: number;
   seconds: number;
 }
+/** How a recorded clip plays. */
+export interface ClipOptions {
+  /** Play only part of the recording. */
+  slice?: ClipSlice;
+  /** Vary each play a little in pitch and loudness, as a gust of wind does. */
+  varied?: boolean;
+}
 type Sound = { group: SoundGroup } & (
   | { voice: Voice }
-  | { clip: string; volume: number; slice?: ClipSlice }
+  | ({ clip: string; volume: number } & ClipOptions)
 );
 const sounds = new Map<string, Sound>();
 
@@ -50,9 +57,9 @@ export function defineClip(
   group: SoundGroup,
   clip: string,
   volume = 1,
-  slice?: ClipSlice,
+  options: ClipOptions = {},
 ) {
-  sounds.set(name, { group, clip, volume, slice });
+  sounds.set(name, { group, clip, volume, ...options });
 }
 const layerVoices = new Map<string, Layer>();
 /** Layers heard from inside the shelter, such as rain on the roof, which muffling spares. */
@@ -319,6 +326,12 @@ const vary = (): Hit => ({
   gain: 0.85 + Math.random() * 0.15,
 });
 const plain: Hit = { pitch: 1, delay: 0, gain: 1 };
+/** A varied recording: up to 6% off pitch and from 60% to full loudness. */
+const varyClip = (): Hit => ({
+  pitch: 1 + (Math.random() - 0.5) * 0.12,
+  delay: 0,
+  gain: 0.6 + Math.random() * 0.4,
+});
 
 /**
  * Play a named sound, optionally placed at a ground point in tiles and started `after` seconds
@@ -332,7 +345,7 @@ export function playSound(
   const sound = sounds.get(name);
   if (!sound) return false;
   if (!started && hasBeenActive()) start();
-  const hit = "voice" in sound ? vary() : { ...plain };
+  const hit = "voice" in sound ? vary() : sound.varied ? varyClip() : { ...plain };
   hit.delay += options.after ?? 0;
   const { pan, distance } = options.at
     ? place(options.at.x, options.at.z)
@@ -374,6 +387,7 @@ export function playSound(
         .then((buffer) => {
           const source = context.createBufferSource();
           source.buffer = buffer;
+          source.playbackRate.value = hit.pitch;
           source.connect(out);
           if (slice) source.start(at, slice.from, slice.seconds);
           else source.start(at);
@@ -384,6 +398,34 @@ export function playSound(
     // Sound is decoration. The game plays on without it.
   }
   return true;
+}
+
+/**
+ * A layer that loops a recording at `volume`, from a random point in it so each start sounds
+ * different. The recording must loop seamlessly: crossfade its end into its start.
+ */
+export function loopedClip(clip: string, volume = 1): Layer {
+  return (audio, out) => {
+    let source: AudioBufferSourceNode | undefined;
+    let stopped = false;
+    const level = audio.createGain();
+    level.gain.value = volume;
+    level.connect(out);
+    void decoded(audio, clip)
+      .then((buffer) => {
+        if (stopped) return;
+        source = audio.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(level);
+        source.start(audio.currentTime, Math.random() * buffer.duration);
+      })
+      .catch(() => {});
+    return () => {
+      stopped = true;
+      source?.stop();
+    };
+  };
 }
 
 // --- Wilderness layers -----------------------------------------------------------------------

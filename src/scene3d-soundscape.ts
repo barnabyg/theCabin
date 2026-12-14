@@ -12,15 +12,22 @@ import {
   setOutdoors,
 } from "./sound";
 import { every, nowAndThen, pageSeconds } from "./sound-clock";
-import { changedLayers, type Soundscape, type SoundFire, soundscape } from "./soundscape";
+import {
+  changedLayers,
+  riverLevel,
+  type Soundscape,
+  type SoundFire,
+  soundscape,
+} from "./soundscape";
 import "./wilderness-sounds";
 import "./wildlife-sounds";
+import { type WindKind, windGusts } from "./wind-gusts";
 import type { Homestead } from "./world";
 
 // Plays the wilderness soundscape for the scene. Each sync gathers the homestead's state into
 // the pure `soundscape` function and crossfades any change of layers; a tick on the page
 // clock then shapes the levels: wind with the gusts that move the trees, the river with the
-// camera's distance from the water.
+// camera's distance from the water. On the same tick, recorded gusts play as the trees bend.
 
 /** Seconds layers crossfade over when the day, season or fires change. */
 export const crossfadeSeconds = 3;
@@ -66,10 +73,17 @@ function callFrom(name: string, { x, z }: Listener) {
 }
 
 /** How loud the river sounds with the camera looking at ground point x, z, from 0 to 1. */
-function riverNear({ x, z }: Listener) {
-  const far = Math.abs(z - centre(section(x)));
-  return 0.3 + 0.7 / (1 + Math.max(0, far - 4) / 6);
+const riverNear = ({ x, z }: Listener) => riverLevel(Math.abs(z - centre(section(x))));
+
+/** Somewhere in the trees around the camera for a gust, so each comes from its own side. */
+function gustFrom({ x, z }: Listener) {
+  const bearing = Math.random() * Math.PI * 2;
+  const far = 3 + Math.random() * 6;
+  return { x: x + Math.sin(bearing) * far, z: z + Math.cos(bearing) * far };
 }
+/** The recorded wind with gusts, if one plays now. */
+const windKind = (layers: Record<string, number>): WindKind | undefined =>
+  "wind-leaves" in layers ? "leaves" : "wind-bare" in layers ? "bare" : undefined;
 
 export function startSoundscape(game: Homestead, look: () => SceneLook, camera: () => Listener) {
   let playing: Soundscape = { layers: {}, wildlife: [], muffled: false, hushed: false };
@@ -77,7 +91,10 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
   /** The level of each layer now, after the gusts and the camera. */
   function level(name: string, base: number) {
     const view = camera();
-    if (name.startsWith("wind-")) return base * (0.45 + 0.55 * gust(pageSeconds(), view.x, view.z));
+    const strength = gust(pageSeconds(), view.x, view.z);
+    // The recorded winds' base all but vanishes in a lull; the warning winds keep a floor.
+    if (name === "wind-leaves" || name === "wind-bare") return base * (0.15 + 0.85 * strength);
+    if (name.startsWith("wind-")) return base * (0.45 + 0.55 * strength);
     if (name === "river") return base * riverNear(view);
     return base;
   }
@@ -98,8 +115,15 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
     playSound(name, { at: callFrom(name, camera()) });
   });
 
+  // Gusts once audio has started, as the gust signal that bends the trees rises.
+  const gusts = windGusts();
   every(tickMs, () => {
     for (const [name, value] of Object.entries(levels())) setLayerLevel(name, value);
+    const kind = windKind(playing.layers);
+    if (!listening || !kind) return;
+    const view = camera();
+    const name = gusts(pageSeconds(), gust(pageSeconds(), view.x, view.z), kind);
+    if (name) playSound(name, { at: gustFrom(view) });
   });
 
   // A lone wolf howls far off once each evening as the last hour of daylight begins, beside

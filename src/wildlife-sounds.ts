@@ -29,7 +29,7 @@ defineClip("wolves", "wilderness", wolves, recorded);
  * The sunset warning: the opening howl of the same recording, far off, as the last hour of
  * daylight begins. A cue rather than wildlife, so the cabin walls do not muffle it.
  */
-defineClip("sunset-howl", "cues", wolves, 0.45, { from: 0, seconds: 5 });
+defineClip("sunset-howl", "cues", wolves, 0.45, { slice: { from: 0, seconds: 5 } });
 
 // One second of white noise, shared by the synthesised calls.
 let hiss: AudioBuffer | undefined;

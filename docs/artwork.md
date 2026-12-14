@@ -34,7 +34,7 @@ The sample cabin shell, rack, forced grove, bank scatter and imported loose log 
 
 The procedural visuals are original project work. The only shipped image is the [woodland atlas](woodland-sample.md), generated with OpenAI from text without third-party reference images and included for redistribution with the game. Keep the four quadrants in order. The generated concept sheet is documentation only. No external model or texture credit is required. Three.js uses the MIT licence. Keep the generated dist/three-LICENSE.txt notice when redistributing the renderer. Record creator, permission, attribution and modifications before introducing external artwork.
 
-For release verification use a fresh checkout. Run `npm.cmd ci`, `npm.cmd run build` and `npm.cmd pack --dry-run`. The source package includes the generators, woodland JPEG, six existing seasonal audio clips and the eight wildlife recordings. The build emits hashed media under dist/art. Publish a clean build because an older output directory can contain stale files.
+For release verification use a fresh checkout. Run `npm.cmd ci`, `npm.cmd run build` and `npm.cmd pack --dry-run`. The source package includes the generators, woodland JPEG, six existing seasonal audio clips, the eight wildlife recordings and the thirteen wind and river recordings. The build emits hashed media under dist/art. Publish a clean build because an older output directory can contain stale files.
 
 ### Wildlife recordings
 
@@ -50,6 +50,18 @@ Eight wildlife calls in `src/art/wildlife-*.mp3` are public-domain or CC0 record
 | wildlife-geese.mp3               | Canada geese, [Geese Honking (distant).ogg](https://commons.wikimedia.org/wiki/File:Geese_Honking_(distant).ogg)                           | U.S. Fish and Wildlife Service | Public domain (PD-USGov-FWS) | whole     |
 | wildlife-wolves.mp3              | Gray wolves, [Wolf howls.ogg](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg)                                                      | U.S. Fish and Wildlife Service | Public domain (PD-USGov-FWS) | 0–12 s    |
 | wildlife-spring-peepers.mp3      | Spring peepers, [Spring Peeper (Pseudacris crucifer).ogg](https://commons.wikimedia.org/wiki/File:Spring_Peeper_(Pseudacris_crucifer).ogg) | Don Becker                     | CC0 1.0                      | 8–18 s    |
+
+### Wind and river recordings
+
+The wind and river beds in `src/art/wind-*.mp3` and `src/art/river.mp3` are cut from three CC0 or public-domain field recordings, about 500 KB together. Each licence was checked on its source page in December 2026. The Freesound originals need an account to download, so the clips are cut from Freesound's public 128 kbit/s MP3 previews of the same CC0 sounds. Every clip was edited the same way as the wildlife: trimmed to the span shown, mixed to mono, high-passed at 150 Hz, loudness-normalised to −20 LUFS and encoded as 48 kbit/s, 22.05 kHz MP3 without metadata. Gusts fade in over 0.4 s and out over 1 s. The base loops and the river have no fades: the last second (river: last 2 s) of each span is crossfaded with equal power into its start, so the clip loops without a seam. The bare-branch base is also low-passed at 2.5 kHz to remove faint birdsong. Each gust is a separate rise and fall in the recording, chosen where a spectral scan found no birdsong.
+
+| File                         | Source                                                                                                                                  | Creator    | Licence                 | Span                                                                |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------- | ------------------------------------------------------------------- |
+| river.mp3                    | Small creek in Webster, New York, [Forest lawn creek.ogg](https://commons.wikimedia.org/wiki/File:Forest_lawn_creek.ogg)                | Dsw4       | Public domain (PD-self) | 69–91.9 s, looped                                                   |
+| wind-leaves-base.mp3         | Wind in backyard trees in spring, Maine, [Wind in Trees](https://freesound.org/people/bone666138/sounds/520183/)                        | bone666138 | CC0 1.0                 | 200–207 s, looped                                                   |
+| wind-leaves-gust-1.mp3 to -5 | Same recording                                                                                                                          | bone666138 | CC0 1.0                 | 116.75–122.25, 109.5–114.5, 306.75–311.75, 27.5–32.5, 332.5–337.5 s |
+| wind-bare-base.mp3           | Winter wind in bare trees, Toronto, [Wind winter trees variable gusts 70km mono clean](https://freesound.org/people/TRP/sounds/574565/) | TRP        | CC0 1.0                 | 94.5–100.9 s, looped                                                |
+| wind-bare-gust-1.mp3 to -5   | Same recording                                                                                                                          | TRP        | CC0 1.0                 | 4.5–9.5, 84.75–90.25, 115.5–120.5, 240.75–245.75, 197–202 s         |
 
 ## Quality and fallbacks
 
