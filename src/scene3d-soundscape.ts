@@ -21,7 +21,7 @@ import {
 } from "./soundscape";
 import "./wilderness-sounds";
 import "./wildlife-sounds";
-import { type WindKind, windGusts } from "./wind-gusts";
+import { type WindKind, windDrift, windGusts } from "./wind-gusts";
 import type { Homestead } from "./world";
 
 // Plays the wilderness soundscape for the scene. Each sync gathers the homestead's state into
@@ -88,13 +88,14 @@ const windKind = (layers: Record<string, number>): WindKind | undefined =>
 export function startSoundscape(game: Homestead, look: () => SceneLook, camera: () => Listener) {
   let playing: Soundscape = { layers: {}, wildlife: [], muffled: false, hushed: false };
 
-  /** The level of each layer now, after the gusts and the camera. */
+  // The wind's steady base drifts slowly on its own. It must not follow the swaying plants:
+  // their regular rhythm, about 0.65 Hz, made the wind chug like a steam train. The recorded
+  // gusts carry the swells.
+  const drift = windDrift();
+  /** The level of each layer now, after the wind's drift and the camera. */
   function level(name: string, base: number) {
     const view = camera();
-    const strength = gust(pageSeconds(), view.x, view.z);
-    // The recorded winds' base all but vanishes in a lull; the warning winds keep a floor.
-    if (name === "wind-leaves" || name === "wind-bare") return base * (0.15 + 0.85 * strength);
-    if (name.startsWith("wind-")) return base * (0.45 + 0.55 * strength);
+    if (name.startsWith("wind-")) return base * drift(pageSeconds());
     if (name === "river") return base * riverNear(view);
     return base;
   }

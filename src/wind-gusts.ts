@@ -45,3 +45,38 @@ export function windGusts(random = Math.random) {
     return deal(kind);
   };
 }
+
+/** The lowest and highest level the wind's steady base drifts between, from 0 to 1. */
+export const windDriftRange = [0.35, 1] as const;
+/** Shortest and longest time, in seconds, the base takes to drift to its next level. */
+const driftSeconds = [8, 20] as const;
+
+/**
+ * The wind's steady level over time. It glides to a new level, picked at random, over 8 to
+ * 20 s, then to another: a slow, irregular breathing. Call it with page-clock seconds. It
+ * never follows the swaying plants, whose regular rhythm made the wind chug.
+ */
+export function windDrift(random = Math.random) {
+  const [low, high] = windDriftRange;
+  const pick = () => low + random() * (high - low);
+  let from = pick();
+  let to = pick();
+  let start: number | undefined;
+  let length = 0;
+  const next = (seconds: number) => {
+    start = seconds;
+    length = driftSeconds[0] + random() * (driftSeconds[1] - driftSeconds[0]);
+  };
+  return (seconds: number) => {
+    if (start === undefined) next(seconds);
+    while (seconds - (start as number) >= length) {
+      const ended = (start as number) + length;
+      from = to;
+      to = pick();
+      next(ended);
+    }
+    // An eased glide, so each change of level starts and ends gently.
+    const t = (seconds - (start as number)) / length;
+    return from + (to - from) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+  };
+}

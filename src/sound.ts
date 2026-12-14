@@ -162,13 +162,10 @@ function setDip(level: number, seconds: number) {
 
 function applyVolumes() {
   if (!graph) return;
-  const { audio, master, group } = graph;
-  master.gain.setValueAtTime(muted ? 0 : volumes.master, audio.currentTime);
+  const { master, group } = graph;
+  jump(master.gain, muted ? 0 : volumes.master);
   for (const name of groups)
-    group[name].gain.setValueAtTime(
-      volumes[name] * (name === "wilderness" ? dip : 1),
-      audio.currentTime,
-    );
+    jump(group[name].gain, volumes[name] * (name === "wilderness" ? dip : 1));
 }
 
 function build(): Graph | undefined {
@@ -246,15 +243,11 @@ export function setOutdoors(next: { muffled: boolean; hushed: boolean }, seconds
 }
 function applyOutdoors(seconds: number) {
   if (!graph) return;
-  const { audio, outdoors: node } = graph;
+  const { outdoors: node } = graph;
   const hz = outdoors.muffled ? 450 : outdoors.hushed ? 2800 : 18000;
   const level = (outdoors.muffled ? 0.55 : 1) * (outdoors.hushed ? 0.6 : 1);
-  const now = audio.currentTime;
-  const end = now + Math.max(0.02, seconds);
   try {
-    node.filter.frequency.cancelScheduledValues(now);
-    node.filter.frequency.setValueAtTime(node.filter.frequency.value, now);
-    node.filter.frequency.exponentialRampToValueAtTime(hz, end);
+    approach(node.filter.frequency, hz, seconds);
     glide(node.level, level, seconds);
   } catch {
     // Muffling is decoration too.
@@ -467,12 +460,29 @@ export function setLayerLevel(name: string, level: number, seconds = 0.4) {
   if (graph && layer && !layer.leaving) glide(layer.level, level, seconds);
 }
 
-function glide(node: GainNode, level: number, seconds: number) {
+/** The level each gain node is gliding to, so an unchanged level schedules nothing. */
+const targets = new WeakMap<AudioParam, number>();
+/**
+ * Glide an audio parameter towards `value`, nearly there after `seconds`. It never reads the
+ * parameter back: Firefox reports a stale value mid-change, so restarting a ramp from it made
+ * every 250 ms level update knock the wind and river down, a 4 Hz chug.
+ */
+function approach(param: AudioParam, value: number, seconds: number) {
+  if (!graph || targets.get(param) === value) return;
+  targets.set(param, value);
+  // A target curve starts from wherever the parameter is, as the audio thread knows it.
+  param.setTargetAtTime(value, graph.audio.currentTime, Math.max(0.005, seconds / 4));
+}
+/** Set an audio parameter at once, cancelling any glide that would carry it elsewhere. */
+function jump(param: AudioParam, value: number) {
   if (!graph) return;
   const now = graph.audio.currentTime;
-  node.gain.cancelScheduledValues(now);
-  node.gain.setValueAtTime(node.gain.value, now);
-  node.gain.linearRampToValueAtTime(Math.min(1, Math.max(0, level)), now + Math.max(0.02, seconds));
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(value, now);
+  targets.set(param, value);
+}
+function glide(node: GainNode, level: number, seconds: number) {
+  approach(node.gain, Math.min(1, Math.max(0, level)), seconds);
 }
 
 function stopLayer(name: string) {
