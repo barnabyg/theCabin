@@ -2,6 +2,7 @@ import { windTime, disturb } from "./scene3d-wind";
 import { plotTiles, plotIndex } from "./map-grid";
 import * as THREE from "three";
 import { Cabin, footprint } from "./cabin";
+import { playFootsteps } from "./footsteps";
 import { playLabourSound } from "./labour-sounds";
 import { Mesh, type Vertex } from "./mesh";
 import { chimneyTop, firebox, placeOnCabin } from "./cabin-layout";
@@ -16,7 +17,7 @@ import {
   type TreeDetail,
 } from "./scene3d-models";
 import type { startLabels } from "./scene3d-labels";
-import type { Homestead, Labour, Point } from "./world";
+import { type Homestead, type Labour, type Point, quantity } from "./world";
 
 // Labour feedback in the 3D view: a felled tree
 // topples, splitting throws chips, a stage just built rises, a lit hearth smokes and, from
@@ -273,11 +274,12 @@ export function startEffects3d(
   game.onLabour = (labour: Labour) => {
     targets.labour(labour);
     playLabourSound(labour);
+    if (labour.kind === "walk") playFootsteps(labour, quantity(game.load) > 0);
     labels.float(labour);
     const now = performance.now();
     if (!reducedMotion()) {
       if (labour.kind === "fell") fall(plotIndex(labour.tile), now);
-      if (labour.kind === "split") chips(labour.tile, now);
+      if (labour.kind === "split" || labour.kind === "buck") chips(labour.tile, now);
       for (const [target, stage] of sites()) {
         const before = built.get(target);
         if (before !== undefined && stage > before) rise(target, now, labour.minutes);

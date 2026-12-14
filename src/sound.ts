@@ -6,6 +6,8 @@
 // sounds past a cap on simultaneous voices. Failures are swallowed: sound is decoration.
 // The test hook `window.__cabinSound` reports every request, muted or not.
 
+import { after } from "./sound-clock";
+
 export type SoundGroup = "wilderness" | "labour" | "cues";
 const groups: SoundGroup[] = ["wilderness", "labour", "cues"];
 
@@ -267,35 +269,93 @@ export function playSound(
 }
 
 // --- Wilderness layers -----------------------------------------------------------------------
-const wanted = new Set<string>();
-const running = new Map<string, () => void>();
-/** Run exactly these wilderness layers, starting and stopping as needed. */
-export function setLayers(names: Iterable<string>) {
+// Each running layer plays through its own level, so layers crossfade and follow signals such
+// as the wind's gusts. A layer fading out keeps running, and is reported, until its fade ends
+// on the page clock.
+interface Running {
+  stop(): void;
+  level: GainNode;
+  /** Cancels the pending stop of a layer fading out. */
+  leaving?: () => void;
+}
+/** The layers wanted now, with their levels from 0 to 1. */
+const wanted = new Map<string, number>();
+const running = new Map<string, Running>();
+/** Seconds a new or dropped layer fades over. */
+let fade = 0;
+
+/**
+ * Run exactly these wilderness layers, starting and stopping as needed. Pass levels from 0 to
+ * 1 to set how loud each plays, and `fadeSeconds` to crossfade layers in and out.
+ */
+export function setLayers(layers: Iterable<string> | Record<string, number>, fadeSeconds = 0) {
   wanted.clear();
-  for (const name of names) if (layerVoices.has(name)) wanted.add(name);
+  const entries: [string, number][] =
+    Symbol.iterator in layers
+      ? [...(layers as Iterable<string>)].map((name) => [name, 1])
+      : Object.entries(layers);
+  for (const [name, level] of entries) if (layerVoices.has(name)) wanted.set(name, level);
+  fade = fadeSeconds;
   syncLayers();
 }
+
+/** Glide a running layer to `level`, from 0 to 1, without starting or stopping it. */
+export function setLayerLevel(name: string, level: number, seconds = 0.4) {
+  if (!wanted.has(name)) return;
+  wanted.set(name, level);
+  const layer = running.get(name);
+  if (graph && layer && !layer.leaving) glide(layer.level, level, seconds);
+}
+
+function glide(node: GainNode, level: number, seconds: number) {
+  if (!graph) return;
+  const now = graph.audio.currentTime;
+  node.gain.cancelScheduledValues(now);
+  node.gain.setValueAtTime(node.gain.value, now);
+  node.gain.linearRampToValueAtTime(Math.min(1, Math.max(0, level)), now + Math.max(0.02, seconds));
+}
+
+function stopLayer(name: string) {
+  const layer = running.get(name);
+  if (!layer) return;
+  running.delete(name);
+  try {
+    layer.stop();
+    layer.level.disconnect();
+  } catch {
+    // Already stopped.
+  }
+}
+
 function syncLayers() {
-  for (const [name, stop] of running)
-    if (!wanted.has(name)) {
-      running.delete(name);
-      try {
-        stop();
-      } catch {
-        // Already stopped.
-      }
+  for (const [name, layer] of running)
+    if (!wanted.has(name) && !layer.leaving) {
+      if (fade > 0 && graph) {
+        glide(layer.level, 0, fade);
+        layer.leaving = after(fade * 1000, () => stopLayer(name));
+      } else stopLayer(name);
     }
   if (!started || !graph) return;
-  for (const name of wanted)
-    if (!running.has(name))
-      try {
-        running.set(
-          name,
-          layerVoices.get(name)?.(graph.audio, graph.group.wilderness) ?? (() => {}),
-        );
-      } catch {
-        // A layer that fails stays silent.
-      }
+  for (const [name, level] of wanted) {
+    const layer = running.get(name);
+    if (layer) {
+      // A layer wanted back before its fade ended returns from where it is.
+      layer.leaving?.();
+      layer.leaving = undefined;
+      glide(layer.level, level, fade);
+      continue;
+    }
+    try {
+      const out = graph.audio.createGain();
+      out.gain.value = 0;
+      out.connect(graph.group.wilderness);
+      const stop = layerVoices.get(name)?.(graph.audio, out) ?? (() => {});
+      running.set(name, { stop, level: out });
+      glide(out, level, Math.max(fade, 1.5));
+    } catch {
+      // A layer that fails stays silent.
+    }
+  }
 }
 
 // A small hook for browser tests, beside the scene's `__cabin3d`.

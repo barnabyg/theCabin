@@ -18,11 +18,16 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] **Sound on** mutes every sound at once and stays off after a reload.
 - [ ] Switching to another tab silences the game. Returning resumes it.
 
-**Labour** (walk to I9, fell the tree, limb and buck, split, pick up and set down logs; in a finished cabin, add firewood and light the hearth)
+**Labour** (walk to I9, fell the tree, limb and buck, split, clear the stump for an hour; work the rock at J10; pick up and set down logs, stone and firewood, and deliver logs and stone to a cabin blueprint; in a finished cabin, add firewood and light the hearth)
 
 - [ ] Felling: three axe bites, then the trunk landing as the tree finishes falling.
-- [ ] Limbing, bucking and splitting: a sharp crack with a short wooden ring.
-- [ ] Setting down: a dull wooden thump.
+- [ ] Limbing and bucking: two short axe cuts, then a branch snapping with a twiggy crackle. It must be easy to tell apart from splitting.
+- [ ] Splitting: a sharp maul crack with a short wooden ring.
+- [ ] Clearing a stump: a spade biting soil, roots tearing, then a dull crack as it gives.
+- [ ] Working rock: steel ringing on stone, then a patter of falling chips. The ring must not sound like a bell or a note.
+- [ ] Setting down logs: a low boom. Stone: a hard clack. Firewood: a light clatter. Each is recognisable with eyes closed.
+- [ ] Delivering to a building site sounds like setting down the material delivered.
+- [ ] Setting down other things, such as water or food: a dull wooden thump.
 - [ ] Lighting the hearth: kindling crackle, then a soft whoosh.
 - [ ] Each sound comes from the side of the screen where the work happens and is quieter when the camera is far away. Pan the camera to check.
 - [ ] Repeating the same job a dozen times never sounds identical, yet stays recognisably the same tool.
@@ -40,6 +45,23 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] A job that completes its task ends with a clear finishing sound. Working another hour without finishing has none.
 - [ ] The settler's grunt or exhale is heard now and then during heavy work (about one strike in seven), never on every job, and never sounds like speech.
 
+**Footsteps** (walk across the clearing empty-handed, then carrying a log; repeat in autumn and winter)
+
+- [ ] Autumn steps rustle in leaf litter and winter steps crunch in snow.
+- [ ] Carrying a load slows the steps and gives each a heavier footfall.
+- [ ] Footsteps sit below every other labour sound and come from the settler.
+- [ ] Over a long walk, or many short ones back and forth, footsteps stay in the background and never become tiring or obviously repeated.
+
+**Wilderness** (from 11 October; pitch the tent at L11, build and light the campfire; later rest into winter)
+
+- [ ] Before the first click or key press the clearing is silent. After it, wind and the river fade in over a second or two.
+- [ ] The wind swells and drops with the gusts that move the trees and grass on screen.
+- [ ] Autumn wind carries a soft rustle of leaves; winter wind is thinner, with a faint whistle and an occasional creak of bare branches.
+- [ ] Panning the camera down to the river makes it clearly louder; looking north across the clearing leaves it a murmur. Under winter ice it is quieter still.
+- [ ] A lit campfire or hearth crackles, loudest beside it and fading as the settler walks away. When it burns out, the crackle fades over a few seconds rather than cutting off.
+- [ ] Resting into a new day or season crossfades the layers over a few seconds, with no click or gap.
+- [ ] The wilderness sits under labour sounds and cues: present, never covering a chop or a cue.
+
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.
@@ -48,6 +70,7 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 
 - [ ] No labour sound is startling next to the season cues. Note any that are too loud or too quiet.
 - [ ] After 10 minutes, no sound has become irritating or obviously looped.
+- [ ] Over 10 minutes of the wilderness bed alone, the wind, river and fire never reveal a repeating loop, a steady drone or hiss, and stay at a level you could leave on all evening.
 - [ ] Nothing sounds electronic, musical or out of place for the Illinois Country around 1750.
 
 Record the revision, browser and any findings below each review.

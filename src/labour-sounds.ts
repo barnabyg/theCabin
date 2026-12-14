@@ -1,5 +1,5 @@
 import { defineSound, type Hit, playSound } from "./sound";
-import type { BuildStage, Labour, LabourKind } from "./world";
+import type { BuildStage, Labour, LabourKind, Material } from "./world";
 
 // Short synthesised labour sounds, so the game ships no extra audio files. Each registers a
 // stable name in the labour group; `labourSounds` maps a labour event to its named strikes.
@@ -60,6 +60,26 @@ function knock(
   tone.stop(at + length + 0.02);
 }
 
+// A struck metal partial: a sine at a fixed pitch that rings out.
+function ring(
+  audio: AudioContext,
+  out: AudioNode,
+  at: number,
+  hz: number,
+  length: number,
+  peak: number,
+) {
+  const tone = audio.createOscillator();
+  tone.frequency.value = hz;
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + 0.002);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  tone.connect(gain).connect(out);
+  tone.start(at);
+  tone.stop(at + length + 0.02);
+}
+
 // A slow wooden creak: a buzzing tone that wavers in pitch through a resonant filter.
 function creak(
   audio: AudioContext,
@@ -90,13 +110,15 @@ function creak(
   tone.stop(at + length + 0.02);
 }
 
-/** Draws noise, knocks and creaks into one output, with this hit's pitch applied. */
-function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
+/** Draws noise, knocks, rings and creaks into one output, with this hit's pitch applied. */
+export function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
   return {
     burst: (at: number, length: number, filter: BiquadFilterType, hz: number, peak: number) =>
       burst(audio, out, at, length, filter, hz * pitch, peak),
     knock: (at: number, from: number, to: number, length: number, peak: number) =>
       knock(audio, out, at, from * pitch, to * pitch, length, peak),
+    ring: (at: number, hz: number, length: number, peak: number) =>
+      ring(audio, out, at, hz * pitch, length, peak),
     creak: (at: number, hz: number, length: number, peak: number) =>
       creak(audio, out, at, hz * pitch, length, peak),
   };
@@ -119,6 +141,65 @@ defineSound("maul-split", "labour", (audio, t, out, hit) => {
   knock(t, 520, 260, 0.1, 0.3);
   knock(t + 0.12, 380, 300, 0.06, 0.15);
   return 0.2;
+});
+defineSound("axe-buck", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // Two short axe cuts into a limb, then the branch snaps and its twigs crackle.
+  for (const at of [0, 0.16]) {
+    burst(t + at, 0.05, "bandpass", 1600, 0.45);
+    knock(t + at, 300, 170, 0.07, 0.25);
+  }
+  burst(t + 0.34, 0.04, "highpass", 2600, 0.55);
+  knock(t + 0.34, 700, 380, 0.05, 0.2);
+  for (let i = 0; i < 4; i++)
+    burst(t + 0.38 + i * 0.035 + Math.random() * 0.02, 0.02, "highpass", 3400, 0.18);
+  return 0.55;
+});
+defineSound("spade-stump", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // The spade bites soil with a gritty scrape.
+  burst(t, 0.16, "bandpass", 900, 0.4);
+  knock(t, 160, 110, 0.06, 0.2);
+  // Roots tear in fibrous rips, then the stump gives with a dull crack.
+  for (let i = 0; i < 5; i++)
+    burst(t + 0.22 + i * 0.05 + Math.random() * 0.03, 0.05, "bandpass", 1200 + i * 120, 0.22);
+  burst(t + 0.55, 0.05, "highpass", 1800, 0.5);
+  knock(t + 0.55, 240, 90, 0.2, 0.4);
+  return 0.8;
+});
+defineSound("pickaxe-on-rock", "labour", (audio, t, out, hit) => {
+  const { burst, ring } = tools(audio, out, hit);
+  // Steel rings on stone, then broken chips patter down.
+  burst(t, 0.02, "highpass", 3000, 0.5);
+  ring(t, 2350, 0.35, 0.18);
+  ring(t, 3720, 0.22, 0.1);
+  ring(t, 5100, 0.12, 0.05);
+  for (let i = 0; i < 6; i++)
+    burst(t + 0.12 + i * 0.045 + Math.random() * 0.03, 0.015, "bandpass", 4200, 0.15);
+  return 0.5;
+});
+defineSound("set-down-logs", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // A heavy log lands with a low boom.
+  knock(t, 110, 42, 0.45, 0.6);
+  burst(t, 0.3, "lowpass", 260, 0.35);
+  return 0.5;
+});
+defineSound("set-down-stone", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // Stone clacks on stone and settles.
+  burst(t, 0.03, "bandpass", 2400, 0.5);
+  knock(t, 1100, 850, 0.05, 0.2);
+  burst(t + 0.09, 0.025, "bandpass", 2000, 0.25);
+  knock(t + 0.09, 950, 760, 0.04, 0.1);
+  return 0.2;
+});
+defineSound("set-down-firewood", "labour", (audio, t, out, hit) => {
+  const { knock } = tools(audio, out, hit);
+  // Split pieces clatter onto the pile.
+  for (let i = 0; i < 6; i++)
+    knock(t + i * 0.055 + Math.random() * 0.03, 480 + Math.random() * 260, 300, 0.06, 0.25);
+  return 0.45;
 });
 defineSound("set-down", "labour", (audio, t, out, hit) => {
   const { burst, knock } = tools(audio, out, hit);
@@ -216,9 +297,18 @@ defineSound("settler-breath", "labour", (audio, t, out, hit) => {
 
 const byKind: Partial<Record<LabourKind, string>> = {
   fell: "axe-fell",
+  buck: "axe-buck",
   split: "maul-split",
+  dig: "spade-stump",
+  mine: "pickaxe-on-rock",
   "set-down": "set-down",
   "light-hearth": "hearth-catch",
+};
+/** Setting down or delivering sounds like the heaviest material put down. */
+const setDownBy: Partial<Record<Material, string>> = {
+  logs: "set-down-logs",
+  stone: "set-down-stone",
+  firewood: "set-down-firewood",
 };
 const byStage: Record<BuildStage, string> = {
   footings: "build-footings",
@@ -230,10 +320,25 @@ const byStage: Record<BuildStage, string> = {
   woodpile: "build-shingle",
   pantry: "build-notch",
 };
+/** The named sound one strike of a labour event makes, if any. */
+export const labourSound = (labour: Labour) =>
+  labour.kind === "set-down"
+    ? (labour.setDown?.[0] && setDownBy[labour.setDown[0]]) || "set-down"
+    : labour.kind === "build" && labour.stage
+      ? byStage[labour.stage]
+      : labour.kind && byKind[labour.kind];
+
 /** Sounds that already hold a whole job's arc, such as felling's chops and crash: play once. */
-const once = new Set(["axe-fell", "set-down", "hearth-catch"]);
+const once = new Set([
+  "axe-fell",
+  "set-down",
+  "set-down-logs",
+  "set-down-stone",
+  "set-down-firewood",
+  "hearth-catch",
+]);
 /** Work heavy enough that the settler is sometimes heard catching breath. */
-const heavy = new Set<LabourKind>(["fell", "split", "dig", "mine", "build"]);
+const heavy = new Set<LabourKind>(["fell", "buck", "split", "dig", "mine", "build"]);
 /** The most strikes one job plays, however long it runs. */
 export const strikeCap = 5;
 /** Seconds between strikes. */
@@ -253,10 +358,7 @@ export interface LabourHit {
  * stage's sound and settles when the stage is done; the cabin's last stage settles most.
  */
 export function labourSounds(labour: Labour): LabourHit[] {
-  const strike =
-    labour.kind === "build" && labour.stage
-      ? byStage[labour.stage]
-      : labour.kind && byKind[labour.kind];
+  const strike = labourSound(labour);
   if (!strike) return [];
   const strikes = once.has(strike)
     ? 1

@@ -104,6 +104,7 @@ export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 })
 /** "camp" is pitching or striking the tent or building its campfire. */
 export type LabourKind =
   | "fell"
+  | "buck"
   | "split"
   | "set-down"
   | "light-hearth"
@@ -134,6 +135,8 @@ export interface Labour {
   minutes: number;
   /** Materials that came into being on the map or in the pack. */
   gains: [Material, number][];
+  /** What a set-down or delivery took out of the pack, heaviest first. */
+  setDown?: Material[];
 }
 export interface Job {
   label: string;
@@ -177,7 +180,7 @@ export function timberTask(plot: Plot): Task | undefined {
   if (plot.timber === "Felled")
     return {
       label: `Limb and buck ${logsPerTree} logs`,
-      kind: "split",
+      kind: "buck",
       total: timberMinutes.buck,
       complete: () => {
         plot.timber = "Stump";
@@ -377,6 +380,7 @@ export class Homestead {
   commit(job: Job) {
     if (job.enabled === false || job.minutes > this.daylight) return;
     const before = this.onLabour && this.stockTotals();
+    const carried = { ...this.load };
     this.daylight -= job.minutes;
     job.run();
     this.message = job.label;
@@ -391,6 +395,9 @@ export class Homestead {
       gains: materials
         .map((material): [Material, number] => [material, after[material] - before[material]])
         .filter(([, n]) => n > 0),
+      ...(job.kind === "set-down" && {
+        setDown: materials.filter((material) => this.load[material] < carried[material]),
+      }),
     });
   }
   walkJob(p: Point): Job {
