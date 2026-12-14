@@ -32,8 +32,10 @@ export function soundPanel() {
     opener.setAttribute("aria-expanded", String(value));
   };
   opener.onclick = () => open(opener.getAttribute("aria-expanded") !== "true");
+  // Escape closes the panel only: a building placement stays in hand.
   levels.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    event.stopPropagation();
     open(false);
     opener.focus();
   });

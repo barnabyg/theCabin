@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { action, pausedClock, soundState, standAt, takeSounds, walkTo } from "./controls";
+import {
+  action,
+  cameraOf,
+  chooseBuilding,
+  pausedClock,
+  setCamera,
+  soundState,
+  standAt,
+  takeSounds,
+  walkTo,
+} from "./controls";
 import { day, finishedCabin, openWinter, setDay } from "./winter-route";
 
 // The sound panel: mute plus master, wilderness and labour volumes, read through the page and
@@ -91,6 +101,35 @@ test("the panel works from the keyboard", async ({ page }) => {
   await expect(group).toBeHidden();
   await expect(levels).toBeFocused();
   await expect(levels).toHaveAttribute("aria-expanded", "false");
+});
+
+test("keys on the volume panel stay with the panel, not the map or the build menu", async ({
+  page,
+}) => {
+  await pausedClock(page);
+  await page.goto("/");
+  await action(page, /^Build menu/);
+  await chooseBuilding(page, "Garden");
+  await expect(page.locator("#placement-controls")).toBeVisible();
+  await page.getByRole("button", { name: "Sound volumes" }).click();
+  const master = page.getByRole("slider", { name: "Master volume" });
+  await master.focus();
+
+  // Home, End and the page keys move the slider; the camera stays where it was.
+  await setCamera(page, { x: 3, z: 3, distance: 12 });
+  const camera = await cameraOf(page);
+  await page.keyboard.press("Home");
+  await expect(master).toHaveValue("0");
+  await page.keyboard.press("End");
+  await page.keyboard.press("PageDown");
+  await page.keyboard.press("PageUp");
+  await expect(master).toHaveValue("100");
+  expect(await cameraOf(page)).toEqual(camera);
+
+  // Escape closes the panel and leaves the garden placement in hand.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Volumes" })).toBeHidden();
+  await expect(page.locator("#placement-controls")).toBeVisible();
 });
 
 test("mute silences every group whatever the volumes are", async ({ page }) => {
