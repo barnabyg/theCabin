@@ -12,6 +12,7 @@ export class Hearth {
       {
         label: "Add firewood · 1 piece",
         campChange: "feed",
+        kind: "feed-fire",
         minutes,
         enabled: !!source,
         reason: "No firewood within reach",

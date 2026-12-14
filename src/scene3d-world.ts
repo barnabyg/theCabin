@@ -28,6 +28,7 @@ import {
   coordinate,
   type Homestead,
   type Labour,
+  type LabourKind,
   type Material,
   type Plot,
   type Point,
@@ -304,22 +305,36 @@ export function startWorld3d(
   figure.add(footShadow);
   pickables.add(figure);
   // A job done where the settler stands plays a short working pose.
+  function workPose(kind: LabourKind | undefined): Pose {
+    switch (kind) {
+      case "fell":
+        return "chop";
+      case "pitch-tent":
+      case "strike-tent":
+      case "build-campfire":
+        return "build";
+      case "sow":
+      case "harvest":
+        return "garden";
+      case "split":
+      case "dig":
+      case "mine":
+      case "build":
+      case "water":
+        return kind;
+      default:
+        return "lift";
+    }
+  }
   let work: { pose: Pose; t: number; transferLog?: boolean } | undefined;
   const workSeconds = 0.9;
   function labour({ kind }: Labour) {
-    if (reduced.matches || kind === "walk") {
+    // Arriving in town happens off the map, so the settler does not work.
+    if (reduced.matches || kind === "walk" || kind === "market") {
       work = undefined;
       return;
     }
-    const pose =
-      kind === "fell"
-        ? "chop"
-        : kind === "camp"
-          ? "build"
-          : kind === "light-hearth" || kind === "set-down" || !kind
-            ? "lift"
-            : kind;
-    work = { pose, t: 0 };
+    work = { pose: workPose(kind), t: 0 };
   }
   // Gameplay commits immediately. Exchange the two visual inventories together
   // at hand contact, including when another order interrupts the gesture.

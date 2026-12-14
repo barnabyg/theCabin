@@ -101,19 +101,28 @@ export function walkRoute(from: Point, target: Point) {
 }
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
-/** "camp" is pitching or striking the tent or building its campfire. */
+/** Kinds only choose a job's sound and effects; they change no rules, minutes or saves. */
 export type LabourKind =
   | "fell"
   | "split"
   | "set-down"
   | "light-hearth"
   | "walk"
-  | "camp"
   | "dig"
   | "mine"
   | "build"
-  | "garden"
-  | "water";
+  | "water"
+  | "pitch-tent"
+  | "strike-tent"
+  | "build-campfire"
+  | "feed-fire"
+  | "prepare-garden"
+  | "sow"
+  | "harvest"
+  | "fill-water"
+  | "forage"
+  | "trapline"
+  | "market";
 export interface Labour {
   kind?: LabourKind;
   /** Where the settler stands once the job is done. */

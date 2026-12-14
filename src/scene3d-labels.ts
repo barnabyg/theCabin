@@ -15,7 +15,7 @@ const minus = "−";
 
 /** What a job made and the daylight it cost, such as "+4 logs" and "−12 min". Walks show nothing. */
 function floatLines(labour: Labour) {
-  if (labour.kind === "walk") return [];
+  if (labour.kind === "walk" || labour.kind === "market") return [];
   const lines = labour.gains.map(
     ([material, n]) =>
       `+${n} ${material === "logs" && n === 1 ? "log" : material === "wateringCan" ? "garden water" : material}`,
