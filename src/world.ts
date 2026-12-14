@@ -15,6 +15,7 @@ export { COLS, LAND_ROWS, coordinate, land, type Point } from "./map-grid";
 export const CAPACITY = 2;
 export const pailDrinks = 4;
 export const minutes = { emptyStep: 1, loadedStep: 2, dragStep: 3, transfer: 1 };
+// The heavy building materials lead, heaviest first: a set-down's sound follows the first.
 const materials = ["logs", "stone", "firewood", "water", "wateringCan", "food", "fur"] as const;
 export type Material = (typeof materials)[number];
 export type Stock = Record<Material, number>;
@@ -144,7 +145,7 @@ export interface Labour {
   minutes: number;
   /** Materials that came into being on the map or in the pack. */
   gains: [Material, number][];
-  /** What a set-down or delivery took out of the pack, heaviest first. */
+  /** What a set-down or delivery took out of the pack, heaviest first, as `materials` lists them. */
   setDown?: Material[];
 }
 export interface Job {
