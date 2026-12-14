@@ -18,11 +18,16 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] **Sound on** mutes every sound at once and stays off after a reload.
 - [ ] Switching to another tab silences the game. Returning resumes it.
 
-**Labour** (walk to I9, fell the tree, limb and buck, split, pick up and set down logs; in a finished cabin, add firewood and light the hearth)
+**Labour** (walk to I9, fell the tree, limb and buck, split, clear the stump for an hour; work the rock at J10; pick up and set down logs, stone and firewood, and deliver logs and stone to a cabin blueprint; in a finished cabin, add firewood and light the hearth)
 
 - [ ] Felling: three axe bites, then the trunk landing as the tree finishes falling.
-- [ ] Limbing, bucking and splitting: a sharp crack with a short wooden ring.
-- [ ] Setting down: a dull wooden thump.
+- [ ] Limbing and bucking: two short axe cuts, then a branch snapping with a twiggy crackle. It must be easy to tell apart from splitting.
+- [ ] Splitting: a sharp maul crack with a short wooden ring.
+- [ ] Clearing a stump: a spade biting soil, roots tearing, then a dull crack as it gives.
+- [ ] Working rock: steel ringing on stone, then a patter of falling chips. The ring must not sound like a bell or a note.
+- [ ] Setting down logs: a low boom. Stone: a hard clack. Firewood: a light clatter. Each is recognisable with eyes closed.
+- [ ] Delivering to a building site sounds like setting down the material delivered.
+- [ ] Setting down other things, such as water or food: a dull wooden thump.
 - [ ] Lighting the hearth: kindling crackle, then a soft whoosh.
 - [ ] Each sound comes from the side of the screen where the work happens and is quieter when the camera is far away. Pan the camera to check.
 - [ ] Repeating the same job a dozen times never sounds identical, yet stays recognisably the same tool.
