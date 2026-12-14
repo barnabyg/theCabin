@@ -71,7 +71,10 @@ export function setSoundMuted(value: boolean) {
     // The in-memory preference still applies.
   }
   applyVolumes();
-  if (!muted) notifyReady();
+  if (muted) return;
+  // Unmuting is itself a gesture, so it can unlock audio that the mute toggle left waiting.
+  if (!started && hasBeenActive()) start();
+  else notifyReady();
 }
 /** Set the master volume or one group's volume, from 0 to 1. */
 export function setVolume(group: SoundGroup | "master", value: number) {
@@ -136,9 +139,18 @@ function start() {
 }
 const hasBeenActive = () => navigator.userActivation?.hasBeenActive === true;
 // Browsers allow audio only after a user gesture. Listen early, in the capture phase, so the
-// gesture that triggers labour also unlocks its sound.
+// gesture that triggers labour also unlocks its sound. A gesture on the mute toggle waits for
+// the toggle instead: muting first must not play, and use up, a waiting cue.
+const muteControl = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-sound-mute]") !== null;
 for (const type of ["pointerdown", "keydown"])
-  document.addEventListener(type, (event) => event.isTrusted && start(), { capture: true });
+  document.addEventListener(
+    type,
+    (event) => event.isTrusted && !muteControl(event.target) && start(),
+    {
+      capture: true,
+    },
+  );
 
 document.addEventListener("visibilitychange", () => {
   paused = document.visibilityState === "hidden";
