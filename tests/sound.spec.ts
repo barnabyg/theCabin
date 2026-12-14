@@ -41,9 +41,9 @@ test("felling, bucking, splitting, setting down and lighting a hearth each name 
   await action(page, /^Pick up logs/);
   await action(page, /^Set down log/);
   expect((await labour(page)).map(({ name }) => name)).toEqual([
+    "axe-buck",
     "maul-split",
-    "maul-split",
-    "set-down",
+    "set-down-logs",
   ]);
   await action(page, /^Pick up firewood/);
   await walkTo(page, "P9");
@@ -87,7 +87,7 @@ test("muted labour is reported but silent, and the setting survives a reload", a
   await fellTree(page);
   await action(page, /^Split 1 log/);
   const heard = await labour(page);
-  expect(heard.map(({ name }) => name)).toEqual(["axe-fell", "maul-split", "maul-split"]);
+  expect(heard.map(({ name }) => name)).toEqual(["axe-fell", "axe-buck", "maul-split"]);
   for (const sound of heard) expect(sound).toMatchObject({ muted: true, audible: false });
   await page.reload();
   await expect(sounds).toHaveAttribute("aria-pressed", "false");

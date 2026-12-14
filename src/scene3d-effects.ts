@@ -277,7 +277,7 @@ export function startEffects3d(
     const now = performance.now();
     if (!reducedMotion()) {
       if (labour.kind === "fell") fall(plotIndex(labour.tile), now);
-      if (labour.kind === "split") chips(labour.tile, now);
+      if (labour.kind === "split" || labour.kind === "buck") chips(labour.tile, now);
       for (const [target, stage] of sites()) {
         const before = built.get(target);
         if (before !== undefined && stage > before) rise(target, now, labour.minutes);

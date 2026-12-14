@@ -311,6 +311,8 @@ export function startWorld3d(
       work = undefined;
       return;
     }
+    // Limbing and bucking swings the axe like splitting does.
+    if (kind === "buck") kind = "split";
     const pose =
       kind === "fell"
         ? "chop"
