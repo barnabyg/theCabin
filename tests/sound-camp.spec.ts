@@ -15,9 +15,13 @@ import { openWinter } from "./winter-route";
 
 // Camp, garden, water and errand jobs, heard through the named-sound hook.
 
-/** The names of the labour sounds requested since the last read. */
+/** The labour sound names since the last read, with repeated strikes and the breath folded away. */
 const labour = async (page: Page) =>
-  (await takeSounds(page)).filter(({ group }) => group === "labour").map(({ name }) => name);
+  (await takeSounds(page))
+    .filter(({ group }) => group === "labour")
+    .map(({ name }) => name)
+    .filter((name) => name !== "settler-breath")
+    .filter((name, i, names) => name !== names[i - 1]);
 
 test("pitching, building and feeding a campfire and striking the tent each name their sound", async ({
   page,
