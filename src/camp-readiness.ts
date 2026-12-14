@@ -1,5 +1,5 @@
 import { autumnRainDay, finalDay, fuelOn, winterDay, type Campaign } from "./campaign";
-import { firewoodExposed } from "./firewood";
+import { firewoodExposed, nightFuelStores } from "./firewood";
 import { burnFires, fireOf, isTent, nightFires, type Shelter, staysWarm } from "./night";
 import { coordinate, distance, type Homestead } from "./world";
 
@@ -8,12 +8,12 @@ export function heatedNights(game: Homestead, shelter: Shelter, day: number, end
   const fires = nightFires(game, shelter).map((fire) => fire && { lit: fire.lit, fuel: fire.fuel });
   const occupied = fires[0];
   if (!occupied?.lit) return 0;
-  const storage = { firewood: game.storageStock?.firewood ?? 0 };
-  const storageTile = game.storage;
-  const exposed = storageTile && firewoodExposed(game, storageTile);
+  const stores = nightFuelStores(game).map(({ firewood }) => ({ firewood }));
+  // The storage area comes first among the stores. Covered woodpiles stay dry.
+  const exposed = game.storage && firewoodExposed(game, game.storage) ? stores[0] : undefined;
   for (let night = day; night < end; night++) {
-    if (!burnFires(fires, fuelOn(night), storage).has(occupied)) return night - day;
-    if (night === autumnRainDay && exposed && storage.firewood) storage.firewood--;
+    if (!burnFires(fires, fuelOn(night), stores).has(occupied)) return night - day;
+    if (night === autumnRainDay && exposed?.firewood) exposed.firewood--;
   }
   return end - day;
 }

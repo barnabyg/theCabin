@@ -88,7 +88,7 @@ export function renderCampaign(
     if (spring.day < winterDay)
       paragraph(
         guide,
-        `For a full day tomorrow, keep a meal and a drink with you or where you sleep, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
+        `For a full day tomorrow, keep a meal and a drink with you, where you sleep or in a finished pantry, and sleep beside a lit fire in your tent or cabin. Each lit fire burns ${campaign.fuelTonight} firewood tonight.`,
       );
     if (game.load.water) paragraph(box, `Drinking pail · ${game.load.water}/${pailDrinks} drinks`);
     const { meals, drinks } = pantryReserves(game);
@@ -137,7 +137,7 @@ export function renderCampaign(
       else if (!campaign.warmShelter(shelter))
         paragraph(
           box,
-          "Before resting, light the hearth in a finished cabin and leave enough split firewood in the hearth or storage area.",
+          "Before resting, light the hearth in a finished cabin and leave enough split firewood in the hearth, storage area or a covered woodpile.",
         );
       if (!meals)
         paragraph(
