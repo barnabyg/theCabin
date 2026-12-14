@@ -261,6 +261,9 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
   const amount = Math.min(room(load, material), pile[material]);
   return {
     label: `Pick up ${materialName(material)}`,
+    // Food and the drinking pail are left where they were set down, often at camp, so walking
+    // over them by right-click does not take them up by surprise.
+    ...((material === "food" || material === "water") && { rightClick: "never" as const }),
     paceAfter: loadedStepFor(material),
     minutes: minutes.transfer,
     enabled: amount > 0,
