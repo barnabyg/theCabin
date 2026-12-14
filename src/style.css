@@ -198,13 +198,48 @@ h1 {
   font-size: 13px;
 }
 #graphics,
-#season-sounds {
+#season-sounds,
+#sound-levels-toggle {
   padding: 3px 9px;
   border: 1px solid #a8b49e;
   border-radius: 4px;
   color: #314c3c;
   background: #fcfaf0;
   cursor: pointer;
+}
+/* The sound panel: the mute toggle, and volumes that open beneath it. */
+.sound-panel {
+  position: relative;
+  display: flex;
+  gap: 4px;
+}
+.sound-panel[hidden],
+.sound-levels[hidden] {
+  display: none;
+}
+.sound-levels {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #a8b49e;
+  border-radius: 4px;
+  color: #314c3c;
+  background: #fcfaf0;
+  font-size: 13px;
+}
+.sound-levels label {
+  display: grid;
+  grid-template-columns: 9ch 120px;
+  align-items: center;
+}
+.sound-levels input {
+  accent-color: #4f6b45;
 }
 /* The homestead fills the window below the top bar. Panels float over it. */
 body {

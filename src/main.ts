@@ -35,6 +35,7 @@ import { requestedRules } from "./rules";
 import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
 import { seasonSounds } from "./season-sounds";
+import { soundPanel } from "./sound-panel";
 import { singleTileBuildMenu } from "./build-menu";
 import {
   button,
@@ -127,6 +128,7 @@ function leavePlacement() {
   element("build").focus();
 }
 let revealed = { ...game.position };
+soundPanel();
 const sound = seasonSounds();
 let haul: WorkOrder | undefined = winter.haul;
 let ticker: number | undefined;

@@ -150,6 +150,12 @@ export interface SoundState {
   /** The tab is hidden, so audio is paused. */
   paused: boolean;
   muted: boolean;
+  /** The saved master and group volumes, from 0 to 1. */
+  volumes: Record<SoundGroup | "master", number>;
+  /** How loud each group reaches the speakers, after mute, volumes and ducking. */
+  heard: Record<SoundGroup, number>;
+  /** The wilderness level under labour: 1 when no labour sound plays. */
+  wildernessDip: number;
 }
 type SoundHook = {
   __cabinSound: { take(): SoundRequest[]; layers(): string[]; state(): SoundState };

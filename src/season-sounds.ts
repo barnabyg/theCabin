@@ -1,6 +1,5 @@
 import type { Campaign } from "./campaign";
-import { defineClip, onSoundReady, playSound, setSoundMuted, soundMuted } from "./sound";
-import { element } from "./ui";
+import { defineClip, onSoundReady, playSound } from "./sound";
 import spring from "./art/spring.mp3";
 import summer from "./art/summer.mp3";
 import rain from "./art/rain.mp3";
@@ -28,10 +27,8 @@ for (const [name, clip] of [
 ])
   defineClip(name, "cues", clip, 0.5);
 
-/** Shows the "Game sounds" toggle and returns the per-render update that plays cues. */
+/** Returns the per-render update that plays a cue when the season or weather changes. */
 export function seasonSounds() {
-  const toggle = element("season-sounds");
-  toggle.hidden = false;
   let cue = "";
   let played = false;
   // A cue that could not play yet plays when audio unlocks or is unmuted.
@@ -39,15 +36,6 @@ export function seasonSounds() {
     if (cue && !played) played = playSound(cue);
   };
   onSoundReady(play);
-  function showToggle() {
-    toggle.textContent = soundMuted() ? "Sound off" : "Sound on";
-    toggle.setAttribute("aria-pressed", String(!soundMuted()));
-  }
-  showToggle();
-  toggle.onclick = () => {
-    setSoundMuted(!soundMuted());
-    showToggle();
-  };
   return (campaign: Campaign) => {
     const next = cues[campaign.weatherTonight ?? campaign.season];
     if (next === cue) return;
