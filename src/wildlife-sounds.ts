@@ -23,8 +23,13 @@ defineClip("geese-south", "wilderness", geese, recorded);
 defineClip("spring-peepers", "wilderness", peepers, recorded);
 defineClip("pileated-woodpecker", "wilderness", pileated, recorded);
 defineClip("whip-poor-will", "wilderness", whipPoorWill, recorded);
-/** Distant wolves at night. The sunset warning can reuse this name. */
+/** Distant wolves at night. */
 defineClip("wolves", "wilderness", wolves, recorded);
+/**
+ * The sunset warning: the opening howl of the same recording, far off, as the last hour of
+ * daylight begins. A cue rather than wildlife, so the cabin walls do not muffle it.
+ */
+defineClip("sunset-howl", "cues", wolves, 0.45, { from: 0, seconds: 5 });
 
 // One second of white noise, shared by the synthesised calls.
 let hiss: AudioBuffer | undefined;

@@ -12,7 +12,13 @@ import {
   setOutdoors,
 } from "./sound";
 import { every, nowAndThen, pageSeconds } from "./sound-clock";
-import { changedLayers, type Soundscape, type SoundFire, soundscape } from "./soundscape";
+import {
+  changedLayers,
+  type Soundscape,
+  type SoundFire,
+  type SoundscapeInput,
+  soundscape,
+} from "./soundscape";
 import "./wilderness-sounds";
 import "./wildlife-sounds";
 import type { Homestead } from "./world";
@@ -102,9 +108,19 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
     for (const [name, value] of Object.entries(levels())) setLayerLevel(name, value);
   });
 
+  // A lone wolf howls far off as the last hour of daylight begins, once each evening, beside
+  // the clock's daylight warning.
+  let phase: SoundscapeInput["phase"] | undefined;
+  function warnOfDark(next: SoundscapeInput["phase"]) {
+    if (next === "low" && phase !== "low") playSound("sunset-howl", { at: callFrom("", camera()) });
+    phase = next;
+  }
+
   /** Bring the soundscape in line with the homestead after a render. */
   function sync() {
-    const next = soundscape(soundscapeInput(game, look()));
+    const input = soundscapeInput(game, look());
+    warnOfDark(input.phase);
+    const next = soundscape(input);
     const changed = changedLayers(playing, next);
     playing = next;
     setOutdoors(next);

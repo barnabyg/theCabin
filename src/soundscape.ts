@@ -82,6 +82,9 @@ export function wildlifePool(season: SoundSeason, phase: Light["phase"], morning
   return morning && season === "Spring" ? ["dawn-chorus", ...pools.day] : pools.day;
 }
 
+/** Pieces of firewood left at which a fire burns low: it will not see out the night. */
+const lowFuel = 1;
+
 /** Bare branches from the winter until the leaves come back. */
 const bare = (season: SoundSeason) => season === "Winter" || season === "Thaw";
 
@@ -94,11 +97,19 @@ export function soundscape(input: SoundscapeInput): Soundscape {
     // Under winter ice the river only murmurs.
     river: input.season === "Winter" ? 0.35 : 0.7,
   };
+  const far = (fire: SoundFire) => Math.hypot(fire.x - input.settler.x, fire.z - input.settler.z);
+  const nearest = [...input.fires].sort((a, b) => far(a) - far(b))[0];
   for (const kind of ["camp", "hearth"] as const) {
-    const near = input.fires
-      .filter((fire) => fire.kind === kind)
-      .map((fire) => Math.hypot(fire.x - input.settler.x, fire.z - input.settler.z));
+    const near = input.fires.filter((fire) => fire.kind === kind).map(far);
     if (near.length) layers[`fire-${kind}`] = fireLevel(Math.min(...near));
+  }
+  // The settler's nearest fire burning low as night falls: its crackle thins and the wind
+  // rises. The campaign rests at dusk, so night here starts with the last hour of daylight.
+  const night = input.phase === "low" || input.phase === "dark";
+  if (nearest && night && nearest.fuel <= lowFuel) {
+    layers["fire-low"] = layers[`fire-${nearest.kind}`];
+    delete layers[`fire-${nearest.kind}`];
+    layers["wind-rising"] = 0.5;
   }
   Object.assign(layers, weatherLayers(input));
   return {

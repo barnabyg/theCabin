@@ -102,6 +102,13 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.
+- [ ] Autumn plays its cue when the campaign opens and again when the rain clears: a cold gust sweeping dry leaves across the clearing, as recognisable as the other cues and never musical.
+
+**Warnings** (from 11 October, rest or work towards dusk; then, in a finished cabin with one piece of firewood in a lit hearth, wait into the last hour of daylight)
+
+- [ ] As the clock warns of the last hour of daylight, a single wolf howls far off, once that evening. It reads as a warning that night is near, without startling or sounding like an alarm.
+- [ ] With a fire down to its last piece as night falls, its crackle thins to a faint ember murmur and the wind rises in slow surges. It sounds uneasy, not alarming, and returns to normal once the fire is fed.
+- [ ] Neither warning is louder than an axe bite, and both read clearly with the wilderness bed playing.
 
 **Balance and fatigue**
 

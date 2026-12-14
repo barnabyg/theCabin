@@ -29,16 +29,30 @@ export type Voice = (audio: AudioContext, at: number, out: AudioNode, hit: Hit) 
 /** Starts a continuous wilderness layer into `out` and returns a function that stops it. */
 export type Layer = (audio: AudioContext, out: AudioNode) => () => void;
 
-type Sound = { group: SoundGroup } & ({ voice: Voice } | { clip: string; volume: number });
+/** Part of a recording to play: from `from` seconds, for `seconds`, fading out at the end. */
+export interface ClipSlice {
+  from: number;
+  seconds: number;
+}
+type Sound = { group: SoundGroup } & (
+  | { voice: Voice }
+  | { clip: string; volume: number; slice?: ClipSlice }
+);
 const sounds = new Map<string, Sound>();
 
 /** Register a synthesised sound under a stable name. */
 export function defineSound(name: string, group: SoundGroup, voice: Voice) {
   sounds.set(name, { group, voice });
 }
-/** Register a recorded clip (a bundled file URL) under a stable name. */
-export function defineClip(name: string, group: SoundGroup, clip: string, volume = 1) {
-  sounds.set(name, { group, clip, volume });
+/** Register a recorded clip (a bundled file URL), or a `slice` of one, under a stable name. */
+export function defineClip(
+  name: string,
+  group: SoundGroup,
+  clip: string,
+  volume = 1,
+  slice?: ClipSlice,
+) {
+  sounds.set(name, { group, clip, volume, slice });
 }
 const layerVoices = new Map<string, Layer>();
 /** Layers heard from inside the shelter, such as rain on the roof, which muffling spares. */
@@ -347,14 +361,22 @@ export function playSound(
       if (sound.group === "labour") duckUnder(hit.delay + seconds);
     } else {
       out.gain.value *= sound.volume;
-      voiceEnds.push(at + 10);
+      const { slice } = sound;
+      voiceEnds.push(at + (slice?.seconds ?? 10));
+      if (slice) {
+        // Fade the slice out over its last second rather than cutting it off.
+        const end = at + slice.seconds;
+        out.gain.setValueAtTime(out.gain.value, Math.max(at, end - 1));
+        out.gain.linearRampToValueAtTime(0, end);
+      }
       const context = graph.audio;
       void decoded(context, sound.clip)
         .then((buffer) => {
           const source = context.createBufferSource();
           source.buffer = buffer;
           source.connect(out);
-          source.start(at);
+          if (slice) source.start(at, slice.from, slice.seconds);
+          else source.start(at);
         })
         .catch(() => {});
     }

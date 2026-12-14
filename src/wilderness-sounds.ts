@@ -153,6 +153,17 @@ function fire(roarHz: number, crackleGain: number) {
 // The open campfire crackles brighter; the hearth is deeper, inside its stone firebox.
 defineLayer("fire-camp", fire(300, 0.5));
 defineLayer("fire-hearth", fire(220, 0.35));
+// A fire burning low: a faint, dark murmur of embers with only the odd thin snap left.
+defineLayer("fire-low", fire(150, 0.12));
+
+// The wind rising on a night when the fire burns low: a fuller rush that surges and falls
+// back, under the steady wind of the season.
+defineLayer("wind-rising", (audio, out) => {
+  const rush = bed(audio, out, "brown", "lowpass", 560, 0.6, 0.55);
+  const sweep = drift(audio, rush.filter.frequency, 0.09, 240);
+  const surge = drift(audio, rush.level.gain, 0.05, 0.25);
+  return stopAll([rush.source, sweep, surge]);
+});
 
 // --- Weather ---------------------------------------------------------------------------------
 

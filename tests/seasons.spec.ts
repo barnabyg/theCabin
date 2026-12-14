@@ -34,9 +34,12 @@ for (const muted of [false, true]) {
       for (const cue of cues) expect(cue).toMatchObject({ muted, audible: !muted });
     };
     const season = async () => (await look(page)).season;
-    // The campaign opens in autumn, which has no cue of its own.
+    // The campaign opens in autumn, whose cue waits for the first interaction.
     await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
     await expect.poll(season).toBe("Autumn");
+    await page.locator("#calendar").click();
+    const opening = (await takeSounds(page)).filter(({ group }) => group === "cues");
+    expect(opening.at(-1)).toMatchObject({ name: "cue-autumn", muted, audible: !muted });
     // The rest stops at dawn on the rain day, 15 November, five weeks on.
     await restUntil(page, `Day ${day.rain}`, 5);
     await expect(page.locator("#calendar")).toContainText("Rain tonight");
@@ -44,6 +47,8 @@ for (const muted of [false, true]) {
     await expect(page.locator("#message")).toHaveText("Rain tonight · Cover your firewood.");
     expect((await look(page)).rain).toBe(true);
     await expectCue("cue-rain");
+    // The day after the rain turns back to autumn, with its cue.
+    expected.push("cue-autumn");
     await restUntil(page, `Winter · Day ${day.winter}`, 3);
     await expect.poll(season).toBe("Winter");
     await expectCue("cue-winter");
