@@ -39,7 +39,59 @@
         <p id="daylight-warning" class="daylight-warning" role="status" hidden>
           Under an hour of daylight left
         </p>
-        <button type="button" id="season-sounds" aria-label="Game sounds" hidden></button>
+        <div class="sound-panel" id="sound-panel" hidden>
+          <button
+            type="button"
+            id="season-sounds"
+            aria-label="Game sounds"
+            data-sound-mute
+          ></button>
+          <button
+            type="button"
+            id="sound-levels-toggle"
+            aria-label="Sound volumes"
+            aria-expanded="false"
+            aria-controls="sound-levels"
+          >
+            Volume
+          </button>
+          <fieldset id="sound-levels" class="sound-levels" hidden>
+            <legend class="visually-hidden">Volumes</legend>
+            <label
+              >Master
+              <input
+                type="range"
+                id="volume-master"
+                min="0"
+                max="100"
+                step="5"
+                aria-label="Master volume"
+              ></label
+            >
+            <label
+              >Wilderness
+              <input
+                type="range"
+                id="volume-wilderness"
+                min="0"
+                max="100"
+                step="5"
+                aria-label="Wilderness volume"
+              ></label
+            >
+            <label
+              >Labour
+              <input
+                type="range"
+                id="volume-labour"
+                min="0"
+                max="100"
+                step="5"
+                aria-label="Labour volume"
+              ></label
+            >
+          </fieldset>
+        </div>
       </div>
       <label class="graphics"
         >Graphics

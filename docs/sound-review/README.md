@@ -16,6 +16,9 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 
 - [ ] Nothing sounds until the first click or key press.
 - [ ] **Sound on** mutes every sound at once and stays off after a reload.
+- [ ] **Volume** sliders change the master, wilderness and labour levels audibly and keep them after a reload. Muting still silences everything at full volume.
+- [ ] While chopping, the wind and river dip slightly and return smoothly after the work sound ends, without pumping.
+- [ ] With a season cue waiting, clicking **Sound on** first to mute plays nothing; unmuting then plays the cue.
 - [ ] Switching to another tab silences the game. Returning resumes it.
 
 **Labour** (walk to I9, fell the tree, limb and buck, split, clear the stump for an hour; work the rock at J10; pick up and set down logs, stone and firewood, and deliver logs and stone to a cabin blueprint; in a finished cabin, add firewood and light the hearth)
@@ -31,6 +34,19 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Lighting the hearth: kindling crackle, then a soft whoosh.
 - [ ] Each sound comes from the side of the screen where the work happens and is quieter when the camera is far away. Pan the camera to check.
 - [ ] Repeating the same job a dozen times never sounds identical, yet stays recognisably the same tool.
+
+**Building and long work** (quick rules: deliver a cabin's materials and finish each stage; under `?rules=realistic`, work a stage an hour at a time and until dusk)
+
+- [ ] Footings and sills: stone set on stone, then the thump of a sill log.
+- [ ] Wall posts: an adze cutting a notch, then a log dropping in with a creak.
+- [ ] Roof: a froe splitting a shingle, then mallet taps.
+- [ ] Daub and door: wet slaps of clay, then a creaking wooden hinge.
+- [ ] Hearth and chimney: stones clacking, then a trowel scraping.
+- [ ] Each outbuilding plays a building sound and settles when finished.
+- [ ] Finishing a stage ends with a low settling thump and creak, never a jingle. Finishing the cabin is the biggest, longest settling sound in the game.
+- [ ] A few minutes of work strike once; an hour strikes several times; a long spell until dusk stops at five strikes and never drones.
+- [ ] A job that completes its task ends with a clear finishing sound. Working another hour without finishing has none.
+- [ ] The settler's grunt or exhale is heard now and then during heavy work (about one strike in seven), never on every job, and never sounds like speech.
 
 **Footsteps** (walk across the clearing empty-handed, then carrying a log; repeat in autumn and winter)
 
@@ -58,6 +74,30 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Summer (free play): cardinals and jays by day, cicadas and katydids at dusk, a whip-poor-will and katydids at night. Spring: the dawn chorus in the early morning, geese flying north, peepers by the river from evening.
 - [ ] Every species fits the Illinois Country around 1750. No western, European or tropical calls; no recording carries traffic, voices or machinery.
 - [ ] The synthesised calls (cicadas, katydids, owl, drumming, pigeons) sit naturally beside the recordings and never sound electronic or musical.
+
+**Camp, garden, water and errands** (pitch the tent at L11, build and feed the campfire, strike the tent; prepare a garden, sow, water and harvest; fill a pail and the watering can at L12; forage at L11 in autumn, collect a fur at N12, walk to town from U11)
+
+- [ ] Pitching: canvas snapping taut, then a mallet driving stakes.
+- [ ] Striking: canvas sliding and folding, then a soft bundle landing.
+- [ ] Building the campfire: stones clacking into a ring, then kindling stacked.
+- [ ] Feeding a fire: a piece of wood laid on with a hollow knock and a stir of embers.
+- [ ] Preparing the garden: a hoe biting and scraping soil, three strokes.
+- [ ] Sowing: seed pattering on soil, then earth pressed over it.
+- [ ] Harvesting: leaves rustling and stems snapping.
+- [ ] Filling a pail or watering can: a splash, then the vessel gurgling as it fills.
+- [ ] Watering a crop: a thin trickle onto leaves and soil.
+- [ ] Foraging: brush pushed aside, then food dropped into a basket.
+- [ ] Collecting a fur: an iron trap's chain rattling and its jaws clanking.
+- [ ] Arriving at the merchant: a distant church bell over the murmur of voices. It sounds far off, not like a chime or a game reward.
+
+**Weather and shelter** (rest to the rain on 15 November in the pitched tent at L11, then again in a finished cabin; rest into winter; rest to the cold spell on 19 December)
+
+- [ ] Rain in the tent patters close on the canvas; in the cabin it drums dully on the roof overhead; walking out into it gives a soft hiss through the woods. Each is recognisable with eyes closed.
+- [ ] Thunder rolls low and far off at long, irregular intervals, never as a sudden crack.
+- [ ] Inside the cabin the wind, river and wildlife become a low murmur, and the hearth and rain on the roof stay clear. Stepping out brings the outdoors back over a second or two.
+- [ ] Snow on the ground softens and quietens the wilderness: noticeably hushed next to an autumn day.
+- [ ] The cold spell howls through the trees and now and then a frozen trunk cracks, some near and some far. Neither is startling.
+- [ ] Rain, thunder, the howl and frost cracks all sit under labour sounds: chopping and splitting in the rain or the cold spell stay clearly audible, and no weather sound is louder than an axe bite.
 
 **Season and weather cues** (rest a week at a time from 11 October)
 

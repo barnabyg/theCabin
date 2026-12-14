@@ -101,7 +101,7 @@ export function walkRoute(from: Point, target: Point) {
 }
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
-/** "camp" is pitching or striking the tent or building its campfire. */
+/** Kinds only choose a job's sound and effects; they change no rules, minutes or saves. */
 export type LabourKind =
   | "fell"
   | "buck"
@@ -109,14 +109,36 @@ export type LabourKind =
   | "set-down"
   | "light-hearth"
   | "walk"
-  | "camp"
   | "dig"
   | "mine"
   | "build"
-  | "garden"
-  | "water";
+  | "water"
+  | "pitch-tent"
+  | "strike-tent"
+  | "build-campfire"
+  | "feed-fire"
+  | "prepare-garden"
+  | "sow"
+  | "harvest"
+  | "fill-water"
+  | "forage"
+  | "trapline"
+  | "market";
+/** Which cabin stage or outbuilding a "build" job works on. Presentation only. */
+export type BuildStage =
+  | "footings"
+  | "walls"
+  | "roof"
+  | "daub"
+  | "hearth"
+  | "well"
+  | "woodpile"
+  | "pantry";
 export interface Labour {
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether this job completed its task, such as the last minutes of a cabin stage. */
+  finished?: boolean;
   /** Where the settler stands once the job is done. */
   tile: Point;
   minutes: number;
@@ -128,6 +150,9 @@ export interface Labour {
 export interface Job {
   label: string;
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether running this job completes its task. Presentation only. */
+  finishes?: boolean;
   /** Where a walk ends and how fast the settler can walk home after a load change. */
   destination?: Point;
   paceAfter?: number;
@@ -372,6 +397,8 @@ export class Homestead {
     const after = this.stockTotals();
     this.onLabour({
       kind: job.kind,
+      stage: job.stage,
+      finished: job.finishes,
       tile: { ...this.position },
       minutes: job.minutes,
       gains: materials

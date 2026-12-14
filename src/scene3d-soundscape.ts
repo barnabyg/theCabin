@@ -1,9 +1,16 @@
 import { firebox } from "./cabin-layout";
 import { currentLight } from "./daylight";
 import { centre, section } from "./scene3d-river-shape";
-import type { SceneLook } from "./scene3d-look";
+import { lookParams, type SceneLook } from "./scene3d-look";
 import { gust } from "./scene3d-wind";
-import { type Listener, onSoundReady, playSound, setLayerLevel, setLayers } from "./sound";
+import {
+  type Listener,
+  onSoundReady,
+  playSound,
+  setLayerLevel,
+  setLayers,
+  setOutdoors,
+} from "./sound";
 import { every, nowAndThen, pageSeconds } from "./sound-clock";
 import { changedLayers, type Soundscape, type SoundFire, soundscape } from "./soundscape";
 import "./wilderness-sounds";
@@ -42,6 +49,8 @@ export function soundscapeInput(game: Homestead, look: SceneLook) {
     phase: light.phase,
     morning: light.phase === "day" && light.progress < 0.25,
     inside: game.cabins.some((cabin) => cabin.stage > 0 && cabin.contains(game.position)),
+    inTent: game.tent.contains(game.position),
+    snow: lookParams(look).snow,
     settler: { x: game.position.x + 0.5, z: game.position.y + 0.5 },
     fires,
   };
@@ -63,7 +72,7 @@ function riverNear({ x, z }: Listener) {
 }
 
 export function startSoundscape(game: Homestead, look: () => SceneLook, camera: () => Listener) {
-  let playing: Soundscape = { layers: {}, wildlife: [] };
+  let playing: Soundscape = { layers: {}, wildlife: [], muffled: false, hushed: false };
 
   /** The level of each layer now, after the gusts and the camera. */
   function level(name: string, base: number) {
@@ -98,6 +107,7 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
     const next = soundscape(soundscapeInput(game, look()));
     const changed = changedLayers(playing, next);
     playing = next;
+    setOutdoors(next);
     if (changed) setLayers(levels(), crossfadeSeconds);
     else for (const [name, value] of Object.entries(levels())) setLayerLevel(name, value);
   }

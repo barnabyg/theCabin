@@ -28,6 +28,10 @@ export interface SoundscapeInput {
   /** Where the settler stands, in tile units at the tile centre. */
   settler: { x: number; z: number };
   fires: SoundFire[];
+  /** The settler stands in the pitched tent. */
+  inTent?: boolean;
+  /** Snow cover on the ground, from 0 to 1, as the scene's look dresses it. */
+  snow?: number;
 }
 
 export interface Soundscape {
@@ -35,6 +39,10 @@ export interface Soundscape {
   layers: Record<string, number>;
   /** Wildlife that may call now, by sound name. Empty when the wilderness is silent. */
   wildlife: string[];
+  /** Outdoor sound is muffled, because the settler is inside a cabin. */
+  muffled: boolean;
+  /** Snow on the ground hushes the wilderness. */
+  hushed: boolean;
 }
 
 // Wildlife of the Illinois Country around 1750 by season and part of the day: day, evening
@@ -92,7 +100,29 @@ export function soundscape(input: SoundscapeInput): Soundscape {
       .map((fire) => Math.hypot(fire.x - input.settler.x, fire.z - input.settler.z));
     if (near.length) layers[`fire-${kind}`] = fireLevel(Math.min(...near));
   }
-  return { layers, wildlife: wildlifePool(input.season, input.phase, input.morning) };
+  Object.assign(layers, weatherLayers(input));
+  return {
+    layers,
+    wildlife: wildlifePool(input.season, input.phase, input.morning),
+    muffled: input.inside,
+    hushed: (input.snow ?? 0) >= hushingSnow,
+  };
+}
+
+/** Snow cover deep enough to hush the wilderness: winter's and the cold spell's, not the thaw's. */
+const hushingSnow = 0.5;
+
+/**
+ * Weather layers. Rain falls on whatever shelters the settler: tent canvas, the cabin roof or
+ * the open woods, with thunder far off. A cold spell howls and cracks freezing trees.
+ */
+function weatherLayers(input: SoundscapeInput): Record<string, number> {
+  if (input.weather === "Rain") {
+    const rain = input.inside ? "rain-roof" : input.inTent ? "rain-canvas" : "rain";
+    return { [rain]: 0.7, thunder: 0.8 };
+  }
+  if (input.weather === "Cold spell") return { "wind-howl": 0.6, "frost-cracks": 0.8 };
+  return {};
 }
 
 /** Whether two soundscapes play different layers, so the change should crossfade. */
