@@ -493,7 +493,10 @@ export const labourSound = (labour: Labour) =>
       ? byStage[labour.stage]
       : labour.kind && byKind[labour.kind];
 
-/** Sounds that already hold a whole job's arc, such as felling's chops and crash: play once. */
+/**
+ * Sounds that already hold a whole job's arc, such as felling's chops and crash, or mark a
+ * single event, such as arriving in town or pitching the tent: play once.
+ */
 const once = new Set([
   "axe-fell",
   "set-down",
@@ -501,6 +504,13 @@ const once = new Set([
   "set-down-stone",
   "set-down-firewood",
   "hearth-catch",
+  "tent-pitch",
+  "tent-strike",
+  "campfire-build",
+  "fire-feed",
+  "stream-fill",
+  "trap-chain",
+  "town-bell",
 ]);
 /** Work heavy enough that the settler is sometimes heard catching breath. */
 const heavy = new Set<LabourKind>(["fell", "buck", "split", "dig", "mine", "build"]);

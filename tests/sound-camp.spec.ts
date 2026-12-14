@@ -114,3 +114,32 @@ test("foraging, collecting a fur and arriving at the merchant each name their so
   await action(page, /^Walk home/);
   expect(await labour(page)).toEqual([]);
 });
+
+test("whole-event sounds play once however long the job takes", async ({ page }) => {
+  /** How many times each labour sound was requested since the last read. */
+  const counts = async () => {
+    const tally: Record<string, number> = {};
+    for (const { name, group } of await takeSounds(page))
+      if (group === "labour" && name !== "settler-breath") tally[name] = (tally[name] ?? 0) + 1;
+    return tally;
+  };
+  await pausedClock(page);
+  await startFromSave(page, (home) => {
+    standAt(home, "L11");
+    plotAt(home, "L11").stock.firewood = 2;
+  });
+  await takeSounds(page);
+  // A 45-minute pitch, a 20-minute strike: each is one event.
+  await action(page, /^Pitch tent/);
+  expect(await counts()).toEqual({ "tent-pitch": 1 });
+  await action(page, /^Strike tent/);
+  expect(await counts()).toEqual({ "tent-strike": 1 });
+
+  // Half an hour or more on the road still rings the town bell once on arrival.
+  await openWinter(page);
+  await walkTo(page, "U11");
+  await takeSounds(page);
+  await action(page, /^Walk to town/);
+  await expect(page.locator("#town")).toBeVisible();
+  expect(await counts()).toEqual({ "town-bell": 1 });
+});
