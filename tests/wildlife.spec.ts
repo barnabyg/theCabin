@@ -22,7 +22,7 @@ test("each season calls with its own wildlife, and the time of day changes the p
   expect(pool("Spring", "day")).toEqual(["cardinal", "geese-north"]);
   expect(pool("Spring", "evening")).toEqual(["spring-peepers"]);
   expect(pool("Summer", "day")).toEqual(["blue-jay", "cardinal"]);
-  expect(pool("Summer", "low")).toEqual(["cicadas", "katydids"]);
+  expect(pool("Summer", "evening")).toEqual(["cicadas", "katydids"]);
   expect(pool("Summer", "dark")).toEqual(["katydids", "whip-poor-will"]);
   expect(pool("Autumn", "day")).toEqual([
     "geese-south",
@@ -34,6 +34,14 @@ test("each season calls with its own wildlife, and the time of day changes the p
   // Winter is near silent by day, with owls and distant wolves at night.
   expect(pool("Winter", "day")).toEqual([]);
   expect(pool("Winter", "dark")).toEqual(["barred-owl", "wolves"]);
+});
+
+test("the last hour of daylight calls with the night's wildlife, as the campaign rests at dusk", () => {
+  expect(pool("Spring", "low")).toEqual(["spring-peepers"]);
+  expect(pool("Summer", "low")).toEqual(["katydids", "whip-poor-will"]);
+  expect(pool("Autumn", "low")).toEqual(["barred-owl"]);
+  expect(pool("Winter", "low")).toEqual(["barred-owl", "wolves"]);
+  expect(pool("Thaw", "low")).toEqual(["barred-owl", "wolves"]);
 });
 
 test("wildlife calls now and then from the season's pool as time passes", async ({ page }) => {

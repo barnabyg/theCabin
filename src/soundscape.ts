@@ -46,8 +46,9 @@ export interface Soundscape {
 }
 
 // Wildlife of the Illinois Country around 1750 by season and part of the day: day, evening
-// (the last two hours of daylight, including the final "low" hour) and dark. Winter is near
-// silent by day. A spring morning adds the dawn chorus.
+// (the hour before the last hour of daylight) and night. The campaign rests at dusk, so night
+// calls start with the final "low" hour, as the low-fire warning does. Winter is near silent
+// by day. A spring morning adds the dawn chorus.
 type Pools = { day: string[]; evening: string[]; dark: string[] };
 const summer: Pools = {
   day: ["cardinal", "blue-jay"],
@@ -77,8 +78,8 @@ const wildlifePools: Record<SoundSeason, Pools> = {
 /** Wildlife that may call for the season and part of the day. */
 export function wildlifePool(season: SoundSeason, phase: Light["phase"], morning = false) {
   const pools = wildlifePools[season];
-  if (phase === "dark") return pools.dark;
-  if (phase !== "day") return pools.evening;
+  if (phase === "low" || phase === "dark") return pools.dark;
+  if (phase === "evening") return pools.evening;
   return morning && season === "Spring" ? ["dawn-chorus", ...pools.day] : pools.day;
 }
 

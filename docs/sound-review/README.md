@@ -70,8 +70,8 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Calls come sparsely, roughly once or twice a minute at uneven gaps, never in a rhythm and never two species talking over each other for long.
 - [ ] Each call comes from somewhere off in the woods, panned and distant, never beside the settler. Spring peepers come from the river.
 - [ ] Autumn day: woodpecker drumming and calls, passenger pigeon flocks roaring over, geese flying south. Autumn dusk and night: a barred owl.
-- [ ] Winter day is near silent. Winter night: barred owls and distant wolves, lonely rather than frequent.
-- [ ] Summer (free play): cardinals and jays by day, cicadas and katydids at dusk, a whip-poor-will and katydids at night. Spring: the dawn chorus in the early morning, geese flying north, peepers by the river from evening.
+- [ ] Winter day is near silent. Winter night, from the last hour of daylight: barred owls and distant wolves, lonely rather than frequent.
+- [ ] Summer (free play): cardinals and jays by day, cicadas and katydids in the evening, a whip-poor-will and katydids from the last hour of daylight. Spring: the dawn chorus in the early morning, geese flying north, peepers by the river from evening.
 - [ ] Every species fits the Illinois Country around 1750. No western, European or tropical calls; no recording carries traffic, voices or machinery.
 - [ ] The synthesised calls (cicadas, katydids, owl, drumming, pigeons) sit naturally beside the recordings and never sound electronic or musical.
 
