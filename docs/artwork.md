@@ -34,7 +34,22 @@ The sample cabin shell, rack, forced grove, bank scatter and imported loose log 
 
 The procedural visuals are original project work. The only shipped image is the [woodland atlas](woodland-sample.md), generated with OpenAI from text without third-party reference images and included for redistribution with the game. Keep the four quadrants in order. The generated concept sheet is documentation only. No external model or texture credit is required. Three.js uses the MIT licence. Keep the generated dist/three-LICENSE.txt notice when redistributing the renderer. Record creator, permission, attribution and modifications before introducing external artwork.
 
-For release verification use a fresh checkout. Run `npm.cmd ci`, `npm.cmd run build` and `npm.cmd pack --dry-run`. The source package includes the generators, woodland JPEG and six existing seasonal audio clips. The build emits hashed media under dist/art. Publish a clean build because an older output directory can contain stale files.
+For release verification use a fresh checkout. Run `npm.cmd ci`, `npm.cmd run build` and `npm.cmd pack --dry-run`. The source package includes the generators, woodland JPEG, six existing seasonal audio clips and the eight wildlife recordings. The build emits hashed media under dist/art. Publish a clean build because an older output directory can contain stale files.
+
+### Wildlife recordings
+
+Eight wildlife calls in `src/art/wildlife-*.mp3` are public-domain or CC0 recordings from Wikimedia Commons, about 410 KB together. Each licence was checked on its file page in December 2026. Every clip was edited the same way: trimmed to the span shown, mixed to mono, high-passed at 150 Hz, loudness-normalised to −20 LUFS, faded in over 0.3 s and out over 0.6 s, and encoded as 48 kbit/s, 22.05 kHz MP3 without metadata. Cicadas, katydids, the barred owl, woodpecker drumming and passenger pigeons are synthesised in `src/wildlife-sounds.ts`.
+
+| File                             | Species and source                                                                                                                         | Creator                        | Licence                      | Span      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------- | --------- |
+| wildlife-robin.mp3               | American robin (dawn chorus), [American Robin.ogg](https://commons.wikimedia.org/wiki/File:American_Robin.ogg)                             | G. McGrane                     | Public domain (PD-self)      | 4–12 s    |
+| wildlife-cardinal.mp3            | Northern cardinal, [Northern Cardinal.ogg](https://commons.wikimedia.org/wiki/File:Northern_Cardinal.ogg)                                  | G. McGrane                     | Public domain (PD-self)      | 34–42 s   |
+| wildlife-blue-jay.mp3            | Blue jay, [Blue Jay.ogg](https://commons.wikimedia.org/wiki/File:Blue_Jay.ogg)                                                             | G. McGrane                     | Public domain (PD-self)      | 0.3–5.8 s |
+| wildlife-pileated-woodpecker.mp3 | Pileated woodpecker call, [Pileated Woodpecker.ogg](https://commons.wikimedia.org/wiki/File:Pileated_Woodpecker.ogg)                       | G. McGrane                     | Public domain (PD-self)      | 4–12 s    |
+| wildlife-whip-poor-will.mp3      | Eastern whip-poor-will, [Whip-poor-will.ogg](https://commons.wikimedia.org/wiki/File:Whip-poor-will.ogg)                                   | G. McGrane                     | Public domain (PD-self)      | 5–13 s    |
+| wildlife-geese.mp3               | Canada geese, [Geese Honking (distant).ogg](https://commons.wikimedia.org/wiki/File:Geese_Honking_(distant).ogg)                           | U.S. Fish and Wildlife Service | Public domain (PD-USGov-FWS) | whole     |
+| wildlife-wolves.mp3              | Gray wolves, [Wolf howls.ogg](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg)                                                      | U.S. Fish and Wildlife Service | Public domain (PD-USGov-FWS) | 0–12 s    |
+| wildlife-spring-peepers.mp3      | Spring peepers, [Spring Peeper (Pseudacris crucifer).ogg](https://commons.wikimedia.org/wiki/File:Spring_Peeper_(Pseudacris_crucifer).ogg) | Don Becker                     | CC0 1.0                      | 8–18 s    |
 
 ## Quality and fallbacks
 

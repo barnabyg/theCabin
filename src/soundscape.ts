@@ -21,6 +21,8 @@ export interface SoundscapeInput {
   weather: "Clear" | "Rain" | "Cold spell";
   /** The part of the day, as the daylight clock reports it. */
   phase: Light["phase"];
+  /** The first part of the day after sunrise, when the dawn chorus sings. */
+  morning?: boolean;
   /** The settler is inside a cabin, as the cutaway shows. */
   inside: boolean;
   /** Where the settler stands, in tile units at the tile centre. */
@@ -31,8 +33,45 @@ export interface SoundscapeInput {
 export interface Soundscape {
   /** Wilderness layer names with their base levels, from 0 to 1. */
   layers: Record<string, number>;
-  /** Wildlife that may call now, by sound name. Empty until wildlife calls are added. */
+  /** Wildlife that may call now, by sound name. Empty when the wilderness is silent. */
   wildlife: string[];
+}
+
+// Wildlife of the Illinois Country around 1750 by season and part of the day: day, evening
+// (the last two hours of daylight, including the final "low" hour) and dark. Winter is near
+// silent by day. A spring morning adds the dawn chorus.
+type Pools = { day: string[]; evening: string[]; dark: string[] };
+const summer: Pools = {
+  day: ["cardinal", "blue-jay"],
+  evening: ["cicadas", "katydids"],
+  dark: ["whip-poor-will", "katydids"],
+};
+const winter: Pools = { day: [], evening: [], dark: ["barred-owl", "wolves"] };
+const wildlifePools: Record<SoundSeason, Pools> = {
+  Spring: {
+    day: ["cardinal", "geese-north"],
+    evening: ["spring-peepers"],
+    dark: ["spring-peepers"],
+  },
+  Summer: summer,
+  Autumn: {
+    day: ["woodpecker-drum", "pileated-woodpecker", "passenger-pigeons", "geese-south"],
+    evening: ["geese-south", "barred-owl"],
+    dark: ["barred-owl"],
+  },
+  Winter: winter,
+  // The campaign's thaw comes at the turn of the year: still winter for the wildlife.
+  Thaw: winter,
+  // Play without a campaign hears a summer day.
+  None: summer,
+};
+
+/** Wildlife that may call for the season and part of the day. */
+export function wildlifePool(season: SoundSeason, phase: Light["phase"], morning = false) {
+  const pools = wildlifePools[season];
+  if (phase === "dark") return pools.dark;
+  if (phase !== "day") return pools.evening;
+  return morning && season === "Spring" ? ["dawn-chorus", ...pools.day] : pools.day;
 }
 
 /** Bare branches from the winter until the leaves come back. */
@@ -53,7 +92,7 @@ export function soundscape(input: SoundscapeInput): Soundscape {
       .map((fire) => Math.hypot(fire.x - input.settler.x, fire.z - input.settler.z));
     if (near.length) layers[`fire-${kind}`] = fireLevel(Math.min(...near));
   }
-  return { layers, wildlife: [] };
+  return { layers, wildlife: wildlifePool(input.season, input.phase, input.morning) };
 }
 
 /** Whether two soundscapes play different layers, so the change should crossfade. */
