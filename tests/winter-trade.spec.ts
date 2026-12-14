@@ -15,7 +15,11 @@ import {
 test("trade a fur a day for 21 winter meals, then winter in the cabin to the thaw", async ({
   page,
 }) => {
-  await openWinter(page, ({ market }) => finishedPantry(market.homestead));
+  await openWinter(page, ({ market }) => {
+    finishedPantry(market.homestead);
+    // Foraged food at the camp feeds the autumn nights, so the pantry keeps every bought meal.
+    plotAt(market.homestead, "L11").stock.food = 13;
+  });
   // Each day: check the trapline, sell the fur and carry home what the purse buys, at most a
   // full pack of two portions. Thirteen furs and the opening four coins buy 21 portions.
   const bought = [2, 2, 2, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1];
@@ -33,6 +37,7 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
     meals += portions;
     await expect(page.locator("#night")).toContainText(`${meals} meal`);
     await expect(page.locator("#calendar")).toContainText(`Day ${trip + 1} `);
+    await walkTo(page, "L11");
     await rest(page);
   }
   await expect(page.locator("#purse")).toHaveText("1 coin");

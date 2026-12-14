@@ -12,6 +12,7 @@ import {
   type Homestead,
   type Job,
   type Point,
+  type Stock,
 } from "./world";
 
 export { pailDrinks } from "./world";
@@ -57,11 +58,37 @@ export interface MissedRations {
   thirsty: boolean;
 }
 
-/** Use the stores where the settler sleeps before eating into the travelling pack. */
-export function autumnStocks(game: Homestead, shelter: Shelter | undefined, inTown = false) {
+type Provisions = Pick<Stock, "food" | "water">;
+
+/** A finished pantry's meals and drinking water, read like a stack of food and water. */
+const pantryProvisions = (pantry: Pantry): Provisions => ({
+  get food() {
+    return pantry.stored;
+  },
+  set food(portions) {
+    pantry.stored = portions;
+  },
+  get water() {
+    return pantry.water ?? 0;
+  },
+  set water(drinks) {
+    pantry.water = drinks;
+  },
+});
+
+/**
+ * Use the stores where the settler sleeps, then the travelling pack, and only then the homestead's
+ * finished pantries, so autumn nights eat into winter stores last. In town only the pack is within
+ * reach.
+ */
+export function autumnStocks(
+  game: Homestead,
+  shelter: Shelter | undefined,
+  inTown = false,
+): Provisions[] {
   if (inTown) return [game.load];
   const ground = shelter ? game.fireStacks(shelter) : [game.plot(game.position).stock];
-  return [...ground, game.load];
+  return [...ground, game.load, ...pantries(game).map(pantryProvisions)];
 }
 
 export function autumnMeals(game: Homestead, shelter: Shelter | undefined, inTown = false) {

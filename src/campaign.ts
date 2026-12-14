@@ -1,5 +1,5 @@
 import { plotTiles } from "./map-grid";
-import { ordinaryNightFuel, soakExposedFirewood } from "./firewood";
+import { nightFuelStores, ordinaryNightFuel, soakExposedFirewood, storedFuel } from "./firewood";
 import { autumnGrowing, cropReady, growGardens } from "./garden";
 import { eveningMinutes, manualReturnSteps, nearestShelter, type WorkOrder } from "./haul";
 import { pitchBlocked, tentMinutes } from "./tent";
@@ -147,11 +147,7 @@ export class Campaign {
       const lit = fire?.lit || job.campChange === "light";
       const remaining =
         (job.campChange === "pitch" ? tentMinutes.campfire : 0) +
-        Math.max(
-          0,
-          this.fuelTonight - fuel - (game.storageStock?.firewood ?? 0),
-          Number(!fuel && !lit),
-        ) +
+        Math.max(0, this.fuelTonight - fuel - storedFuel(game), Number(!fuel && !lit)) +
         Number(!lit);
       if (left <= remaining)
         return `This leaves ${left} min before dusk. ${remaining ? `Allow at least ${remaining} min to get tonight's fire ready. ` : ""}Keep 1 min to choose Rest until tomorrow.`;
@@ -227,7 +223,7 @@ export class Campaign {
 
   warmShelter(shelter: Shelter | undefined) {
     const fire = fireOf(shelter);
-    const available = (fire?.fuel ?? 0) + (this.market.game.storageStock?.firewood ?? 0);
+    const available = (fire?.fuel ?? 0) + storedFuel(this.market.game);
     return staysWarm(shelter, this.season, !!fire?.lit && available >= this.fuelTonight);
   }
 
@@ -293,7 +289,7 @@ export class Campaign {
       return `Hunger and thirst · No ${missing} stored for tonight. Store food and water in a finished pantry, then choose Resume work or rest.`;
     }
     if (!this.warmShelter(shelter))
-      return `Cold night ahead · Tonight needs a finished cabin, a lit hearth and ${this.fuelTonight} firewood in the hearth or storage area. Prepare it, then choose Resume work or rest.`;
+      return `Cold night ahead · Tonight needs a finished cabin, a lit hearth and ${this.fuelTonight} firewood in the hearth, storage area or a covered woodpile. Prepare it, then choose Resume work or rest.`;
     return undefined;
   }
 
@@ -322,7 +318,7 @@ export class Campaign {
     const shelter = this.shelter;
     const shelterFire = fireOf(shelter);
     // The occupied shelter gets first claim on shared fuel. Unattended fires still burn.
-    const heated = burnFires(nightFires(game, shelter), this.fuelTonight, game.storageStock);
+    const heated = burnFires(nightFires(game, shelter), this.fuelTonight, nightFuelStores(game));
     const warm = staysWarm(shelter, this.season, !!shelterFire && heated.has(shelterFire));
     this.autumnSleep = undefined;
     this.autumnHungry = false;
@@ -377,7 +373,7 @@ export class Campaign {
       this.rest();
       if (this.ended) break;
       if (this.season !== season)
-        return `Winter · ${shortDate(spring.day)}. From tonight each night needs a stored meal and drink, a lit cabin hearth and enough firewood in the hearth or storage area.`;
+        return `Winter · ${shortDate(spring.day)}. From tonight each night needs a stored meal and drink, a lit cabin hearth and enough firewood in the hearth, storage area or a covered woodpile.`;
       const news = this.weatherNews();
       if (news) return news;
       for (const before of beds) {

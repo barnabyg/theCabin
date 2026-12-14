@@ -44,23 +44,27 @@ export class Hearth {
 export function burnFires<T extends Pick<Hearth, "fuel" | "lit">>(
   fires: (T | undefined)[],
   pieces: number,
-  storage?: Pick<Stock, "firewood">,
+  stores: Pick<Stock, "firewood">[] = [],
 ) {
+  const take = (wanted: number) => {
+    let taken = 0;
+    for (const store of stores) {
+      const drawn = Math.min(wanted - taken, store.firewood);
+      store.firewood -= drawn;
+      taken += drawn;
+    }
+    return taken;
+  };
   const heated = new Set<T>();
   for (const fire of new Set(fires)) {
     if (!fire?.lit) continue;
-    if (storage && fire.fuel < pieces) {
-      const needed = Math.min(pieces - fire.fuel, storage.firewood);
-      fire.fuel += needed;
-      storage.firewood -= needed;
-    }
+    if (fire.fuel < pieces) fire.fuel += take(pieces - fire.fuel);
     if (fire.fuel >= pieces) heated.add(fire);
     fire.fuel = Math.max(0, fire.fuel - pieces);
     fire.lit = fire.fuel > 0;
   }
   for (const fire of heated) {
-    if (!fire.lit && storage && storage.firewood > 0) {
-      storage.firewood--;
+    if (!fire.lit && take(1)) {
       fire.fuel = 1;
       fire.lit = true;
     }
@@ -77,7 +81,7 @@ export const isTent = (shelter: Shelter | undefined): shelter is Tent =>
 /** The shelter's fire: a cabin's hearth or the tent's campfire, if one has been built. */
 export const fireOf = (shelter: Shelter | undefined) =>
   isTent(shelter) ? shelter.campfire : shelter?.hearth;
-/** The occupied fire has first claim on marked storage. Other lit fires burn overnight too. */
+/** The occupied fire has first claim on stored firewood. Other lit fires burn overnight too. */
 export function nightFires(game: Homestead, shelter: Shelter | undefined) {
   return [
     ...new Set([fireOf(shelter), ...game.cabins.map((cabin) => cabin.hearth), game.tent.campfire]),
