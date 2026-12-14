@@ -55,8 +55,9 @@ test("wildlife calls now and then from the season's pool as time passes", async 
   const calls: { second: number; name: string }[] = [];
   for (let second = 5; second <= 600; second += 5) {
     await page.clock.runFor(5000);
+    // Wind gusts share the wilderness group; they are not wildlife.
     for (const { name, group } of await takeSounds(page))
-      if (group === "wilderness") calls.push({ second, name });
+      if (group === "wilderness" && !name.startsWith("gust-")) calls.push({ second, name });
   }
   const autumnDay = ["geese-south", "passenger-pigeons", "pileated-woodpecker", "woodpecker-drum"];
   expect(calls.length).toBeGreaterThanOrEqual(4);

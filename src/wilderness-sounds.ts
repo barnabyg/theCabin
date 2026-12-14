@@ -1,8 +1,22 @@
-import { defineLayer } from "./sound";
+import river from "./art/river.mp3";
+import bareBase from "./art/wind-bare-base.mp3";
+import bareGust1 from "./art/wind-bare-gust-1.mp3";
+import bareGust2 from "./art/wind-bare-gust-2.mp3";
+import bareGust3 from "./art/wind-bare-gust-3.mp3";
+import bareGust4 from "./art/wind-bare-gust-4.mp3";
+import bareGust5 from "./art/wind-bare-gust-5.mp3";
+import leavesBase from "./art/wind-leaves-base.mp3";
+import leavesGust1 from "./art/wind-leaves-gust-1.mp3";
+import leavesGust2 from "./art/wind-leaves-gust-2.mp3";
+import leavesGust3 from "./art/wind-leaves-gust-3.mp3";
+import leavesGust4 from "./art/wind-leaves-gust-4.mp3";
+import leavesGust5 from "./art/wind-leaves-gust-5.mp3";
+import { defineClip, defineLayer, loopedClip } from "./sound";
 import { every, nowAndThen } from "./sound-clock";
 
-// The continuous wilderness layers, made in code from noise and oscillators so the game ships
-// no extra audio files. Each layer plays into the level node the sound module gives it; the
+// The continuous wilderness layers. The wind and the river are recordings (see
+// docs/artwork.md); fire, weather and the warning winds are made in code from noise and
+// oscillators. Each layer plays into the level node the sound module gives it; the
 // soundscape decides which play and how loud.
 
 // Long noise loops, so the ear can't catch the repeat. Brown noise for rumbles, white for hiss.
@@ -65,24 +79,29 @@ const stopAll =
     for (const source of sources) source.stop();
   };
 
-// Wind through leaves: a low rush with a soft high rustle that comes and goes.
-defineLayer("wind-leaves", (audio, out) => {
-  const rush = bed(audio, out, "brown", "lowpass", 420, 0.5, 0.5);
-  const rustle = bed(audio, out, "white", "bandpass", 3200, 0.8, 0.05);
-  const sway = drift(audio, rush.filter.frequency, 0.07, 140);
-  const shiver = drift(audio, rustle.level.gain, 0.23, 0.035);
-  return stopAll([rush.source, rustle.source, sway, shiver]);
-});
-
-// Wind through bare branches: a thinner rush with a faint whistle, and now and then a creak.
+// The wind is built from pieces rather than one long loop, so it never repeats noticeably:
+// a quiet base of moving air for each wind, which all but vanishes in the lulls, and separate
+// recorded gusts that the scene plays as the gust signal moving the trees rises.
+// Wind through leaves: a soft rustling base, and gusts that rush through the canopy.
+defineLayer("wind-leaves", loopedClip(leavesBase, 0.4));
+// Wind through bare branches: a low, hollow base, and now and then a creak.
 defineLayer("wind-bare", (audio, out) => {
-  const rush = bed(audio, out, "brown", "lowpass", 360, 0.5, 0.55);
-  const whistle = bed(audio, out, "white", "bandpass", 900, 9, 0.04);
-  const sway = drift(audio, rush.filter.frequency, 0.05, 120);
-  const bend = drift(audio, whistle.filter.frequency, 0.11, 180);
+  const air = loopedClip(bareBase, 0.4)(audio, out);
   const creaks = nowAndThen(6000, 16000, () => creak(audio, out));
-  return stopAll([rush.source, whistle.source, sway, bend], [creaks]);
+  return () => {
+    creaks();
+    air();
+  };
 });
+/** Recorded gusts for each wind, named as `windGusts` deals them. */
+const gusts = {
+  leaves: [leavesGust1, leavesGust2, leavesGust3, leavesGust4, leavesGust5],
+  bare: [bareGust1, bareGust2, bareGust3, bareGust4, bareGust5],
+};
+for (const [kind, clips] of Object.entries(gusts))
+  clips.forEach((clip, i) => {
+    defineClip(`gust-${kind}-${i + 1}`, "wilderness", clip, 0.6, { varied: true });
+  });
 function creak(audio: AudioContext, out: AudioNode) {
   try {
     const at = audio.currentTime + 0.02;
@@ -108,13 +127,8 @@ function creak(audio: AudioContext, out: AudioNode) {
   }
 }
 
-// The river: a broad wash with a lower burble that wanders.
-defineLayer("river", (audio, out) => {
-  const wash = bed(audio, out, "white", "bandpass", 700, 0.6, 0.12);
-  const burble = bed(audio, out, "brown", "bandpass", 260, 1.4, 0.6);
-  const wander = drift(audio, burble.filter.frequency, 0.3, 60);
-  return stopAll([wash.source, burble.source, wander]);
-});
+// The river: a recorded creek, looped seamlessly from a random point.
+defineLayer("river", loopedClip(river, 0.6));
 
 // A crackle loop: sparse snaps of varied loudness over seven seconds.
 let crackles: AudioBuffer | undefined;
