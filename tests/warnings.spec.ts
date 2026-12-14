@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { type SoundscapeInput, soundscape } from "../src/soundscape";
 import { action, pausedClock, selectTile, soundLayers, standAt, takeSounds } from "./controls";
-import { day, finishedCabin, openWinter, setDay } from "./winter-route";
+import { day, finishedCabin, openWinter, rest, setDay } from "./winter-route";
 
 // The world's own warnings, read through the named-sound hook: a wolf howls as daylight runs
 // short, and a fire burning low as night falls (the last hour of daylight, or dark) thins
@@ -69,4 +69,38 @@ test("a lone wolf howls once as the last hour of daylight begins", async ({ page
   await walk(page, "L7");
   await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "low");
   expect(await howls()).toEqual([]);
+});
+
+test("the wolf still howls when the evening's work runs on past dusk", async ({ page }) => {
+  await pausedClock(page);
+  await openWinter(page, ({ market: { homestead } }) => {
+    setDay(homestead, 2, 90);
+    standAt(homestead, "H9");
+  });
+  await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "evening");
+  await page.locator("#calendar").click();
+  await takeSounds(page);
+
+  // Resting from the evening carries the day straight past its last hour.
+  await rest(page);
+  await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "day");
+  const howls = (await takeSounds(page)).filter(({ name }) => name === "sunset-howl");
+  expect(howls).toEqual([expect.objectContaining({ audible: true })]);
+});
+
+test("a game restored in the last hour of daylight howls once sound can play", async ({ page }) => {
+  await pausedClock(page);
+  await openWinter(page, ({ market: { homestead } }) => {
+    setDay(homestead, 2, 30);
+    standAt(homestead, "H9");
+  });
+  await expect(page.locator("#daylight")).toHaveAttribute("data-phase", "low");
+  await takeSounds(page);
+
+  // The first interaction starts audio, and the waiting howl plays then, once.
+  await page.locator("#calendar").click();
+  const howls = (await takeSounds(page)).filter(({ name }) => name === "sunset-howl");
+  expect(howls).toEqual([expect.objectContaining({ audible: true })]);
+  await page.locator("#calendar").click();
+  expect((await takeSounds(page)).filter(({ name }) => name === "sunset-howl")).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { firebox } from "./cabin-layout";
-import { currentLight } from "./daylight";
+import { currentLight, type Light } from "./daylight";
 import { centre, section } from "./scene3d-river-shape";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import { gust } from "./scene3d-wind";
@@ -12,13 +12,7 @@ import {
   setOutdoors,
 } from "./sound";
 import { every, nowAndThen, pageSeconds } from "./sound-clock";
-import {
-  changedLayers,
-  type Soundscape,
-  type SoundFire,
-  type SoundscapeInput,
-  soundscape,
-} from "./soundscape";
+import { changedLayers, type Soundscape, type SoundFire, soundscape } from "./soundscape";
 import "./wilderness-sounds";
 import "./wildlife-sounds";
 import type { Homestead } from "./world";
@@ -108,18 +102,37 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
     for (const [name, value] of Object.entries(levels())) setLayerLevel(name, value);
   });
 
-  // A lone wolf howls far off as the last hour of daylight begins, once each evening, beside
-  // the clock's daylight warning.
-  let phase: SoundscapeInput["phase"] | undefined;
-  function warnOfDark(next: SoundscapeInput["phase"]) {
-    if (next === "low" && phase !== "low") playSound("sunset-howl", { at: callFrom("", camera()) });
-    phase = next;
+  // A lone wolf howls far off once each evening as the last hour of daylight begins, beside
+  // the clock's daylight warning. Work or rest that carries the evening straight past dusk
+  // howls as the day ends. A howl due before audio can play, as in a game restored in the
+  // last hour, waits for it. The campaign rests at dusk, so the sky is dark only once the
+  // campaign is over, and that stays quiet.
+  let seen: Light | undefined;
+  let howled = false;
+  let waiting = false;
+  const howl = () => playSound("sunset-howl", { at: callFrom("", camera()) });
+  onSoundReady(() => {
+    if (waiting) waiting = !howl();
+  });
+  function warnOfDark(next: Light) {
+    const newDay = !!seen && next.progress < seen.progress;
+    const pastDusk = newDay && seen?.phase === "evening" && !howled;
+    seen = next;
+    if (newDay) {
+      howled = false;
+      waiting = false;
+    }
+    if (pastDusk) howl();
+    else if (!howled && next.phase === "low") {
+      howled = true;
+      waiting = !howl();
+    }
   }
 
   /** Bring the soundscape in line with the homestead after a render. */
   function sync() {
     const input = soundscapeInput(game, look());
-    warnOfDark(input.phase);
+    warnOfDark(currentLight());
     const next = soundscape(input);
     const changed = changedLayers(playing, next);
     playing = next;
