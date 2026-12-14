@@ -36,6 +36,7 @@ import { startScene3d } from "./scene3d";
 import { lookOf } from "./scene3d-look";
 import { seasonSounds } from "./season-sounds";
 import { singleTileBuildMenu } from "./build-menu";
+import { campKinds } from "./tent";
 import {
   button,
   confirmDaylight,
@@ -439,7 +440,7 @@ async function moveTo(p: Point) {
   const doable = tileJobs().filter(
     (job) =>
       job.kind !== "set-down" &&
-      job.kind !== "camp" &&
+      !campKinds.has(job.kind) &&
       job.enabled !== false &&
       job.minutes <= game.daylight,
   );

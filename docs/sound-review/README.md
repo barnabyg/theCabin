@@ -62,6 +62,21 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Resting into a new day or season crossfades the layers over a few seconds, with no click or gap.
 - [ ] The wilderness sits under labour sounds and cues: present, never covering a chop or a cue.
 
+**Camp, garden, water and errands** (pitch the tent at L11, build and feed the campfire, strike the tent; prepare a garden, sow, water and harvest; fill a pail and the watering can at L12; forage at L11 in autumn, collect a fur at N12, walk to town from U11)
+
+- [ ] Pitching: canvas snapping taut, then a mallet driving stakes.
+- [ ] Striking: canvas sliding and folding, then a soft bundle landing.
+- [ ] Building the campfire: stones clacking into a ring, then kindling stacked.
+- [ ] Feeding a fire: a piece of wood laid on with a hollow knock and a stir of embers.
+- [ ] Preparing the garden: a hoe biting and scraping soil, three strokes.
+- [ ] Sowing: seed pattering on soil, then earth pressed over it.
+- [ ] Harvesting: leaves rustling and stems snapping.
+- [ ] Filling a pail or watering can: a splash, then the vessel gurgling as it fills.
+- [ ] Watering a crop: a thin trickle onto leaves and soil.
+- [ ] Foraging: brush pushed aside, then food dropped into a basket.
+- [ ] Collecting a fur: an iron trap's chain rattling and its jaws clanking.
+- [ ] Arriving at the merchant: a distant church bell over the murmur of voices. It sounds far off, not like a chime or a game reward.
+
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.
