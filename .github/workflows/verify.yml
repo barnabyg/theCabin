@@ -24,9 +24,28 @@ jobs:
       - run: npm run typecheck
       - run: npm run security
       - run: npm run build
+  # The browser image must match the installed Playwright, so read its version from the lockfile.
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: package-lock.json
+          sparse-checkout-cone-mode: false
+      - id: version
+        run: echo "version=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
   test:
+    needs: playwright
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Playwright's image has Chromium and its system libraries ready. Installing them with apt
+    # took up to ten minutes when the Ubuntu mirror was slow, which left too little for the tests.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-resolute
+      options: --user 1001
     strategy:
       fail-fast: true
       matrix:
@@ -38,8 +57,19 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      # Shards are split by recorded test time, not test count (scripts/shard-tests.mjs).
+      - run: node scripts/shard-tests.mjs ${{ matrix.shard }} 4 shard-tests.txt
+      - run: npx playwright test --test-list shard-tests.txt --reporter=dot,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-timings.json
+      # Refresh tests/shard-timings.json from these with `node scripts/shard-tests.mjs --update`.
+      - name: Keep test timings
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-${{ matrix.shard }}
+          path: test-timings.json
+          retention-days: 30
       - name: Keep Playwright traces from failed tests
         if: failure()
         uses: actions/upload-artifact@v4
