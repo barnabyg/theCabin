@@ -261,6 +261,9 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
   const amount = Math.min(room(load, material), pile[material]);
   return {
     label: `Pick up ${materialName(material)}`,
+    // Food and the drinking pail are left where they were set down, often at camp, so walking
+    // over them by right-click does not take them up by surprise.
+    ...((material === "food" || material === "water") && { rightClick: "never" as const }),
     paceAfter: loadedStepFor(material),
     minutes: minutes.transfer,
     enabled: amount > 0,
@@ -271,6 +274,17 @@ export function pickup(load: Stock, pile: Stock, material: Material): Job {
     },
   };
 }
+/** What may be set down on a finished site of each kind. Other ground takes anything. */
+const siteHolds: Record<string, readonly Material[]> = {
+  Pantry: ["food", "water"],
+  "Covered woodpile": ["firewood"],
+  Well: ["water", "wateringCan"],
+  Garden: ["food", "water", "wateringCan"],
+};
+const holdName = (material: Material) =>
+  material === "water" || material === "wateringCan"
+    ? `the ${materialName(material)}`
+    : materialName(material);
 export class Homestead {
   storage?: Point;
   get storageStock() {
@@ -421,6 +435,18 @@ export class Homestead {
       },
     };
   }
+  /** Why the load cannot be set down at `p`, if it cannot. */
+  setDownBlock(p: Point = this.position): string | undefined {
+    const site = this.plot(p).site;
+    if (
+      this.cabins.some((cabin) => !cabin.complete && cabin.contains(p)) ||
+      (site && site.kind !== "Garden" && !site.complete)
+    )
+      return "Nothing can be set down on a building under construction";
+    const holds = site && siteHolds[site.kind];
+    if (holds && materials.some((material) => this.load[material] && !holds.includes(material)))
+      return `Only ${holds.map(holdName).join(" or ")} can be set down at the ${site.kind.toLowerCase()}`;
+  }
   setDownJob(): Job | undefined {
     const game = this;
     const carried = materials.filter((material) => this.load[material] > 0);
@@ -434,9 +460,11 @@ export class Homestead {
       kind: "set-down",
       // commit checks this again before spending daylight, even if a control kept the job.
       get enabled() {
-        return quantity(game.load) > 0;
+        return quantity(game.load) > 0 && !game.setDownBlock();
       },
-      reason: "Nothing to set down",
+      get reason() {
+        return game.setDownBlock() ?? "Nothing to set down";
+      },
       minutes: minutes.transfer,
       run: () => {
         const tile = this.plot(this.position);

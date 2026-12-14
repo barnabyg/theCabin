@@ -74,6 +74,9 @@ test("garden water can be carried and set down but cannot supply a drink", async
   await action(page, /^Fill watering can/);
   await walkTo(page, "K11");
   await expect(page.getByRole("button", { name: /^Store drinking water/ })).toBeDisabled();
+  // The pantry takes only food and the drinking pail, so the can is set down beside it.
+  await expect(page.getByRole("button", { name: /^Set down watering can/ })).toBeDisabled();
+  await walkTo(page, "K10");
   await action(page, /^Set down watering can/);
   await action(page, /^Save First winter/);
   await page.reload();

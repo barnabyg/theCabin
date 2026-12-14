@@ -103,6 +103,6 @@ test("a settler with a finished cabin and an exhausted clearing can haul forest 
   await action(page, /^Pick up logs/);
   await selectTile(page, "M11");
   await action(page, /^Walk here · 33 min$/);
-  await action(page, /^Set down log/);
-  await expect(page.locator("#inspect")).toContainText("On the ground · 1 log");
+  // The finished well takes only water containers, so the log stays in the pack.
+  await expect(page.getByRole("button", { name: /^Set down log/ })).toBeDisabled();
 });
