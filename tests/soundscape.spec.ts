@@ -141,21 +141,34 @@ test("each wind draws its gusts from at least four recordings, never twice in a 
   }
 });
 
+/** A small repeatable random source, so a drift is the same on every run. */
+function seeded(seed: number) {
+  let state = seed;
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+}
+
 test("the wind's steady level drifts slowly instead of pumping with the swaying plants", () => {
   // The plants sway at about 0.3 and 0.65 Hz. Following that made the wind chug like a steam
-  // train, so the level wanders over many seconds instead, from near quiet to full.
-  const drift = windDrift();
-  const levels: number[] = [];
-  for (let tick = 0; tick <= 240 * 4; tick++) levels.push(drift(tick / 4));
-  for (const level of levels) {
-    expect(level).toBeGreaterThanOrEqual(windDriftRange[0]);
-    expect(level).toBeLessThanOrEqual(windDriftRange[1]);
+  // train, so the level wanders over many seconds instead, from near quiet to full. Seeded
+  // drifts keep the check the same on every run.
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const drift = windDrift(seeded(seed));
+    const levels: number[] = [];
+    for (let tick = 0; tick <= 240 * 4; tick++) levels.push(drift(tick / 4));
+    for (const level of levels) {
+      expect(level).toBeGreaterThanOrEqual(windDriftRange[0]);
+      expect(level).toBeLessThanOrEqual(windDriftRange[1]);
+    }
+    // Never more than a gentle change from one second to the next. The steepest possible is
+    // the whole range eased over the shortest 8 s glide: about 0.13 a second.
+    for (let i = 4; i < levels.length; i++)
+      expect(Math.abs(levels[i] - levels[i - 4])).toBeLessThanOrEqual(0.13);
+    // Yet over four minutes it rises and falls well across its range.
+    expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThanOrEqual(0.3);
   }
-  // Never more than a gentle change from one second to the next.
-  for (let i = 4; i < levels.length; i++)
-    expect(Math.abs(levels[i] - levels[i - 4])).toBeLessThanOrEqual(0.1);
-  // Yet over four minutes it rises and falls well across its range.
-  expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThanOrEqual(0.3);
 });
 
 test("a lit campfire crackles until it burns out", async ({ page }) => {
