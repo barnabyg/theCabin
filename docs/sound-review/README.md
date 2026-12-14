@@ -27,6 +27,16 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Each sound comes from the side of the screen where the work happens and is quieter when the camera is far away. Pan the camera to check.
 - [ ] Repeating the same job a dozen times never sounds identical, yet stays recognisably the same tool.
 
+**Wilderness** (from 11 October; pitch the tent at L11, build and light the campfire; later rest into winter)
+
+- [ ] Before the first click or key press the clearing is silent. After it, wind and the river fade in over a second or two.
+- [ ] The wind swells and drops with the gusts that move the trees and grass on screen.
+- [ ] Autumn wind carries a soft rustle of leaves; winter wind is thinner, with a faint whistle and an occasional creak of bare branches.
+- [ ] Panning the camera down to the river makes it clearly louder; looking north across the clearing leaves it a murmur. Under winter ice it is quieter still.
+- [ ] A lit campfire or hearth crackles, loudest beside it and fading as the settler walks away. When it burns out, the crackle fades over a few seconds rather than cutting off.
+- [ ] Resting into a new day or season crossfades the layers over a few seconds, with no click or gap.
+- [ ] The wilderness sits under labour sounds and cues: present, never covering a chop or a cue.
+
 **Season and weather cues** (rest a week at a time from 11 October)
 
 - [ ] Rain, winter, the cold spell and the thaw each play their cue once, after the first interaction.
@@ -35,6 +45,7 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 
 - [ ] No labour sound is startling next to the season cues. Note any that are too loud or too quiet.
 - [ ] After 10 minutes, no sound has become irritating or obviously looped.
+- [ ] Over 10 minutes of the wilderness bed alone, the wind, river and fire never reveal a repeating loop, a steady drone or hiss, and stay at a level you could leave on all evening.
 - [ ] Nothing sounds electronic, musical or out of place for the Illinois Country around 1750.
 
 Record the revision, browser and any findings below each review.

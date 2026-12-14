@@ -10,6 +10,17 @@ export function windTime(now: number, still: boolean) {
   if (still) impact.value.z = -10;
 }
 
+/**
+ * The travelling gust the shader bends plants with, at ground point x, z and `seconds` on the
+ * page clock, from 0 (lull) to 1 (strongest gust). The wind sound follows it.
+ */
+export function gust(seconds: number, x: number, z: number) {
+  const phase = seconds * 1.8 - (x * 0.85 + z * 0.32);
+  const strength = 0.45 + 0.42 * Math.sin(phase) + 0.22 * Math.sin(phase * 1.73 + seconds);
+  // The shader's gust runs from about -0.19 to 1.09.
+  return Math.min(1, Math.max(0, (strength + 0.19) / 1.28));
+}
+
 export function disturb(x: number, z: number, when: number) {
   impact.value.set(x, z, when / 1000);
 }
