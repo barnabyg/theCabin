@@ -1,5 +1,15 @@
 import { chromium, expect, test } from "@playwright/test";
-import { action, chooseBuilding, look, plotAt, selectTile, standAt, walkTo } from "./controls";
+import {
+  action,
+  chooseBuilding,
+  look,
+  plotAt,
+  selectTile,
+  soundNames,
+  standAt,
+  takeSounds,
+  walkTo,
+} from "./controls";
 import {
   day,
   drawWater,
@@ -159,11 +169,10 @@ test("winter in the cabin through the cold spell to the thaw, then start afresh"
     standAt(home, "P9");
   });
   await expect(page.locator("#inspect")).toContainText("23 firewood · Lit");
-  const winterSound = await page.locator("audio").getAttribute("src");
+  await takeSounds(page);
   await winterToThaw(page, 24);
   await expect(page.locator("#night")).not.toContainText("meals");
-  const audio = page.locator("audio");
-  await expect(audio).not.toHaveAttribute("src", winterSound ?? "");
+  expect(await soundNames(page)).toContain("cue-thaw");
   await selectTile(page, "P9");
   await expect(page.locator("#inspect")).toContainText("0 firewood · Unlit");
   await action(page, /^Start a fresh First winter/);

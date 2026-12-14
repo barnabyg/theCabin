@@ -45,6 +45,13 @@ export class Market {
     this.game.daylight -= this.roadMinutes;
     this.inTown = !this.inTown;
     this.game.message = this.inTown ? "Arrived at the river town." : "Back on the homestead road.";
+    if (this.inTown)
+      this.game.onLabour?.({
+        kind: "market",
+        tile: { ...this.game.position },
+        minutes: this.roadMinutes,
+        gains: [],
+      });
   }
 
   jobs(): Job[] {
@@ -53,6 +60,7 @@ export class Market {
     if (!distance(game.position, trapline))
       jobs.push({
         label: "Collect 1 fur from the trapline",
+        kind: "trapline",
         paceAfter: loadedStepFor("fur"),
         minutes: 15,
         enabled: room(game.load, "fur") > 0 && !this.trapChecked,

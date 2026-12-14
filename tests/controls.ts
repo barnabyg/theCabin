@@ -124,6 +124,57 @@ export async function rightClickTile(page: Page, code: string) {
   const at = await screenOf(page, code);
   await page.mouse.click(at.x, at.y, { button: "right" });
 }
+// --- The sound module's test hook -----------------------------------------------------------
+// Tests name the sound requested, never audio nodes, so a sound can be redesigned freely.
+
+export type SoundGroup = "wilderness" | "labour" | "cues";
+/** One named sound the game asked for. */
+export interface SoundRequest {
+  name: string;
+  group: SoundGroup;
+  /** The player's mute setting silenced it. */
+  muted: boolean;
+  /** It was sent to the speakers: unmuted, after the first interaction, tab shown, under the cap. */
+  audible: boolean;
+  /** This hit's variation: playback rate, start delay in seconds and loudness. */
+  pitch: number;
+  delay: number;
+  gain: number;
+  /** Stereo position from -1 (left) to 1 (right), and the gain for distance from the camera. */
+  pan: number;
+  distance: number;
+}
+export interface SoundState {
+  /** The first click or key press has unlocked audio. */
+  started: boolean;
+  /** The tab is hidden, so audio is paused. */
+  paused: boolean;
+  muted: boolean;
+  /** The saved master and group volumes, from 0 to 1. */
+  volumes: Record<SoundGroup | "master", number>;
+  /** How loud each group reaches the speakers, after mute, volumes and ducking. */
+  heard: Record<SoundGroup, number>;
+  /** The wilderness level under labour: 1 when no labour sound plays. */
+  wildernessDip: number;
+  /** The settler is inside a cabin, so the outdoors is muffled. */
+  muffled: boolean;
+  /** Snow lies on the ground, so the wilderness is hushed. */
+  hushed: boolean;
+}
+type SoundHook = {
+  __cabinSound: { take(): SoundRequest[]; layers(): string[]; state(): SoundState };
+};
+/** The named sounds requested since the last call, oldest first. */
+export const takeSounds = (page: Page) =>
+  page.evaluate(() => (window as unknown as SoundHook).__cabinSound.take());
+/** The wilderness layers running now. */
+export const soundLayers = (page: Page) =>
+  page.evaluate(() => (window as unknown as SoundHook).__cabinSound.layers());
+export const soundState = (page: Page) =>
+  page.evaluate(() => (window as unknown as SoundHook).__cabinSound.state());
+/** Just the names of the sounds requested since the last read. */
+export const soundNames = async (page: Page) => (await takeSounds(page)).map(({ name }) => name);
+
 /** Stop the page's timers, so short-lived labels and animations hold still. */
 export async function pausedClock(page: Page) {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });

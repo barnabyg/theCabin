@@ -7,6 +7,7 @@ import {
   COLS,
   LAND_ROWS,
   timberName,
+  type BuildStage,
   type Homestead,
   type Job,
   type Stock,
@@ -117,6 +118,8 @@ const quickStages: readonly Stage[] = [
       "Bed the hearthstones and finish the chimney through the roof before lighting a fire.",
   },
 ];
+/** What each cabin stage sounds like, in stage order. */
+const cabinParts: readonly BuildStage[] = ["footings", "walls", "roof", "daub", "hearth"];
 // The realistic recipe: the research note's five post-on-sill stages (full labour minutes and
 // cumulative materials), with minutes scaled by `realisticScale`. About 267 h, 40 logs, 20 stone.
 const researched = [
@@ -204,6 +207,7 @@ export class Cabin {
       this,
       {
         kind: "build",
+        stage: cabinParts[this.stage],
         label: next.label,
         total: next.minutes,
         enabled: this.stageSupplied,

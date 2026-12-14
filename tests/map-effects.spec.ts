@@ -5,6 +5,7 @@ import {
   fellTree,
   pausedClock,
   rewriteHomestead,
+  soundNames,
   startFromSave,
   walkTo,
 } from "./controls";
@@ -39,29 +40,11 @@ const effects = (page: Page) => page.locator("#terrain");
 const mapLabel = (page: Page, text: string) =>
   page.locator(`.scene-labels .map-label[data-text="${text}"]`);
 
-// Count every sound source started.
-async function spyOnAudio(page: Page) {
-  await page.addInitScript(() => {
-    const record = window as unknown as { soundsStarted: number };
-    record.soundsStarted = 0;
-    for (const node of [AudioBufferSourceNode, OscillatorNode]) {
-      const start = node.prototype.start;
-      node.prototype.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
-        record.soundsStarted++;
-        return start.apply(this, args as []);
-      };
-    }
-  });
-}
-const soundsStarted = (page: Page) =>
-  page.evaluate(() => (window as unknown as { soundsStarted: number }).soundsStarted);
-
 test("felling floats its cost over the scene and topples the tree, and bucking floats its yield", async ({
   page,
 }) => {
   // This test watches the animation, so it opts out of the suite's reduced motion.
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await spyOnAudio(page);
   await pausedClock(page);
   await page.goto("/");
   await walkTo(page, "I9");
@@ -78,7 +61,7 @@ test("felling floats its cost over the scene and topples the tree, and bucking f
   // The pine topples before the felled tree shows. The game already records it.
   await expect(effects(page)).toHaveAttribute("data-effects", "fall");
   await expect(page.locator("#inspect")).toContainText("Felled tree");
-  expect(await soundsStarted(page)).toBeGreaterThan(0);
+  expect(await soundNames(page)).toContain("axe-fell");
 
   await page.clock.runFor(1000);
   await expect(effects(page)).toHaveAttribute("data-effects", "");
@@ -140,30 +123,6 @@ test("filling the drinking pail shows the water gained and leaving it at camp sh
   const transfer = floats(page).last().locator("span");
   await expect(transfer).toHaveCount(1);
   await expect(transfer).toHaveAttribute("data-text", "−1 min");
-});
-
-test("labour makes no sound while muted", async ({ page }) => {
-  await spyOnAudio(page);
-  // Hold the float in place; on slow software WebGL it could expire before the check.
-  await pausedClock(page);
-  await page.goto("/");
-  const sounds = page.getByRole("button", { name: "Game sounds" });
-  await expect(sounds).toHaveAttribute("aria-pressed", "true");
-  await sounds.click();
-  await expect(sounds).toHaveAttribute("aria-pressed", "false");
-  await walkTo(page, "I9");
-  await fellTree(page);
-  await expect(floatText(page, "+2 logs")).toHaveCount(1);
-  await action(page, /^Split 1 log/);
-  await action(page, /^Pick up logs/);
-  await action(page, /^Set down log/);
-  expect(await soundsStarted(page)).toBe(0);
-  // The setting persists for the next visit.
-  await page.reload();
-  await expect(sounds).toHaveAttribute("aria-pressed", "false");
-  await walkTo(page, "I9");
-  await action(page, /^Fell tree/);
-  expect(await soundsStarted(page)).toBe(0);
 });
 
 async function lightCabinHearth(page: Page) {

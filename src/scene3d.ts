@@ -7,6 +7,9 @@ import { plotTiles } from "./map-grid";
 import { loadArtwork } from "./scene3d-assets";
 import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
+import { setFootingSeason } from "./footsteps";
+import { setSoundListener } from "./sound";
+import { startSoundscape } from "./scene3d-soundscape";
 import { traplineRack } from "./scene3d-fur";
 import { startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
@@ -79,6 +82,7 @@ export function startScene3d(
   const wide = 16 / 9;
   const halfWidth = Math.atan(Math.tan(THREE.MathUtils.degToRad(45) / 2) * wide);
   const rig = new CameraRig(camera);
+  setSoundListener(() => rig.goal);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
   const detail = new DistanceDetail();
@@ -423,13 +427,20 @@ export function startScene3d(
     light.follow(currentLight(), reduced.matches);
     labels.sync(game);
     effects.sync();
+    soundscape.sync();
     shadowsChanged();
   }
   /** Dress the scene for a season and weather. */
   let look = plainLook;
+  const soundscape = startSoundscape(
+    game,
+    () => look,
+    () => rig.goal,
+  );
   function setLook(next: SceneLook) {
     if (sameLook(look, next)) return;
     look = { ...next };
+    setFootingSeason(look.season);
     terrain3d.setLook(look);
     river.setLook(look);
     world.setLook(look);
@@ -528,6 +539,8 @@ export function startScene3d(
       river: river.hook,
       ghost: ghost.describe,
       hearth: effects.hearthGlow,
+      /** Dress the scene for another season until the game next sets its look. */
+      setLook,
       /** The season and weather the scene shows, and how the ground, light and sky took it. */
       look: () => ({
         ...look,

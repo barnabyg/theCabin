@@ -15,6 +15,7 @@ export { COLS, LAND_ROWS, coordinate, land, type Point } from "./map-grid";
 export const CAPACITY = 2;
 export const pailDrinks = 4;
 export const minutes = { emptyStep: 1, loadedStep: 2, dragStep: 3, transfer: 1 };
+// The heavy building materials lead, heaviest first: a set-down's sound follows the first.
 const materials = ["logs", "stone", "firewood", "water", "wateringCan", "food", "fur"] as const;
 export type Material = (typeof materials)[number];
 export type Stock = Record<Material, number>;
@@ -101,30 +102,58 @@ export function walkRoute(from: Point, target: Point) {
 }
 export const streamBank = (p: Point) => land(p) && !land({ x: p.x, y: p.y + 1 });
 /** What a committed job looked and sounded like. Presentation only. */
-/** "camp" is pitching or striking the tent or building its campfire. */
+/** Kinds only choose a job's sound and effects; they change no rules, minutes or saves. */
 export type LabourKind =
   | "fell"
+  | "buck"
   | "split"
   | "set-down"
   | "light-hearth"
   | "walk"
-  | "camp"
   | "dig"
   | "mine"
   | "build"
-  | "garden"
-  | "water";
+  | "water"
+  | "pitch-tent"
+  | "strike-tent"
+  | "build-campfire"
+  | "feed-fire"
+  | "prepare-garden"
+  | "sow"
+  | "harvest"
+  | "fill-water"
+  | "forage"
+  | "trapline"
+  | "market";
+/** Which cabin stage or outbuilding a "build" job works on. Presentation only. */
+export type BuildStage =
+  | "footings"
+  | "walls"
+  | "roof"
+  | "daub"
+  | "hearth"
+  | "well"
+  | "woodpile"
+  | "pantry";
 export interface Labour {
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether this job completed its task, such as the last minutes of a cabin stage. */
+  finished?: boolean;
   /** Where the settler stands once the job is done. */
   tile: Point;
   minutes: number;
   /** Materials that came into being on the map or in the pack. */
   gains: [Material, number][];
+  /** What a set-down or delivery took out of the pack, heaviest first, as `materials` lists them. */
+  setDown?: Material[];
 }
 export interface Job {
   label: string;
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether running this job completes its task. Presentation only. */
+  finishes?: boolean;
   /** Where a walk ends and how fast the settler can walk home after a load change. */
   destination?: Point;
   paceAfter?: number;
@@ -161,7 +190,7 @@ export function timberTask(plot: Plot): Task | undefined {
   if (plot.timber === "Felled")
     return {
       label: `Limb and buck ${logsPerTree} logs`,
-      kind: "split",
+      kind: "buck",
       total: timberMinutes.buck,
       complete: () => {
         plot.timber = "Stump";
@@ -361,6 +390,7 @@ export class Homestead {
   commit(job: Job) {
     if (job.enabled === false || job.minutes > this.daylight) return;
     const before = this.onLabour && this.stockTotals();
+    const carried = { ...this.load };
     this.daylight -= job.minutes;
     job.run();
     this.message = job.label;
@@ -368,11 +398,16 @@ export class Homestead {
     const after = this.stockTotals();
     this.onLabour({
       kind: job.kind,
+      stage: job.stage,
+      finished: job.finishes,
       tile: { ...this.position },
       minutes: job.minutes,
       gains: materials
         .map((material): [Material, number] => [material, after[material] - before[material]])
         .filter(([, n]) => n > 0),
+      ...(job.kind === "set-down" && {
+        setDown: materials.filter((material) => this.load[material] < carried[material]),
+      }),
     });
   }
   walkJob(p: Point): Job {
