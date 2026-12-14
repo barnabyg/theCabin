@@ -9,6 +9,7 @@ import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
 import { setFootingSeason } from "./footsteps";
 import { setSoundListener } from "./sound";
+import { startSoundscape } from "./scene3d-soundscape";
 import { traplineRack } from "./scene3d-fur";
 import { startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
@@ -426,10 +427,16 @@ export function startScene3d(
     light.follow(currentLight(), reduced.matches);
     labels.sync(game);
     effects.sync();
+    soundscape.sync();
     shadowsChanged();
   }
   /** Dress the scene for a season and weather. */
   let look = plainLook;
+  const soundscape = startSoundscape(
+    game,
+    () => look,
+    () => rig.goal,
+  );
   function setLook(next: SceneLook) {
     if (sameLook(look, next)) return;
     look = { ...next };
