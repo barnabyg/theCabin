@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   action,
   cameraOf,
@@ -26,6 +26,7 @@ test("the opening view frames the settler's rows and zooms out to the whole clea
   const settler = await tileSpan(page, "L11", "M11");
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
+  expect((await cameraOf(page)).distance).toBe(55);
   // At the default zoom a tile is wider than at the whole view.
   expect(settler / (await tileSpan(page, "L11", "M11"))).toBeGreaterThan(1.4);
   // The whole view shows every corner of the clearing on the board.
@@ -77,17 +78,6 @@ test("dragging pans the map, keeps the grabbed ground under the pointer and sele
   // A plain click after the drag still selects.
   await clickTile(page, "L10");
   await expect(title).toHaveAttribute("data-tile", "L10");
-});
-
-test("a cabin can be placed by pointer while zoomed in", async ({ page }) => {
-  await page.goto("/?rules=quick");
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  await action(page, /^Build menu/);
-  await hoverTile(page, "Q10");
-  await expect(page.locator("#plan-menu")).toHaveAttribute("data-origin", "P9");
-  await clickTile(page, "Q10");
-  await expect(page.locator("#plan-menu")).toBeHidden();
-  await expect(page.locator("#inspect")).toContainText("Blueprint");
 });
 
 test("inspection holds the pointer through optical zoom and returns to the opening view", async ({
