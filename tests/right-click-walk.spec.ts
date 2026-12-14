@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { action, objects, reserveOpen, rightClickTile, screenOf, walkTo } from "./controls";
+import {
+  action,
+  cameraOf,
+  objects,
+  reserveOpen,
+  rightClickTile,
+  screenOf,
+  walkTo,
+} from "./controls";
 
 const clock = (page: import("@playwright/test").Page) => page.locator("#clock");
 
@@ -99,11 +107,15 @@ test("a right-drag turns the camera without walking, and the build menu stops ri
   page,
 }) => {
   await page.goto("/?rules=quick");
+  const before = await cameraOf(page);
   const target = await screenOf(page, "L9");
   await page.mouse.move(target.x, target.y);
   await page.mouse.down({ button: "right" });
-  await page.mouse.move(target.x + 60, target.y, { steps: 5 });
+  await page.mouse.move(target.x + 100, target.y - 40, { steps: 5 });
   await page.mouse.up({ button: "right" });
+  const turned = await cameraOf(page);
+  expect(turned.yaw).toBeLessThan(before.yaw);
+  expect(turned.pitch).toBeLessThan(before.pitch);
   expect(await objects(page)).toContain("L11 settler");
   await action(page, /^Build menu/);
   await rightClickTile(page, "L9");

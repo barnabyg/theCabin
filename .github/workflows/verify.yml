@@ -46,10 +46,14 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-resolute
       options: --user 1001
+    # The wall-clock time of the run is the slowest shard, so spread the suite wide. The repo is
+    # public, so shards cost no minutes; 16 shards and the two jobs above stay within the free
+    # plan's 20 concurrent jobs. Each shard spends about a minute on setup, so many more shards
+    # would mostly add setup, and the longest single test sets a floor anyway.
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -58,7 +62,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Shards are split by recorded test time, not test count (scripts/shard-tests.mjs).
-      - run: node scripts/shard-tests.mjs ${{ matrix.shard }} 4 shard-tests.txt
+      - run: node scripts/shard-tests.mjs ${{ matrix.shard }} ${{ strategy.job-total }} shard-tests.txt
       - run: npx playwright test --test-list shard-tests.txt --reporter=dot,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-timings.json

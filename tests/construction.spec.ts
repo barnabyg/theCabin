@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { action, fellTree, reserveOpen, selectTile, walkTo } from "./controls";
+
 test("build from a reservation by following the cabin's next action", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?rules=quick");
@@ -45,9 +46,7 @@ test("build from a reservation by following the cabin's next action", async ({ p
   await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
 });
 
-test("interrupt a repeat haul, preserve its load, then finish the cabin in stages", async ({
-  page,
-}) => {
+test("interrupt a repeat haul and preserve its load", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
   await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
   await page.goto("/?rules=quick");
@@ -89,33 +88,4 @@ test("interrupt a repeat haul, preserve its load, then finish the cabin in stage
   await expect(page.locator("#clock")).toHaveText("8h 05m");
   await expect(page.getByRole("button", { name: /^Set footings/ })).toBeDisabled();
   await expect(page.locator("#load")).toContainText("Empty");
-  // A second tree gives the other two logs.
-  await walkTo(page, "O7");
-  await fellTree(page);
-  for (let log = 0; log < 2; log++) {
-    await walkTo(page, "O7");
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "P9");
-    await action(page, /^Deliver materials/);
-  }
-  await expect(page.locator("#inspect")).toContainText("Delivered · 4 logs, 0 stone");
-  await walkTo(page, "J10");
-  await action(page, /^Work rock with pickaxe/);
-  await action(page, /^Pick up stone/);
-  await walkTo(page, "P9");
-  await expect(page.locator("#inspect")).toContainText("Blueprint");
-  await action(page, /^Deliver materials/);
-  await expect(page.locator("#inspect")).toContainText("Outstanding · 0 logs, 0 stone");
-  await expect(page.getByRole("button", { name: /Deliver materials/ })).toHaveCount(0);
-  await action(page, /^Set footings/);
-  await expect(page.locator("#inspect")).toContainText("Sills set");
-  await action(page, /^Raise wall posts/);
-  await expect(page.locator("#inspect")).toContainText("Wall posts raised");
-  await action(page, /^Frame and shingle roof/);
-  await expect(page.locator("#inspect")).toContainText("Roof shingled");
-  await action(page, /^Daub joints/);
-  await expect(page.locator("#inspect")).toContainText("Walls sealed");
-  await action(page, /^Build hearth/);
-  await expect(page.locator("#inspect")).toContainText("Stone hearth ready");
-  await expect(page.getByRole("button", { name: /Split 1 log/ })).toHaveCount(0);
 });

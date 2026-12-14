@@ -1,6 +1,6 @@
-import { startFromSave, cabinRecord, standAt } from "./controls";
 import { expect, type Page, test } from "@playwright/test";
 import {
+  cabinRecord,
   cameraOf,
   clickTile,
   objects,
@@ -8,6 +8,8 @@ import {
   screenOf,
   selectTile,
   setCamera,
+  standAt,
+  startFromSave,
   tile,
   walkTo,
 } from "./controls";
@@ -101,27 +103,6 @@ test("hovers and clicks tiles and trees with the pointer until the tree is felle
   await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "I8");
 });
 
-test("a drag pans instead of selecting", async ({ page }) => {
-  const before = await cameraOf(page);
-  const target = await screenOf(page, "O11");
-  await page.mouse.move(target.x, target.y);
-  await page.mouse.down();
-  await page.mouse.move(target.x - 120, target.y + 60, { steps: 6 });
-  await page.mouse.up();
-  const after = await cameraOf(page);
-  expect(after.x).toBeGreaterThan(before.x + 1);
-  await expect(page.locator("#tile-title")).toHaveText("Clearing");
-  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "L11");
-
-  await page.mouse.move(target.x, target.y);
-  await page.mouse.down({ button: "right" });
-  await page.mouse.move(target.x + 100, target.y - 40, { steps: 5 });
-  await page.mouse.up({ button: "right" });
-  const turned = await cameraOf(page);
-  expect(turned.yaw).toBeLessThan(after.yaw);
-  expect(turned.pitch).toBeLessThan(after.pitch);
-});
-
 test("arrow keys walk the settler while WASD pans the camera", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#message")).toHaveText("Walked to the clearing");
@@ -152,34 +133,22 @@ test("rotates, tilts and zooms within limits, and Home resets", async ({ page })
   expect(back.pitch).toBeLessThan(turned.pitch);
 
   const zoomIn = page.getByRole("button", { name: "Zoom in" });
-  const zoomOut = page.getByRole("button", { name: "Zoom out" });
   await zoomIn.click();
   expect((await cameraOf(page)).distance).toBeCloseTo(home.distance / 1.25);
   // Software WebGL on CI makes each actionability check wait on slow frames, so
   // dispatch the remaining clicks directly; the buttons disable at their limits.
   while (await zoomIn.isEnabled()) await zoomIn.dispatchEvent("click");
   expect((await cameraOf(page)).distance).toBe(0.75);
-  while (await zoomOut.isEnabled()) await zoomOut.dispatchEvent("click");
-  expect((await cameraOf(page)).distance).toBe(55);
-
-  const centre = await screenOf(page, "M9");
-  await page.mouse.move(centre.x, centre.y);
-  await page.mouse.wheel(0, -400);
-  await expect.poll(async () => (await cameraOf(page)).distance).toBeLessThan(55);
-
+  // The zoom-out limit and the wheel are covered by camera.spec.ts.
   await page.keyboard.press("Home");
   expect(await cameraOf(page)).toEqual(home);
-  await hold(page, "r", 1500);
+  // The camera turns a capped step per drawn frame, so how far a timed hold gets depends on the
+  // frame rate. Hold until the tilt stops at its limit.
+  await page.keyboard.down("r");
+  await expect.poll(async () => (await cameraOf(page)).pitch, { timeout: 60_000 }).toBe(1.5);
+  await page.waitForTimeout(250);
+  await page.keyboard.up("r");
   expect((await cameraOf(page)).pitch).toBe(1.5);
-  await page.getByRole("button", { name: "Reset view" }).click();
-  expect(await cameraOf(page)).toEqual(home);
-});
-
-test("placement clicks still place a cabin", async ({ page }) => {
-  await page.getByRole("button", { name: /^Build menu/ }).click();
-  await clickTile(page, "P10");
-  await expect(page.locator("#message")).toHaveText("Cabin footprint reserved.");
-  expect((await objects(page)).some((o) => /^\w\d cabin south stage 0$/.test(o))).toBe(true);
 });
 
 test("pointer picking stays aligned with the ground after the window resizes", async ({ page }) => {

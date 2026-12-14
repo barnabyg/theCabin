@@ -1,14 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-  action,
-  cameraOf,
-  ghost,
-  hoverTile,
-  objects,
-  screenOf,
-  setCamera,
-  pointDoorAt,
-} from "./controls";
+import { action, cameraOf, ghost, hoverTile, objects, screenOf, setCamera } from "./controls";
 
 // Placing and building on the map. Assertions read DOM state and the scene's test hook,
 // never pixels.
@@ -70,26 +61,6 @@ test("places a cabin from a turned and tilted camera", async ({ page }) => {
   await expect(page.locator("#message")).toHaveText("Cabin footprint reserved.");
   await expect.poll(() => ghost(page)).toBe("");
   expect(await objects(page)).toContain(`${planned} cabin east stage 0`);
-});
-
-test("reserves and clears the wooded site, then hands over to the cabin guide", async ({
-  page,
-}) => {
-  await page.goto("/?rules=quick");
-  await action(page, /^Build menu/);
-  await pointDoorAt(page, "J10");
-  await expect.poll(() => ghost(page)).toBe("I9 Cabin south blocked");
-  await action(page, /^Reserve and clear/);
-  await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
-  await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^I9 → /);
-  await expect.poll(() => ghost(page)).toBe("");
-  // The blueprint marks the tiles still to clear until the settler has cleared them.
-  expect((await objects(page)).some((o) => o.startsWith("I9 cabin south stage 0, clear "))).toBe(
-    true,
-  );
-  await expect(page.locator("#haul")).toBeHidden({ timeout: 60_000 });
-  await expect(page.locator("#message")).toContainText("Cabin site cleared");
-  expect(await objects(page)).toContain("I9 cabin south stage 0");
 });
 
 test("places an outbuilding with its own ghost and progress label", async ({ page }) => {

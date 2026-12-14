@@ -25,6 +25,7 @@ test("trade a fur for food, resume at the merchant, and fill the home pantry", a
     await expect(page.locator("#load")).toHaveText("1 fur (1/2)");
 
     await action(page, /^Sell 1 fur/);
+    await expect(page.getByRole("button", { name: /^Sell 1 fur/ })).toBeDisabled();
     await action(page, /^Buy 1 food portion/);
     await expect(page.locator("#purse")).toHaveText("2 coins");
     await expect(page.locator("#load")).toHaveText("1 food (1/2)");

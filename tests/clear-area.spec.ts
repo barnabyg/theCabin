@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
   action,
   objects,
@@ -32,6 +32,10 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await action(page, /^Reserve and clear$/);
   await expect(page.locator("#haul")).toContainText("Clearing · Cabin site");
   await expect(page.locator("#haul-summary")).toHaveAttribute("data-route", /^I9 → /);
+  // The blueprint marks the tiles still to clear until the settler has cleared them.
+  expect((await objects(page)).some((o) => o.startsWith("I9 cabin south stage 0, clear "))).toBe(
+    true,
+  );
   await page.clock.runFor(8 * 320);
   await action(page, /^Pause clearing/);
   // Fell, limb and buck, clear the stump, pick up one log and drag it toward storage.
@@ -45,6 +49,7 @@ test("clear the chosen cabin footprint, store each load and build from the stock
   await expect(page.locator("#haul")).toBeHidden();
   await expect(page.locator("#message")).toContainText("Cabin site cleared");
   await expect(page.locator("#cabin-guide")).toBeVisible();
+  expect(await objects(page)).toContain("I9 cabin south stage 0");
   await expect(page.locator("#inspect")).toContainText("On the ground · 2 logs, 2 stone");
   // Clearing the stump alone takes five hours.
   await expect(page.locator("#clock")).toHaveText("3h 02m");

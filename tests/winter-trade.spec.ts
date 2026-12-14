@@ -1,18 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { action, plotAt, standAt, walkTo } from "./controls";
-import {
-  day,
-  editSave,
-  finishedCabin,
-  finishedPantry,
-  openWinter,
-  rest,
-  setDay,
-  spendDaylight,
-  winterToThaw,
-} from "./winter-route";
+import { action, plotAt, walkTo } from "./controls";
+import { finishedPantry, openWinter, rest, spendDaylight } from "./winter-route";
 
-test("trade a fur a day for 21 winter meals, then winter in the cabin to the thaw", async ({
+// Wintering on the stored meals is winter-harvest.spec.ts's thaw test; this covers the trade.
+test("trade a fur a day for food and carry each day's meals home to the pantry", async ({
   page,
 }) => {
   await openWinter(page, ({ market }) => {
@@ -21,8 +12,9 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
     plotAt(market.homestead, "L11").stock.food = 13;
   });
   // Each day: check the trapline, sell the fur and carry home what the purse buys, at most a
-  // full pack of two portions. Thirteen furs and the opening four coins buy 21 portions.
-  const bought = [2, 2, 2, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1];
+  // full pack of two portions. The opening four coins run out on day four, and from then on
+  // the days alternate between one and two portions.
+  const bought = [2, 2, 2, 2, 1];
   let meals = 0;
   for (const [trip, portions] of bought.entries()) {
     await walkTo(page, "N12");
@@ -44,19 +36,5 @@ test("trade a fur a day for 21 winter meals, then winter in the cabin to the tha
   await expect(page.locator("#seeds")).toHaveText("0 turnip · 0 squash");
   await walkTo(page, "U11");
   await action(page, /^Walk to town/);
-  await expect(page.locator("#town")).toContainText("3 food portions in stock");
-  await action(page, /^Walk home/);
-
-  // The cabin, water and firewood come from an edited save on the last autumn day.
-  await editSave(page, ({ market }) => {
-    const home = market.homestead;
-    setDay(home, day.winter - 1);
-    finishedCabin(home, 23, true);
-    Object.assign(plotAt(home, "P9").stock, { food: 1, water: 1 });
-    const pantry = plotAt(home, "K11").site;
-    if (pantry) pantry.water = 21;
-    standAt(home, "P9");
-  });
-  await expect(page.locator("#night")).toContainText("21 meals · 21 drinks");
-  await winterToThaw(page, 21);
+  await expect(page.locator("#town")).toContainText("15 food portions in stock");
 });

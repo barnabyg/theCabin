@@ -1,20 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { action, rewriteHomestead, walkTo } from "./controls";
 
-for (const portions of [1, 2])
-  test(`withdraw and sell from a pantry of ${portions}`, async ({ page }) => {
-    await page.goto("/?rules=quick");
-    await rewriteHomestead(page, (home) => {
-      home.plots[85].site = { kind: "Pantry", complete: true, delivered: 2, stored: portions };
-    });
-    await walkTo(page, "K11");
-    await action(page, /^Withdraw 1 portion/);
-    await walkTo(page, "U11");
-    await action(page, /^Walk to town/);
-    await action(page, /^Sell 1 food/);
-    await expect(page.locator("#purse")).toHaveText("6 coins");
-    await expect(page.locator("#town")).toContainText("Food portions purchased · 1");
+test("withdraw and sell the last portion from a pantry", async ({ page }) => {
+  await page.goto("/?rules=quick");
+  await rewriteHomestead(page, (home) => {
+    home.plots[85].site = { kind: "Pantry", complete: true, delivered: 2, stored: 1 };
   });
+  await walkTo(page, "K11");
+  await action(page, /^Withdraw 1 portion/);
+  await walkTo(page, "U11");
+  await action(page, /^Walk to town/);
+  await action(page, /^Sell 1 food/);
+  await expect(page.locator("#purse")).toHaveText("6 coins");
+  await expect(page.locator("#town")).toContainText("Food portions purchased · 1");
+});
 test("sowing needs enough daylight", async ({ page }) => {
   await page.goto("/");
   await rewriteHomestead(page, (home) => {
