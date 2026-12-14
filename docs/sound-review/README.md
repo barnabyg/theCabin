@@ -65,6 +65,16 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 - [ ] Resting into a new day or season crossfades the layers over a few seconds, with no click or gap.
 - [ ] The wilderness sits under labour sounds and cues: present, never covering a chop or a cue.
 
+**Wildlife** (listen for 10 minutes in the autumn day, then rest into the evening, the night and winter; free play hears a summer day)
+
+- [ ] Calls come sparsely, roughly once or twice a minute at uneven gaps, never in a rhythm and never two species talking over each other for long.
+- [ ] Each call comes from somewhere off in the woods, panned and distant, never beside the settler. Spring peepers come from the river.
+- [ ] Autumn day: woodpecker drumming and calls, passenger pigeon flocks roaring over, geese flying south. Autumn dusk and night: a barred owl.
+- [ ] Winter day is near silent. Winter night: barred owls and distant wolves, lonely rather than frequent.
+- [ ] Summer (free play): cardinals and jays by day, cicadas and katydids at dusk, a whip-poor-will and katydids at night. Spring: the dawn chorus in the early morning, geese flying north, peepers by the river from evening.
+- [ ] Every species fits the Illinois Country around 1750. No western, European or tropical calls; no recording carries traffic, voices or machinery.
+- [ ] The synthesised calls (cicadas, katydids, owl, drumming, pigeons) sit naturally beside the recordings and never sound electronic or musical.
+
 **Camp, garden, water and errands** (pitch the tent at L11, build and feed the campfire, strike the tent; prepare a garden, sow, water and harvest; fill a pail and the watering can at L12; forage at L11 in autumn, collect a fur at N12, walk to town from U11)
 
 - [ ] Pitching: canvas snapping taut, then a mallet driving stakes.

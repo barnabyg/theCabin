@@ -3,10 +3,18 @@ import { currentLight } from "./daylight";
 import { centre, section } from "./scene3d-river-shape";
 import { lookParams, type SceneLook } from "./scene3d-look";
 import { gust } from "./scene3d-wind";
-import { type Listener, setLayerLevel, setLayers, setOutdoors } from "./sound";
-import { every, pageSeconds } from "./sound-clock";
+import {
+  type Listener,
+  onSoundReady,
+  playSound,
+  setLayerLevel,
+  setLayers,
+  setOutdoors,
+} from "./sound";
+import { every, nowAndThen, pageSeconds } from "./sound-clock";
 import { changedLayers, type Soundscape, type SoundFire, soundscape } from "./soundscape";
 import "./wilderness-sounds";
+import "./wildlife-sounds";
 import type { Homestead } from "./world";
 
 // Plays the wilderness soundscape for the scene. Each sync gathers the homestead's state into
@@ -18,6 +26,10 @@ import type { Homestead } from "./world";
 export const crossfadeSeconds = 3;
 /** How often the levels follow the gusts and the camera, in milliseconds. */
 const tickMs = 250;
+/** Shortest and longest wait between wildlife calls, in milliseconds: sparse and irregular. */
+const wildlifeMs = [20_000, 70_000] as const;
+/** Calls heard from the river rather than the woods around the clearing. */
+const riverside = new Set(["spring-peepers"]);
 
 /** The settler's homestead as the soundscape hears it. */
 export function soundscapeInput(game: Homestead, look: SceneLook) {
@@ -30,16 +42,27 @@ export function soundscapeInput(game: Homestead, look: SceneLook) {
       const [x, , z] = firebox(cabin);
       fires.push({ kind: "hearth", x, z, fuel: cabin.hearth.fuel });
     }
+  const light = currentLight();
   return {
     season: look.season,
     weather: look.weather,
-    phase: currentLight().phase,
+    phase: light.phase,
+    morning: light.phase === "day" && light.progress < 0.25,
     inside: game.cabins.some((cabin) => cabin.stage > 0 && cabin.contains(game.position)),
     inTent: game.tent.contains(game.position),
     snow: lookParams(look).snow,
     settler: { x: game.position.x + 0.5, z: game.position.y + 0.5 },
     fires,
   };
+}
+
+/** Somewhere off in the wilderness around the camera for a call, or along the river. */
+function callFrom(name: string, { x, z }: Listener) {
+  const bearing = Math.random() * Math.PI * 2;
+  const far = 8 + Math.random() * 10;
+  const at = { x: x + Math.sin(bearing) * far, z: z + Math.cos(bearing) * far };
+  if (riverside.has(name)) at.z = centre(section(at.x));
+  return at;
 }
 
 /** How loud the river sounds with the camera looking at ground point x, z, from 0 to 1. */
@@ -62,6 +85,18 @@ export function startSoundscape(game: Homestead, look: () => SceneLook, camera: 
     Object.fromEntries(
       Object.entries(playing.layers).map(([name, base]) => [name, level(name, base)]),
     );
+
+  // Wildlife calls once audio has started, now and then, from whatever pool plays now.
+  let listening = false;
+  onSoundReady(() => {
+    listening = true;
+  });
+  nowAndThen(...wildlifeMs, () => {
+    const pool = playing.wildlife;
+    if (!listening || !pool.length) return;
+    const name = pool[Math.floor(Math.random() * pool.length)];
+    playSound(name, { at: callFrom(name, camera()) });
+  });
 
   every(tickMs, () => {
     for (const [name, value] of Object.entries(levels())) setLayerLevel(name, value);
