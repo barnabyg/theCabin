@@ -1,8 +1,8 @@
 import { defineSound, type Hit, playSound } from "./sound";
-import type { Labour, LabourKind, Material } from "./world";
+import type { BuildStage, Labour, LabourKind, Material } from "./world";
 
 // Short synthesised labour sounds, so the game ships no extra audio files. Each registers a
-// stable name in the labour group; `labourSound` maps a labour event to its name.
+// stable name in the labour group; `labourSounds` maps a labour event to its named strikes.
 
 let noise: AudioBuffer | undefined;
 function white(audio: AudioContext) {
@@ -80,7 +80,37 @@ function ring(
   tone.stop(at + length + 0.02);
 }
 
-/** Draws noise and knocks into one output, with this hit's pitch applied. */
+// A slow wooden creak: a buzzing tone that wavers in pitch through a resonant filter.
+function creak(
+  audio: AudioContext,
+  out: AudioNode,
+  at: number,
+  hz: number,
+  length: number,
+  peak: number,
+) {
+  const tone = audio.createOscillator();
+  tone.type = "sawtooth";
+  tone.frequency.setValueAtTime(hz, at);
+  for (let i = 1; i <= 6; i++)
+    tone.frequency.linearRampToValueAtTime(
+      hz * (1 + (Math.random() - 0.4) * 0.3),
+      at + (length * i) / 6,
+    );
+  const shape = audio.createBiquadFilter();
+  shape.type = "bandpass";
+  shape.frequency.value = hz * 4;
+  shape.Q.value = 6;
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + length * 0.3);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  tone.connect(shape).connect(gain).connect(out);
+  tone.start(at);
+  tone.stop(at + length + 0.02);
+}
+
+/** Draws noise, knocks, rings and creaks into one output, with this hit's pitch applied. */
 export function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
   return {
     burst: (at: number, length: number, filter: BiquadFilterType, hz: number, peak: number) =>
@@ -89,6 +119,8 @@ export function tools(audio: AudioContext, out: AudioNode, { pitch }: Hit) {
       knock(audio, out, at, from * pitch, to * pitch, length, peak),
     ring: (at: number, hz: number, length: number, peak: number) =>
       ring(audio, out, at, hz * pitch, length, peak),
+    creak: (at: number, hz: number, length: number, peak: number) =>
+      creak(audio, out, at, hz * pitch, length, peak),
   };
 }
 
@@ -184,6 +216,85 @@ defineSound("hearth-catch", "labour", (audio, t, out, hit) => {
   return 0.9;
 });
 
+// --- Building: one sound per cabin stage, then the structure settling -------------------
+defineSound("build-footings", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // Stone bedded on stone, then a sill log thumped down onto it.
+  knock(t, 900, 700, 0.05, 0.3);
+  burst(t, 0.05, "bandpass", 2600, 0.35);
+  knock(t + 0.12, 820, 650, 0.04, 0.2);
+  knock(t + 0.4, 120, 55, 0.3, 0.55);
+  burst(t + 0.4, 0.2, "lowpass", 450, 0.3);
+  return 0.75;
+});
+defineSound("build-notch", "labour", (audio, t, out, hit) => {
+  const { burst, knock, creak } = tools(audio, out, hit);
+  // An adze biting a notch, then the log dropping into it with a creak.
+  burst(t, 0.07, "bandpass", 1700, 0.45);
+  burst(t + 0.18, 0.07, "bandpass", 1550, 0.4);
+  knock(t + 0.45, 150, 70, 0.25, 0.5);
+  creak(t + 0.5, 140, 0.35, 0.12);
+  return 0.9;
+});
+defineSound("build-shingle", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // A froe splits a shingle off the bolt, then the mallet taps it in twice.
+  burst(t, 0.12, "highpass", 1800, 0.4);
+  knock(t + 0.02, 600, 420, 0.08, 0.2);
+  knock(t + 0.35, 420, 320, 0.06, 0.3);
+  knock(t + 0.55, 430, 330, 0.06, 0.25);
+  return 0.65;
+});
+defineSound("build-daub", "labour", (audio, t, out, hit) => {
+  const { burst, creak } = tools(audio, out, hit);
+  // Wet clay slapped into the gaps, then the plank door swinging on its wooden hinge.
+  burst(t, 0.1, "lowpass", 700, 0.5);
+  burst(t + 0.22, 0.09, "lowpass", 650, 0.45);
+  creak(t + 0.5, 110, 0.6, 0.12);
+  return 1.15;
+});
+defineSound("build-masonry", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // Stones clack together, then the trowel scrapes mortar.
+  knock(t, 1100, 900, 0.04, 0.3);
+  knock(t + 0.09, 950, 800, 0.04, 0.25);
+  burst(t + 0.35, 0.35, "bandpass", 3200, 0.15);
+  return 0.75;
+});
+defineSound("stage-settle", "labour", (audio, t, out, hit) => {
+  const { burst, knock, creak } = tools(audio, out, hit);
+  // The frame takes its weight: a low thump, then timbers creak as they bed in.
+  knock(t, 80, 38, 0.5, 0.6);
+  burst(t, 0.3, "lowpass", 250, 0.35);
+  creak(t + 0.3, 70, 0.8, 0.1);
+  return 1.2;
+});
+defineSound("cabin-finished", "labour", (audio, t, out, hit) => {
+  const { burst, knock, creak } = tools(audio, out, hit);
+  // The whole cabin settles: two deep thumps, long creaks through the walls, dust trickling.
+  knock(t, 70, 30, 0.8, 0.7);
+  burst(t, 0.5, "lowpass", 220, 0.45);
+  knock(t + 0.35, 60, 28, 0.9, 0.55);
+  creak(t + 0.6, 65, 1.4, 0.12);
+  creak(t + 1.1, 90, 1.1, 0.08);
+  burst(t + 1.4, 1.2, "highpass", 2500, 0.03);
+  return 2.8;
+});
+defineSound("work-done", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // A last heavy blow as the task gives.
+  knock(t, 180, 60, 0.3, 0.5);
+  burst(t, 0.15, "lowpass", 600, 0.35);
+  return 0.4;
+});
+defineSound("settler-breath", "labour", (audio, t, out, hit) => {
+  const { burst, knock } = tools(audio, out, hit);
+  // A short grunt, then a breathy exhale.
+  knock(t, 120, 95, 0.12, 0.12);
+  burst(t + 0.05, 0.5, "bandpass", 900, 0.08);
+  return 0.6;
+});
+
 const byKind: Partial<Record<LabourKind, string>> = {
   fell: "axe-fell",
   buck: "axe-buck",
@@ -199,14 +310,79 @@ const setDownBy: Partial<Record<Material, string>> = {
   stone: "set-down-stone",
   firewood: "set-down-firewood",
 };
-/** The named sound a labour event makes, if any. */
+const byStage: Record<BuildStage, string> = {
+  footings: "build-footings",
+  walls: "build-notch",
+  roof: "build-shingle",
+  daub: "build-daub",
+  hearth: "build-masonry",
+  well: "build-masonry",
+  woodpile: "build-shingle",
+  pantry: "build-notch",
+};
+/** The named sound one strike of a labour event makes, if any. */
 export const labourSound = (labour: Labour) =>
   labour.kind === "set-down"
     ? (labour.setDown?.[0] && setDownBy[labour.setDown[0]]) || "set-down"
-    : labour.kind && byKind[labour.kind];
+    : labour.kind === "build" && labour.stage
+      ? byStage[labour.stage]
+      : labour.kind && byKind[labour.kind];
 
-/** Play a labour event's sound from the centre of its tile. */
+/** Sounds that already hold a whole job's arc, such as felling's chops and crash: play once. */
+const once = new Set([
+  "axe-fell",
+  "set-down",
+  "set-down-logs",
+  "set-down-stone",
+  "set-down-firewood",
+  "hearth-catch",
+]);
+/** Work heavy enough that the settler is sometimes heard catching breath. */
+const heavy = new Set<LabourKind>(["fell", "buck", "split", "dig", "mine", "build"]);
+/** The most strikes one job plays, however long it runs. */
+export const strikeCap = 5;
+/** Seconds between strikes. */
+const cadence = 0.9;
+/** The settler breathes hard once in this many heavy strikes. */
+const breathEvery = 7;
+let heavyStrikes = 0;
+
+/** A named sound and when it starts after the job, in seconds. */
+export interface LabourHit {
+  name: string;
+  after: number;
+}
+/**
+ * The named sounds a labour event makes: its strike, repeated more for longer work up to
+ * `strikeCap`, then a finishing sound when the job completed its task. Building plays its
+ * stage's sound and settles when the stage is done; the cabin's last stage settles most.
+ */
+export function labourSounds(labour: Labour): LabourHit[] {
+  const strike = labourSound(labour);
+  if (!strike) return [];
+  const strikes = once.has(strike)
+    ? 1
+    : Math.min(strikeCap, 1 + Math.floor(Math.max(0, labour.minutes) / 20));
+  const hits: LabourHit[] = [];
+  for (let i = 0; i < strikes; i++) {
+    hits.push({ name: strike, after: i * cadence });
+    if (labour.kind && heavy.has(labour.kind) && ++heavyStrikes % breathEvery === 0)
+      hits.push({ name: "settler-breath", after: i * cadence + cadence / 2 });
+  }
+  if (labour.finished) {
+    const finish =
+      labour.kind !== "build"
+        ? "work-done"
+        : labour.stage === "hearth"
+          ? "cabin-finished"
+          : "stage-settle";
+    hits.push({ name: finish, after: strikes * cadence });
+  }
+  return hits;
+}
+
+/** Play a labour event's sounds from the centre of its tile. */
 export function playLabourSound(labour: Labour) {
-  const name = labourSound(labour);
-  if (name) playSound(name, { at: { x: labour.tile.x + 0.5, z: labour.tile.y + 0.5 } });
+  const at = { x: labour.tile.x + 0.5, z: labour.tile.y + 0.5 };
+  for (const { name, after } of labourSounds(labour)) playSound(name, { at, after });
 }

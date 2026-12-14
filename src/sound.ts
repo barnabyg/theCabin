@@ -213,14 +213,19 @@ const vary = (): Hit => ({
 const plain: Hit = { pitch: 1, delay: 0, gain: 1 };
 
 /**
- * Play a named sound, optionally placed at a ground point in tiles. Returns whether it was
- * sent to the speakers. Unknown names, muting and blocked audio play nothing.
+ * Play a named sound, optionally placed at a ground point in tiles and started `after` seconds
+ * from now. Returns whether it was sent to the speakers. Unknown names, muting and blocked
+ * audio play nothing.
  */
-export function playSound(name: string, options: { at?: { x: number; z: number } } = {}) {
+export function playSound(
+  name: string,
+  options: { at?: { x: number; z: number }; after?: number } = {},
+) {
   const sound = sounds.get(name);
   if (!sound) return false;
   if (!started && hasBeenActive()) start();
-  const hit = "voice" in sound ? vary() : plain;
+  const hit = "voice" in sound ? vary() : { ...plain };
+  hit.delay += options.after ?? 0;
   const { pan, distance } = options.at
     ? place(options.at.x, options.at.z)
     : { pan: 0, distance: 1 };
@@ -253,7 +258,7 @@ export function playSound(name: string, options: { at?: { x: number; z: number }
           const source = context.createBufferSource();
           source.buffer = buffer;
           source.connect(out);
-          source.start();
+          source.start(at);
         })
         .catch(() => {});
     }

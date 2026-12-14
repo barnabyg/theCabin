@@ -31,8 +31,11 @@ test("limbing and bucking, splitting, clearing a stump and working rock each sou
   await walkTo(page, "J10");
   await takeSounds(page);
   await action(page, /^Work rock with pickaxe/);
-  const heard = [...timber, ...(await labour(page))];
-  expect(heard).toEqual(["axe-buck", "maul-split", "spade-stump", "pickaxe-on-rock"]);
+  // Longer jobs repeat their strike, so fold repeats and the settler's breath away.
+  const heard = [...timber, ...(await labour(page))]
+    .filter((name) => name !== "settler-breath")
+    .filter((name, i, names) => name !== names[i - 1]);
+  expect(heard).toEqual(["axe-buck", "work-done", "maul-split", "spade-stump", "pickaxe-on-rock"]);
 });
 
 test("logs, stone and firewood each sound different when set down", async ({ page }) => {
