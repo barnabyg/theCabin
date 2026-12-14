@@ -1,0 +1,305 @@
+// The game's one sound module. It owns the audio context, a master volume and three volume
+// groups, and plays every sound by a stable name. Game code asks for a name, such as
+// "axe-fell", and never builds audio nodes itself.
+//
+// Audio waits for the first click or key press, pauses while the tab is hidden and drops
+// sounds past a cap on simultaneous voices. Failures are swallowed: sound is decoration.
+// The test hook `window.__cabinSound` reports every request, muted or not.
+
+export type SoundGroup = "wilderness" | "labour" | "cues";
+const groups: SoundGroup[] = ["wilderness", "labour", "cues"];
+
+/** One hit's variation, so repeated work never sounds identical. */
+export interface Hit {
+  /** Playback-rate ratio; multiply frequencies by it. */
+  pitch: number;
+  /** Start delay in seconds. */
+  delay: number;
+  /** Loudness, up to 1. */
+  gain: number;
+}
+
+/**
+ * Synthesises one sound starting at `at` (context seconds) into `out`. Returns roughly how
+ * long it lasts in seconds, which the voice cap counts.
+ */
+export type Voice = (audio: AudioContext, at: number, out: AudioNode, hit: Hit) => number;
+/** Starts a continuous wilderness layer into `out` and returns a function that stops it. */
+export type Layer = (audio: AudioContext, out: AudioNode) => () => void;
+
+type Sound = { group: SoundGroup } & ({ voice: Voice } | { clip: string; volume: number });
+const sounds = new Map<string, Sound>();
+
+/** Register a synthesised sound under a stable name. */
+export function defineSound(name: string, group: SoundGroup, voice: Voice) {
+  sounds.set(name, { group, voice });
+}
+/** Register a recorded clip (a bundled file URL) under a stable name. */
+export function defineClip(name: string, group: SoundGroup, clip: string, volume = 1) {
+  sounds.set(name, { group, clip, volume });
+}
+const layerVoices = new Map<string, Layer>();
+/** Register a continuous wilderness layer under a stable name. */
+export function defineLayer(name: string, layer: Layer) {
+  layerVoices.set(name, layer);
+}
+
+// --- Mute and volumes ------------------------------------------------------------------------
+// The mute preference is a saved-setting contract: keep its key and values readable.
+const mutePreference = "the-cabin.muted";
+let muted = false;
+try {
+  muted = localStorage.getItem(mutePreference) === "true";
+} catch {
+  // A browser without storage can still mute the current session.
+}
+const volumes: Record<SoundGroup | "master", number> = {
+  master: 1,
+  wilderness: 1,
+  labour: 1,
+  cues: 1,
+};
+/** The one mute setting for every group. */
+export const soundMuted = () => muted;
+export function setSoundMuted(value: boolean) {
+  muted = value;
+  try {
+    localStorage.setItem(mutePreference, String(muted));
+  } catch {
+    // The in-memory preference still applies.
+  }
+  applyVolumes();
+  if (!muted) notifyReady();
+}
+/** Set the master volume or one group's volume, from 0 to 1. */
+export function setVolume(group: SoundGroup | "master", value: number) {
+  volumes[group] = Math.min(1, Math.max(0, value));
+  applyVolumes();
+}
+
+// --- The audio graph ---------------------------------------------------------------------------
+interface Graph {
+  audio: AudioContext;
+  master: GainNode;
+  group: Record<SoundGroup, GainNode>;
+}
+let graph: Graph | undefined;
+let started = false;
+let paused = document.visibilityState === "hidden";
+
+function applyVolumes() {
+  if (!graph) return;
+  const { audio, master, group } = graph;
+  master.gain.setValueAtTime(muted ? 0 : volumes.master, audio.currentTime);
+  for (const name of groups) group[name].gain.setValueAtTime(volumes[name], audio.currentTime);
+}
+
+function build(): Graph | undefined {
+  if (graph) return graph;
+  try {
+    const audio = new AudioContext();
+    const master = audio.createGain();
+    master.connect(audio.destination);
+    const group = {} as Record<SoundGroup, GainNode>;
+    for (const name of groups) {
+      group[name] = audio.createGain();
+      group[name].connect(master);
+    }
+    graph = { audio, master, group };
+    applyVolumes();
+    if (paused) void audio.suspend();
+  } catch {
+    // No Web Audio: the game plays on in silence.
+  }
+  return graph;
+}
+
+// Callbacks waiting for audio to become audible: the first interaction or unmuting.
+const readyListeners: (() => void)[] = [];
+/** Call `listener` whenever audio becomes audible, so a waiting cue can play then. */
+export function onSoundReady(listener: () => void) {
+  readyListeners.push(listener);
+}
+function notifyReady() {
+  for (const listener of readyListeners) listener();
+}
+
+function start() {
+  if (started) return;
+  started = true;
+  const built = build();
+  if (built && !paused) void built.audio.resume().catch(() => {});
+  syncLayers();
+  notifyReady();
+}
+const hasBeenActive = () => navigator.userActivation?.hasBeenActive === true;
+// Browsers allow audio only after a user gesture. Listen early, in the capture phase, so the
+// gesture that triggers labour also unlocks its sound.
+for (const type of ["pointerdown", "keydown"])
+  document.addEventListener(type, (event) => event.isTrusted && start(), { capture: true });
+
+document.addEventListener("visibilitychange", () => {
+  paused = document.visibilityState === "hidden";
+  if (!graph) return;
+  void (paused ? graph.audio.suspend() : graph.audio.resume()).catch(() => {});
+});
+
+// --- Placement relative to the camera --------------------------------------------------------
+/** Where the camera looks from, in tiles and radians, as the scene's rig frames it. */
+export interface Listener {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  distance: number;
+}
+let listener: (() => Listener) | undefined;
+/** The scene reports its camera here so placed sounds pan and fade with distance. */
+export function setSoundListener(read: () => Listener) {
+  listener = read;
+}
+/** Stereo pan (-1 left to 1 right) and distance gain for a sound at ground point x, z. */
+function place(x: number, z: number) {
+  if (!listener) return { pan: 0, distance: 1 };
+  const view = listener();
+  const across = Math.cos(view.pitch) * view.distance;
+  const camera = {
+    x: view.x + Math.sin(view.yaw) * across,
+    z: view.z + Math.cos(view.yaw) * across,
+  };
+  // The camera's right on the ground, matching the rig's pan.
+  const right = (x - view.x) * Math.cos(view.yaw) - (z - view.z) * Math.sin(view.yaw);
+  const far = Math.hypot(x - camera.x, z - camera.z, Math.sin(view.pitch) * view.distance);
+  return {
+    pan: Math.min(1, Math.max(-1, right / 8)),
+    distance: Math.min(1, 1 / (1 + Math.max(0, far - 6) / 12)),
+  };
+}
+
+// --- Playing named sounds --------------------------------------------------------------------
+/** One named sound the game asked for, as the test hook reports it. */
+export interface SoundRequest extends Hit {
+  name: string;
+  group: SoundGroup;
+  muted: boolean;
+  audible: boolean;
+  pan: number;
+  distance: number;
+}
+const requests: SoundRequest[] = [];
+const maxVoices = 16;
+let voiceEnds: number[] = [];
+
+const clips = new Map<string, Promise<AudioBuffer>>();
+function decoded(audio: AudioContext, url: string) {
+  let buffer = clips.get(url);
+  if (!buffer) {
+    buffer = fetch(url)
+      .then((response) => response.arrayBuffer())
+      .then((data) => audio.decodeAudioData(data));
+    buffer.catch(() => clips.delete(url));
+    clips.set(url, buffer);
+  }
+  return buffer;
+}
+
+const vary = (): Hit => ({
+  pitch: 1 + (Math.random() - 0.5) * 0.12,
+  delay: Math.random() * 0.03,
+  gain: 0.85 + Math.random() * 0.15,
+});
+const plain: Hit = { pitch: 1, delay: 0, gain: 1 };
+
+/**
+ * Play a named sound, optionally placed at a ground point in tiles. Returns whether it was
+ * sent to the speakers. Unknown names, muting and blocked audio play nothing.
+ */
+export function playSound(name: string, options: { at?: { x: number; z: number } } = {}) {
+  const sound = sounds.get(name);
+  if (!sound) return false;
+  if (!started && hasBeenActive()) start();
+  const hit = "voice" in sound ? vary() : plain;
+  const { pan, distance } = options.at
+    ? place(options.at.x, options.at.z)
+    : { pan: 0, distance: 1 };
+  const audio = graph?.audio;
+  if (audio) voiceEnds = voiceEnds.filter((end) => end > audio.currentTime);
+  const audible = !muted && started && !paused && !!audio && voiceEnds.length < maxVoices;
+  requests.push({ name, group: sound.group, muted, audible, ...hit, pan, distance });
+  if (requests.length > 200) requests.shift();
+  if (!audible || !graph) return false;
+  const { group } = graph;
+  try {
+    const at = graph.audio.currentTime + 0.01 + hit.delay;
+    const out = graph.audio.createGain();
+    out.gain.value = hit.gain * distance;
+    let tail: AudioNode = out;
+    if (pan) {
+      const panner = graph.audio.createStereoPanner();
+      panner.pan.value = pan;
+      tail = out.connect(panner);
+    }
+    tail.connect(group[sound.group]);
+    if ("voice" in sound) {
+      voiceEnds.push(at + sound.voice(graph.audio, at, out, hit));
+    } else {
+      out.gain.value *= sound.volume;
+      voiceEnds.push(at + 10);
+      const context = graph.audio;
+      void decoded(context, sound.clip)
+        .then((buffer) => {
+          const source = context.createBufferSource();
+          source.buffer = buffer;
+          source.connect(out);
+          source.start();
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Sound is decoration. The game plays on without it.
+  }
+  return true;
+}
+
+// --- Wilderness layers -----------------------------------------------------------------------
+const wanted = new Set<string>();
+const running = new Map<string, () => void>();
+/** Run exactly these wilderness layers, starting and stopping as needed. */
+export function setLayers(names: Iterable<string>) {
+  wanted.clear();
+  for (const name of names) if (layerVoices.has(name)) wanted.add(name);
+  syncLayers();
+}
+function syncLayers() {
+  for (const [name, stop] of running)
+    if (!wanted.has(name)) {
+      running.delete(name);
+      try {
+        stop();
+      } catch {
+        // Already stopped.
+      }
+    }
+  if (!started || !graph) return;
+  for (const name of wanted)
+    if (!running.has(name))
+      try {
+        running.set(
+          name,
+          layerVoices.get(name)?.(graph.audio, graph.group.wilderness) ?? (() => {}),
+        );
+      } catch {
+        // A layer that fails stays silent.
+      }
+}
+
+// A small hook for browser tests, beside the scene's `__cabin3d`.
+Object.assign(window, {
+  __cabinSound: {
+    /** The named sounds requested since the last read, oldest first. */
+    take: () => requests.splice(0),
+    /** The wilderness layers running now. */
+    layers: () => [...running.keys()],
+    state: () => ({ started, paused, muted }),
+  },
+});

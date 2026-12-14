@@ -272,7 +272,7 @@ export function startEffects3d(
 
   game.onLabour = (labour: Labour) => {
     targets.labour(labour);
-    playLabourSound(labour.kind);
+    playLabourSound(labour);
     labels.float(labour);
     const now = performance.now();
     if (!reducedMotion()) {

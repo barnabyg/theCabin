@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { look, plotAt, standAt } from "./controls";
+import { look, plotAt, type SoundRequest, standAt, takeSounds } from "./controls";
 import { day, finishedCabin, finishedPantry, openWinter, restWeek } from "./winter-route";
 
 /** Rest a week at a time until the calendar shows `text`, as the rest stops on each change. */
@@ -23,23 +23,16 @@ for (const muted of [false, true]) {
     });
     const sounds = page.getByRole("button", { name: "Game sounds" });
     await expect(sounds).toHaveAttribute("aria-pressed", "true");
-    const played = await page.evaluateHandle(() => {
-      const clips: string[] = [];
-      document.addEventListener(
-        "playing",
-        (event) => {
-          const media = event.target;
-          if (media instanceof HTMLAudioElement && !media.muted && media.volume > 0) {
-            clips.push(media.currentSrc);
-          }
-        },
-        true,
-      );
-      return clips;
-    });
     if (muted) await sounds.click();
-    const expectClips = (count: number) =>
-      expect.poll(async () => new Set(await played.jsonValue()).size).toBe(muted ? 0 : count);
+    // Each change requests its named cue once; muted cues are reported but stay silent.
+    const cues: SoundRequest[] = [];
+    const expected: string[] = [];
+    const expectCue = async (name: string) => {
+      expected.push(name);
+      cues.push(...(await takeSounds(page)).filter(({ group }) => group === "cues"));
+      expect(cues.map((cue) => cue.name)).toEqual(expected);
+      for (const cue of cues) expect(cue).toMatchObject({ muted, audible: !muted });
+    };
     const season = async () => (await look(page)).season;
     // The campaign opens in autumn, which has no cue of its own.
     await expect(page.locator("#calendar")).toContainText("Autumn · Day 1");
@@ -50,18 +43,18 @@ for (const muted of [false, true]) {
     await expect(page.locator("#night")).toContainText(/will spoil.*covered woodpile/);
     await expect(page.locator("#message")).toHaveText("Rain tonight · Cover your firewood.");
     expect((await look(page)).rain).toBe(true);
-    await expectClips(1);
+    await expectCue("cue-rain");
     await restUntil(page, `Winter · Day ${day.winter}`, 3);
     await expect.poll(season).toBe("Winter");
-    await expectClips(2);
+    await expectCue("cue-winter");
     await restUntil(page, "Cold spell", 3);
     await expect(page.locator("#calendar")).toContainText(`Day ${day.coldSpell}`);
     await expect(page.locator("#night")).toContainText(/2 firewood tonight/);
-    await expectClips(3);
+    await expectCue("cue-cold");
     await restWeek(page);
     await expect(page.getByRole("heading", { name: "Spring thaw" })).toBeVisible();
     await expect.poll(season).toBe("Thaw");
-    await expectClips(4);
+    await expectCue("cue-thaw");
     if (muted) {
       await page.reload();
       await expect(sounds).toHaveAttribute("aria-pressed", "false");

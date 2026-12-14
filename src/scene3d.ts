@@ -7,6 +7,7 @@ import { plotTiles } from "./map-grid";
 import { loadArtwork } from "./scene3d-assets";
 import { DistanceDetail } from "./scene3d-distance";
 import { startEffects3d } from "./scene3d-effects";
+import { setSoundListener } from "./sound";
 import { traplineRack } from "./scene3d-fur";
 import { startGhost } from "./scene3d-ghost";
 import { startLabels } from "./scene3d-labels";
@@ -79,6 +80,7 @@ export function startScene3d(
   const wide = 16 / 9;
   const halfWidth = Math.atan(Math.tan(THREE.MathUtils.degToRad(45) / 2) * wide);
   const rig = new CameraRig(camera);
+  setSoundListener(() => rig.goal);
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   // Software WebGL also gets a lighter forest, ground shader and fewer grass tufts.
   const detail = new DistanceDetail();
