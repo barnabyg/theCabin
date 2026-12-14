@@ -150,6 +150,12 @@ export interface SoundState {
   /** The tab is hidden, so audio is paused. */
   paused: boolean;
   muted: boolean;
+  /** The saved master and group volumes, from 0 to 1. */
+  volumes: Record<SoundGroup | "master", number>;
+  /** How loud each group reaches the speakers, after mute, volumes and ducking. */
+  heard: Record<SoundGroup, number>;
+  /** The wilderness level under labour: 1 when no labour sound plays. */
+  wildernessDip: number;
   /** The settler is inside a cabin, so the outdoors is muffled. */
   muffled: boolean;
   /** Snow lies on the ground, so the wilderness is hushed. */

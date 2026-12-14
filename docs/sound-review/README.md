@@ -16,6 +16,9 @@ Open the printed local address in a fresh browser profile, with headphones at a 
 
 - [ ] Nothing sounds until the first click or key press.
 - [ ] **Sound on** mutes every sound at once and stays off after a reload.
+- [ ] **Volume** sliders change the master, wilderness and labour levels audibly and keep them after a reload. Muting still silences everything at full volume.
+- [ ] While chopping, the wind and river dip slightly and return smoothly after the work sound ends, without pumping.
+- [ ] With a season cue waiting, clicking **Sound on** first to mute plays nothing; unmuting then plays the cue.
 - [ ] Switching to another tab silences the game. Returning resumes it.
 
 **Labour** (walk to I9, fell the tree, limb and buck, split, clear the stump for an hour; work the rock at J10; pick up and set down logs, stone and firewood, and deliver logs and stone to a cabin blueprint; in a finished cabin, add firewood and light the hearth)

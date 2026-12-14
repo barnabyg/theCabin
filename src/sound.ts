@@ -6,7 +6,7 @@
 // sounds past a cap on simultaneous voices. Failures are swallowed: sound is decoration.
 // The test hook `window.__cabinSound` reports every request, muted or not.
 
-import { after } from "./sound-clock";
+import { after, pageSeconds } from "./sound-clock";
 
 export type SoundGroup = "wilderness" | "labour" | "cues";
 const groups: SoundGroup[] = ["wilderness", "labour", "cues"];
@@ -61,12 +61,22 @@ try {
 } catch {
   // A browser without storage can still mute the current session.
 }
+// Volumes are saved one key per level, such as "the-cabin.volume.master", from 0 to 1.
 const volumes: Record<SoundGroup | "master", number> = {
   master: 1,
   wilderness: 1,
   labour: 1,
   cues: 1,
 };
+const volumeKey = (level: string) => `the-cabin.volume.${level}`;
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+for (const level of Object.keys(volumes) as (SoundGroup | "master")[])
+  try {
+    const saved = localStorage.getItem(volumeKey(level));
+    if (saved !== null && Number.isFinite(Number(saved))) volumes[level] = clamp01(Number(saved));
+  } catch {
+    // Without storage, volumes start full.
+  }
 /** The one mute setting for every group. */
 export const soundMuted = () => muted;
 export function setSoundMuted(value: boolean) {
@@ -77,13 +87,23 @@ export function setSoundMuted(value: boolean) {
     // The in-memory preference still applies.
   }
   applyVolumes();
-  if (!muted) notifyReady();
+  if (muted) return;
+  // Unmuting is itself a gesture, so it can unlock audio that the mute toggle left waiting.
+  if (!started && hasBeenActive()) start();
+  else notifyReady();
 }
 /** Set the master volume or one group's volume, from 0 to 1. */
 export function setVolume(group: SoundGroup | "master", value: number) {
-  volumes[group] = Math.min(1, Math.max(0, value));
+  volumes[group] = clamp01(value);
+  try {
+    localStorage.setItem(volumeKey(group), String(volumes[group]));
+  } catch {
+    // The in-memory volume still applies.
+  }
   applyVolumes();
 }
+/** The saved master or group volume, from 0 to 1. */
+export const soundVolume = (group: SoundGroup | "master") => volumes[group];
 
 // --- The audio graph ---------------------------------------------------------------------------
 interface Graph {
@@ -97,11 +117,37 @@ let graph: Graph | undefined;
 let started = false;
 let paused = document.visibilityState === "hidden";
 
+// --- Ducking ---------------------------------------------------------------------------------
+// The wilderness dips slightly under labour, so work feedback stays clear over the wind.
+const duckLevel = 0.7;
+let dip = 1;
+let labourUntil = 0;
+let cancelRecovery = () => {};
+/** How loud a group reaches the speakers, from 0 to 1, after mute, volumes and ducking. */
+const heard = (name: SoundGroup) =>
+  muted ? 0 : volumes.master * volumes[name] * (name === "wilderness" ? dip : 1);
+
+/** Dip the wilderness until a labour sound lasting `seconds` ends, on the page clock. */
+function duckUnder(seconds: number) {
+  labourUntil = Math.max(labourUntil, pageSeconds() + seconds);
+  cancelRecovery();
+  setDip(duckLevel, 0.08);
+  cancelRecovery = after((labourUntil - pageSeconds()) * 1000, () => setDip(1, 0.6));
+}
+function setDip(level: number, seconds: number) {
+  dip = level;
+  if (graph) glide(graph.group.wilderness, volumes.wilderness * dip, seconds);
+}
+
 function applyVolumes() {
   if (!graph) return;
   const { audio, master, group } = graph;
   master.gain.setValueAtTime(muted ? 0 : volumes.master, audio.currentTime);
-  for (const name of groups) group[name].gain.setValueAtTime(volumes[name], audio.currentTime);
+  for (const name of groups)
+    group[name].gain.setValueAtTime(
+      volumes[name] * (name === "wilderness" ? dip : 1),
+      audio.currentTime,
+    );
 }
 
 function build(): Graph | undefined {
@@ -149,9 +195,18 @@ function start() {
 }
 const hasBeenActive = () => navigator.userActivation?.hasBeenActive === true;
 // Browsers allow audio only after a user gesture. Listen early, in the capture phase, so the
-// gesture that triggers labour also unlocks its sound.
+// gesture that triggers labour also unlocks its sound. A gesture on the mute toggle waits for
+// the toggle instead: muting first must not play, and use up, a waiting cue.
+const muteControl = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-sound-mute]") !== null;
 for (const type of ["pointerdown", "keydown"])
-  document.addEventListener(type, (event) => event.isTrusted && start(), { capture: true });
+  document.addEventListener(
+    type,
+    (event) => event.isTrusted && !muteControl(event.target) && start(),
+    {
+      capture: true,
+    },
+  );
 
 document.addEventListener("visibilitychange", () => {
   paused = document.visibilityState === "hidden";
@@ -287,7 +342,9 @@ export function playSound(
     }
     tail.connect(sound.group === "wilderness" ? graph.outdoors.filter : group[sound.group]);
     if ("voice" in sound) {
-      voiceEnds.push(at + sound.voice(graph.audio, at, out, hit));
+      const seconds = sound.voice(graph.audio, at, out, hit);
+      voiceEnds.push(at + seconds);
+      if (sound.group === "labour") duckUnder(hit.delay + seconds);
     } else {
       out.gain.value *= sound.volume;
       voiceEnds.push(at + 10);
@@ -404,6 +461,16 @@ Object.assign(window, {
     take: () => requests.splice(0),
     /** The wilderness layers running now. */
     layers: () => [...running.keys()],
-    state: () => ({ started, paused, muted, ...outdoors }),
+    state: () => ({
+      started,
+      paused,
+      muted,
+      ...outdoors,
+      volumes: { ...volumes },
+      /** How loud each group reaches the speakers, after mute, volumes and ducking. */
+      heard: Object.fromEntries(groups.map((name) => [name, heard(name)])),
+      /** The wilderness dip under labour: 1 when none plays. */
+      wildernessDip: dip,
+    }),
   },
 });
