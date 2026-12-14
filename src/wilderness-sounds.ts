@@ -1,5 +1,5 @@
 import { defineLayer } from "./sound";
-import { nowAndThen } from "./sound-clock";
+import { every, nowAndThen } from "./sound-clock";
 
 // The continuous wilderness layers, made in code from noise and oscillators so the game ships
 // no extra audio files. Each layer plays into the level node the sound module gives it; the
@@ -153,3 +153,113 @@ function fire(roarHz: number, crackleGain: number) {
 // The open campfire crackles brighter; the hearth is deeper, inside its stone firebox.
 defineLayer("fire-camp", fire(300, 0.5));
 defineLayer("fire-hearth", fire(220, 0.35));
+
+// --- Weather ---------------------------------------------------------------------------------
+
+/** A short filtered noise burst at `at`: one drop, crack or snap. */
+function tick(
+  audio: AudioContext,
+  out: AudioNode,
+  at: number,
+  type: BiquadFilterType,
+  hz: number,
+  q: number,
+  peak: number,
+  length: number,
+) {
+  const source = audio.createBufferSource();
+  source.buffer = noise(audio, "white");
+  const filter = audio.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = hz;
+  filter.Q.value = q;
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(peak, at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  source.connect(filter).connect(gain).connect(out);
+  source.start(at, Math.random() * 6);
+  source.stop(at + length + 0.02);
+}
+
+/** Rain as a steady hiss with sparse heavier drops pattering through it. */
+function rain(hissHz: number, hiss: number, dropHz: number, drops: number, drop: number) {
+  return (audio: AudioContext, out: AudioNode) => {
+    const wash = bed(audio, out, "white", "bandpass", hissHz, 0.7, hiss);
+    const swell = drift(audio, wash.level.gain, 0.09, hiss * 0.3);
+    const patter = every(120, () => {
+      try {
+        const now = audio.currentTime + 0.02;
+        for (let i = 0; i < drops; i++)
+          if (Math.random() < 0.6)
+            tick(
+              audio,
+              out,
+              now + Math.random() * 0.12,
+              "bandpass",
+              dropHz * (0.7 + Math.random() * 0.6),
+              3,
+              drop * (0.3 + Math.random() * 0.7),
+              0.03 + Math.random() * 0.05,
+            );
+      } catch {
+        // A lost drop is never missed.
+      }
+    });
+    return stopAll([wash.source, swell], [patter]);
+  };
+}
+// Rain on the woods: a soft broad hiss through the leaves and on the ground.
+defineLayer("rain", rain(2400, 0.16, 3000, 2, 0.05));
+// Rain on taut canvas: a closer, papery patter with a lower drum to each drop.
+defineLayer("rain-canvas", rain(1800, 0.1, 900, 4, 0.12));
+// Rain on the shingle roof overhead: a dull drumming wash, heard from inside.
+defineLayer("rain-roof", rain(600, 0.22, 400, 4, 0.1), { indoors: true });
+
+// Distant thunder: now and then a long low roll that swells and dies away.
+defineLayer("thunder", (audio, out) => {
+  const rolls = nowAndThen(14000, 40000, () => {
+    try {
+      const at = audio.currentTime + 0.05;
+      const length = 4 + Math.random() * 4;
+      const source = audio.createBufferSource();
+      source.buffer = noise(audio, "brown");
+      const filter = audio.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(140 + Math.random() * 80, at);
+      filter.frequency.exponentialRampToValueAtTime(60, at + length);
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.5 + Math.random() * 0.4, at + 0.6 + Math.random());
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      source.connect(filter).connect(gain).connect(out);
+      source.start(at, Math.random() * 6);
+      source.stop(at + length + 0.1);
+    } catch {
+      // Thunder that fails stays far off.
+    }
+  });
+  return () => rolls();
+});
+
+// The cold spell's wind: a hollow howl that rises and falls over the bare-branch rush.
+defineLayer("wind-howl", (audio, out) => {
+  const moan = bed(audio, out, "white", "bandpass", 520, 14, 0.09);
+  const rise = drift(audio, moan.filter.frequency, 0.06, 220);
+  const surge = drift(audio, moan.level.gain, 0.13, 0.06);
+  return stopAll([moan.source, rise, surge]);
+});
+
+// Trees freezing: a sharp crack, near or far, at long irregular intervals.
+defineLayer("frost-cracks", (audio, out) => {
+  const cracks = nowAndThen(5000, 18000, () => {
+    try {
+      const at = audio.currentTime + 0.02;
+      const near = Math.random();
+      tick(audio, out, at, "highpass", 1400 - near * 600, 0.7, 0.15 + near * 0.35, 0.09);
+      tick(audio, out, at + 0.01, "lowpass", 260, 1, 0.08 + near * 0.2, 0.35);
+    } catch {
+      // A crack that fails is simply not heard.
+    }
+  });
+  return () => cracks();
+});

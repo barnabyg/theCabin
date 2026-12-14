@@ -150,6 +150,10 @@ export interface SoundState {
   /** The tab is hidden, so audio is paused. */
   paused: boolean;
   muted: boolean;
+  /** The settler is inside a cabin, so the outdoors is muffled. */
+  muffled: boolean;
+  /** Snow lies on the ground, so the wilderness is hushed. */
+  hushed: boolean;
 }
 type SoundHook = {
   __cabinSound: { take(): SoundRequest[]; layers(): string[]; state(): SoundState };

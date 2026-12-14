@@ -41,9 +41,15 @@ export function defineClip(name: string, group: SoundGroup, clip: string, volume
   sounds.set(name, { group, clip, volume });
 }
 const layerVoices = new Map<string, Layer>();
-/** Register a continuous wilderness layer under a stable name. */
-export function defineLayer(name: string, layer: Layer) {
+/** Layers heard from inside the shelter, such as rain on the roof, which muffling spares. */
+const indoorLayers = new Set<string>();
+/**
+ * Register a continuous wilderness layer under a stable name. An `indoors` layer is heard
+ * from inside the cabin, so it bypasses the muffling of the outdoors.
+ */
+export function defineLayer(name: string, layer: Layer, options: { indoors?: boolean } = {}) {
   layerVoices.set(name, layer);
+  if (options.indoors) indoorLayers.add(name);
 }
 
 // --- Mute and volumes ------------------------------------------------------------------------
@@ -84,6 +90,8 @@ interface Graph {
   audio: AudioContext;
   master: GainNode;
   group: Record<SoundGroup, GainNode>;
+  /** Outdoor wilderness sound, muffled inside the cabin and hushed by snow. */
+  outdoors: { filter: BiquadFilterNode; level: GainNode };
 }
 let graph: Graph | undefined;
 let started = false;
@@ -107,8 +115,13 @@ function build(): Graph | undefined {
       group[name] = audio.createGain();
       group[name].connect(master);
     }
-    graph = { audio, master, group };
+    const filter = audio.createBiquadFilter();
+    filter.type = "lowpass";
+    const level = audio.createGain();
+    filter.connect(level).connect(group.wilderness);
+    graph = { audio, master, group, outdoors: { filter, level } };
     applyVolumes();
+    applyOutdoors(0);
     if (paused) void audio.suspend();
   } catch {
     // No Web Audio: the game plays on in silence.
@@ -145,6 +158,32 @@ document.addEventListener("visibilitychange", () => {
   if (!graph) return;
   void (paused ? graph.audio.suspend() : graph.audio.resume()).catch(() => {});
 });
+
+// --- Muffling and hush ------------------------------------------------------------------------
+// Walls muffle the outdoors to a low murmur; snow softens it and takes the edge off the highs.
+const outdoors = { muffled: false, hushed: false };
+/** Muffle the outdoors while the settler is inside a cabin, and hush it while snow lies. */
+export function setOutdoors(next: { muffled: boolean; hushed: boolean }, seconds = 1.5) {
+  if (next.muffled === outdoors.muffled && next.hushed === outdoors.hushed) return;
+  Object.assign(outdoors, next);
+  applyOutdoors(seconds);
+}
+function applyOutdoors(seconds: number) {
+  if (!graph) return;
+  const { audio, outdoors: node } = graph;
+  const hz = outdoors.muffled ? 450 : outdoors.hushed ? 2800 : 18000;
+  const level = (outdoors.muffled ? 0.55 : 1) * (outdoors.hushed ? 0.6 : 1);
+  const now = audio.currentTime;
+  const end = now + Math.max(0.02, seconds);
+  try {
+    node.filter.frequency.cancelScheduledValues(now);
+    node.filter.frequency.setValueAtTime(node.filter.frequency.value, now);
+    node.filter.frequency.exponentialRampToValueAtTime(hz, end);
+    glide(node.level, level, seconds);
+  } catch {
+    // Muffling is decoration too.
+  }
+}
 
 // --- Placement relative to the camera --------------------------------------------------------
 /** Where the camera looks from, in tiles and radians, as the scene's rig frames it. */
@@ -241,7 +280,7 @@ export function playSound(name: string, options: { at?: { x: number; z: number }
       panner.pan.value = pan;
       tail = out.connect(panner);
     }
-    tail.connect(group[sound.group]);
+    tail.connect(sound.group === "wilderness" ? graph.outdoors.filter : group[sound.group]);
     if ("voice" in sound) {
       voiceEnds.push(at + sound.voice(graph.audio, at, out, hit));
     } else {
@@ -343,7 +382,7 @@ function syncLayers() {
     try {
       const out = graph.audio.createGain();
       out.gain.value = 0;
-      out.connect(graph.group.wilderness);
+      out.connect(indoorLayers.has(name) ? graph.group.wilderness : graph.outdoors.filter);
       const stop = layerVoices.get(name)?.(graph.audio, out) ?? (() => {});
       running.set(name, { stop, level: out });
       glide(out, level, Math.max(fade, 1.5));
@@ -360,6 +399,6 @@ Object.assign(window, {
     take: () => requests.splice(0),
     /** The wilderness layers running now. */
     layers: () => [...running.keys()],
-    state: () => ({ started, paused, muted }),
+    state: () => ({ started, paused, muted, ...outdoors }),
   },
 });
