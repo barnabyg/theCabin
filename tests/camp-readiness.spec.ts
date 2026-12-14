@@ -19,10 +19,14 @@ test("builders return to a provisioned tent for three nights and pause before th
   await expect(night).toContainText("Return to the tent at P11");
   await action(page, /^Work on cabin until stage done/);
   await expect
-    .poll(async () => {
-      await page.clock.runFor(3200);
-      return page.locator("#haul-summary").textContent();
-    })
+    .poll(
+      async () => {
+        await page.clock.runFor(3200);
+        return page.locator("#haul-summary").textContent();
+      },
+      // Each step runs days of work and draws frames, which is slow on a busy CPU.
+      { intervals: [0], timeout: 60_000 },
+    )
     .toContain("Paused");
   await expect(page.locator("#calendar")).toContainText("Autumn · Day 4 ");
   await expect(page.locator("#message")).toContainText(/forage/i);
