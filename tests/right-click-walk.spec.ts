@@ -109,3 +109,13 @@ test("a right-drag turns the camera without walking, and the build menu stops ri
   await rightClickTile(page, "L9");
   expect(await objects(page)).toContain("L11 settler");
 });
+
+test("a right-click fells a tree on the stream bank, where water could also be drawn", async ({
+  page,
+}) => {
+  await page.goto("/?rules=quick");
+  await rightClickTile(page, "F12");
+  await expect(page.locator("#tile-title")).toHaveAttribute("data-tile", "F12");
+  await expect(page.locator("#inspect")).toContainText("Felled tree");
+  await expect(page.locator("#load")).toContainText("(0/");
+});
