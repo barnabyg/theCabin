@@ -142,7 +142,12 @@ test("rotates, tilts and zooms within limits, and Home resets", async ({ page })
   // The zoom-out limit and the wheel are covered by camera.spec.ts.
   await page.keyboard.press("Home");
   expect(await cameraOf(page)).toEqual(home);
-  await hold(page, "r", 1500);
+  // The camera turns a capped step per drawn frame, so how far a timed hold gets depends on the
+  // frame rate. Hold until the tilt stops at its limit.
+  await page.keyboard.down("r");
+  await expect.poll(async () => (await cameraOf(page)).pitch, { timeout: 60_000 }).toBe(1.5);
+  await page.waitForTimeout(250);
+  await page.keyboard.up("r");
   expect((await cameraOf(page)).pitch).toBe(1.5);
 });
 
