@@ -7,7 +7,9 @@ export default defineConfig({
   // CI runners have four cores and no GPU, so Chromium draws WebGL in software and one
   // test can use them all. Four browsers there starve each other (a 12 s test took 90 s);
   // CI runs two per runner and spreads the suite over shards instead (verify.yml).
-  workers: process.env.CI ? 2 : 4,
+  // Locally, scale with the machine: on a 20-thread desktop, 10 workers ran the suite in
+  // 8.3 min against 12.4 min for 4.
+  workers: process.env.CI ? 2 : "50%",
   maxFailures: process.env.CI ? 1 : 0,
   // Timeouts are a backstop for hangs, not a speed target. CI runners run tests about three
   // times slower than a desktop, so give them generous room.
