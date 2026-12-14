@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { riverLevel, type SoundscapeInput, soundscape } from "../src/soundscape";
-import { windGusts } from "../src/wind-gusts";
+import { windDrift, windDriftRange, windGusts } from "../src/wind-gusts";
 import {
   action,
   pausedClock,
@@ -139,6 +139,23 @@ test("each wind draws its gusts from at least four recordings, never twice in a 
     for (const name of names) expect(name).toMatch(new RegExp(`^gust-${kind}-`));
     for (let i = 1; i < names.length; i++) expect(names[i]).not.toBe(names[i - 1]);
   }
+});
+
+test("the wind's steady level drifts slowly instead of pumping with the swaying plants", () => {
+  // The plants sway at about 0.3 and 0.65 Hz. Following that made the wind chug like a steam
+  // train, so the level wanders over many seconds instead, from near quiet to full.
+  const drift = windDrift();
+  const levels: number[] = [];
+  for (let tick = 0; tick <= 240 * 4; tick++) levels.push(drift(tick / 4));
+  for (const level of levels) {
+    expect(level).toBeGreaterThanOrEqual(windDriftRange[0]);
+    expect(level).toBeLessThanOrEqual(windDriftRange[1]);
+  }
+  // Never more than a gentle change from one second to the next.
+  for (let i = 4; i < levels.length; i++)
+    expect(Math.abs(levels[i] - levels[i - 4])).toBeLessThanOrEqual(0.1);
+  // Yet over four minutes it rises and falls well across its range.
+  expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThanOrEqual(0.3);
 });
 
 test("a lit campfire crackles until it burns out", async ({ page }) => {
