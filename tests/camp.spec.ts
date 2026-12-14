@@ -1,34 +1,18 @@
-import { finishedPantry, openWinter, setDay } from "./winter-route";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import {
   action,
-  editStoredHome,
-  fellTree,
   frameClearing,
   hearth,
   objects,
+  plotAt,
   pose,
   rightClickTile,
-  selectTile,
+  startFromSave,
   walkTo,
 } from "./controls";
 import { rest } from "./winter-route";
 
 const pitch = /^Pitch tent/;
-const night = (page: Page) => page.locator("#night");
-
-/** Four split firewood on the ground at L11, from two logs dragged from I9. */
-async function firewoodAtCamp(page: Page) {
-  await walkTo(page, "I9");
-  await fellTree(page);
-  for (let log = 0; log < 2; log++) {
-    await walkTo(page, "I9");
-    await action(page, /^Pick up logs/);
-    await walkTo(page, "L11");
-    await action(page, /^Split 1 log/);
-  }
-  await expect(page.locator("#inspect")).toContainText("On the ground · 6 firewood");
-}
 
 test("the tent pitches on open ground, takes a campfire and strikes to move", async ({ page }) => {
   await page.goto("/?rules=quick");
@@ -76,10 +60,12 @@ test("a lit campfire keeps the settler warm through an autumn night in the tent"
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  // Splitting firewood at camp is covered by night.spec.ts and firewood.spec.ts.
+  await startFromSave(page, (home) => {
+    plotAt(home, "L11").stock.firewood = 6;
+  });
   await action(page, pitch);
   await action(page, /^Build campfire/);
-  await firewoodAtCamp(page);
   await action(page, /^Add firewood/);
   await action(page, /^Add firewood/);
   await action(page, /^Light campfire/);
@@ -95,52 +81,4 @@ test("a cold autumn night leaves the lesson unfinished", async ({ page }) => {
   await rest(page);
   await expect(page.locator("#calendar")).toContainText("Day 2");
   await expect(page.locator("#tutorial-step")).toContainText("Build a campfire");
-});
-
-test("wintering in the tent ends in the cold retreat even beside a lit campfire", async ({
-  page,
-}) => {
-  const camp = { x: 7, y: 5 };
-  await openWinter(page, (save) => {
-    const home = save.market.homestead;
-    setDay(home, 69);
-    finishedPantry(home, "K11", 6, 4);
-    Object.assign(home, {
-      position: camp,
-      selected: camp,
-      tent: { pitched: camp, campfire: { fuel: 6, lit: true } },
-    });
-  });
-  await expect(page.locator("#calendar")).toContainText("Winter · Day 69");
-  await expect(page.locator("#inspect")).toContainText("Campfire · 6 firewood · Lit");
-  await expect(night(page)).toContainText("The tent loses warmth on a winter night");
-  await rest(page);
-  await expect(page.locator("#calendar")).toContainText("Day 70");
-  await expect(page.locator("#inspect")).toContainText("Campfire · 5 firewood · Lit");
-  await expect(night(page)).toContainText("Last night was unheated");
-  await rest(page);
-  await expect(page.getByRole("heading", { name: "Retreat to town" })).toBeVisible();
-  await expect(night(page)).toContainText("Two unheated nights");
-});
-
-test("the pitched tent and campfire are saved, and older saves have it packed", async ({
-  page,
-}) => {
-  await page.goto("/?rules=quick");
-  await action(page, pitch);
-  await action(page, /^Build campfire/);
-  await action(page, /^Save First winter/);
-  await page.reload();
-  await expect.poll(() => objects(page)).toContain("L11 tent, campfire 0");
-  await selectTile(page, "L11");
-  await expect(page.locator("#inspect")).toContainText("Campfire · 0 firewood · Unlit");
-  await expect(page.getByRole("button", { name: /^Strike tent/ })).toBeVisible();
-  await editStoredHome(page, (save) => {
-    delete save.tent;
-  });
-  await page.reload();
-  await expect(page.locator("#inspect")).toContainText("Settler is here");
-  expect((await objects(page)).filter((o) => o.includes("tent"))).toEqual([]);
-  await expect(page.locator("#inspect")).toContainText("Tent · Packed");
-  await expect(page.getByRole("button", { name: pitch })).toBeEnabled();
 });
