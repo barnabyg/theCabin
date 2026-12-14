@@ -446,8 +446,12 @@ async function moveTo(p: Point) {
       job.enabled !== false &&
       job.minutes <= game.daylight,
   );
-  if (doable.length === 1) {
-    const job = doable[0];
+  // Drawing water on the stream bank is incidental there, so it does not stop a right-click
+  // doing the tile's own job, such as felling a tree that grows on the bank.
+  const own = doable.filter((job) => job.rightClick !== "when-standing-here");
+  const choice = own.length ? own : doable;
+  if (choice.length === 1) {
+    const job = choice[0];
     // On arrival at camp, let the player choose how to spend the last minute.
     const endsDayOnArrival = walk.minutes > 0 && game.shelter && job.minutes === game.daylight;
     if (
