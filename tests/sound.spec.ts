@@ -6,6 +6,7 @@ import {
   fellTree,
   pausedClock,
   setCamera,
+  type SoundRequest,
   soundState,
   standAt,
   startFromSave,
@@ -19,6 +20,13 @@ import { day, finishedCabin, openWinter, setDay } from "./winter-route";
 /** The labour sounds requested since the last read. */
 const labour = async (page: Page) =>
   (await takeSounds(page)).filter(({ group }) => group === "labour");
+
+/** Labour sound names with repeated strikes and the settler's breath folded away. */
+const strikes = (sounds: SoundRequest[]) =>
+  sounds
+    .map(({ name }) => name)
+    .filter((name) => name !== "settler-breath")
+    .filter((name, i, names) => name !== names[i - 1]);
 
 test("felling, bucking, splitting, setting down and lighting a hearth each name their sound", async ({
   page,
@@ -40,8 +48,9 @@ test("felling, bucking, splitting, setting down and lighting a hearth each name 
   await action(page, /^Split 1 log/);
   await action(page, /^Pick up logs/);
   await action(page, /^Set down log/);
-  expect((await labour(page)).map(({ name }) => name)).toEqual([
+  expect(strikes(await labour(page))).toEqual([
     "maul-split",
+    "work-done",
     "maul-split",
     "set-down",
   ]);
@@ -87,7 +96,7 @@ test("muted labour is reported but silent, and the setting survives a reload", a
   await fellTree(page);
   await action(page, /^Split 1 log/);
   const heard = await labour(page);
-  expect(heard.map(({ name }) => name)).toEqual(["axe-fell", "maul-split", "maul-split"]);
+  expect(strikes(heard)).toEqual(["axe-fell", "maul-split", "work-done", "maul-split"]);
   for (const sound of heard) expect(sound).toMatchObject({ muted: true, audible: false });
   await page.reload();
   await expect(sounds).toHaveAttribute("aria-pressed", "false");

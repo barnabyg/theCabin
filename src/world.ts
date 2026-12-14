@@ -114,8 +114,21 @@ export type LabourKind =
   | "build"
   | "garden"
   | "water";
+/** Which cabin stage or outbuilding a "build" job works on. Presentation only. */
+export type BuildStage =
+  | "footings"
+  | "walls"
+  | "roof"
+  | "daub"
+  | "hearth"
+  | "well"
+  | "woodpile"
+  | "pantry";
 export interface Labour {
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether this job completed its task, such as the last minutes of a cabin stage. */
+  finished?: boolean;
   /** Where the settler stands once the job is done. */
   tile: Point;
   minutes: number;
@@ -125,6 +138,9 @@ export interface Labour {
 export interface Job {
   label: string;
   kind?: LabourKind;
+  stage?: BuildStage;
+  /** Whether running this job completes its task. Presentation only. */
+  finishes?: boolean;
   /** Where a walk ends and how fast the settler can walk home after a load change. */
   destination?: Point;
   paceAfter?: number;
@@ -368,6 +384,8 @@ export class Homestead {
     const after = this.stockTotals();
     this.onLabour({
       kind: job.kind,
+      stage: job.stage,
+      finished: job.finishes,
       tile: { ...this.position },
       minutes: job.minutes,
       gains: materials
