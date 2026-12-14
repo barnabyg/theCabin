@@ -39,7 +39,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      # Shards are split by recorded test time, not test count (scripts/shard-tests.mjs).
+      - run: node scripts/shard-tests.mjs ${{ matrix.shard }} 4 shard-tests.txt
+      - run: npx playwright test --test-list shard-tests.txt --reporter=dot,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-timings.json
+      # Refresh tests/shard-timings.json from these with `node scripts/shard-tests.mjs --update`.
+      - name: Keep test timings
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-${{ matrix.shard }}
+          path: test-timings.json
+          retention-days: 30
       - name: Keep Playwright traces from failed tests
         if: failure()
         uses: actions/upload-artifact@v4
